@@ -1,0 +1,4 @@
+src/generated/
+storage/
+.admin-credentials
+storage-test/

@@ -14,6 +14,10 @@
 | D8 | Session cookies + CSRF instead of JWT in localStorage | Spec §31 (secure session cookies, CSRF) | 2026-11-29 |
 | D9 | Self-hosted fonts and first-party analytics by default | GDPR: no third-party transfer without consent | 2026-11-29 |
 | D10 | Local development DB: PostgreSQL 17 on **port 5434** | This machine already runs other PostgreSQL instances on 5432/5433 | 2026-11-29 |
+| D11 | Local ports: API **4000**, website **3100** | 3000/5000/5050 are used by other software on this machine | 2026-11-29 |
+| D12 | One Next.js app serves the public site, the admin (`/admin`) and later the portal; the browser reaches the API through same-origin rewrites | First-party cookies, one deployment, shared design tokens | 2026-11-29 |
+| D13 | Page-builder content is stored per language (sections belong to a translation) | NL and EN can differ in structure as well as text; "copy sections from NL" helps translators | 2026-11-29 |
+| D14 | Integration tests never reset a database; they apply migrations to `*_test` and reset only their own fixtures | Safety: no destructive database commands from tooling | 2026-11-29 |
 
 ## 2. Assumptions (to be confirmed)
 

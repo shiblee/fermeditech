@@ -1,0 +1,60 @@
+/* Design tokens (docs/06-design-system.md). Brand colours are overridden at runtime
+   from Admin → Settings → Branding (contrast-checked on the server). */
+:root {
+  --color-primary: #0756b5;
+  --color-primary-hover: #05458f;
+  --color-navy: #0a2540;
+  --color-tech: #009fd9;
+  --color-tech-text: #0077a8;
+  --color-light: #eaf4ff;
+  --color-bg: #f6f9fc;
+  --color-surface: #ffffff;
+  --color-text: #14243a;
+  --color-text-muted: #64748b;
+  --color-border: #d9e2ec;
+  --color-border-strong: #b6c4d4;
+  --color-success: #16803d;
+  --color-success-bg: #e8f5ec;
+  --color-warning: #d97706;
+  --color-warning-text: #b45309;
+  --color-warning-bg: #fef3e2;
+  --color-danger: #dc2626;
+  --color-danger-hover: #b91c1c;
+  --color-danger-bg: #fdecec;
+
+  --font-heading: var(--font-jakarta), "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-body: var(--font-inter), Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+  --space-9: 96px;
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
+  --radius-pill: 999px;
+
+  --shadow-1: 0 1px 2px rgb(10 37 64 / 0.06);
+  --shadow-2: 0 8px 24px rgb(10 37 64 / 0.08);
+
+  --container: 1200px;
+  --container-wide: 1360px;
+  --header-h: 76px;
+  --focus-ring: 0 0 0 3px var(--color-surface), 0 0 0 6px var(--color-primary);
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

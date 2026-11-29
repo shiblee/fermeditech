@@ -1,24 +1,56 @@
-# Fermeditech
+# Fermeditech Platform
 
-Multilingual (NL/EN) medical-technology website, customer portal and admin platform for Fermeditech B.V., developed by Mega Infomatix Software Solutions.
+Multilingual (NL/EN) medical-technology website, CMS and admin platform for Fermeditech B.V., developed by Mega Infomatix Software Solutions.
 
-**Status: Phase 1 (Discovery & Architecture) complete.** See [docs/](docs/README.md).
-
-## Repository layout
-
-| Path | What |
+| Phase | Status |
 |---|---|
-| `docs/` | Architecture, database, RBAC, i18n, design system, roadmap, open questions |
-| `apps/api/` | API (Node.js + Express + Prisma). Phase 1 contains the database schema and migrations. |
-| `server/`, `client/` | Initial Express + React "Coming Soon" scaffold. It is replaced by `apps/api` and `apps/web` in Phase 2. |
+| 1. Discovery & architecture | Done ([docs/](docs/README.md)) |
+| 2. Website, CMS & multilingual system | Done ([status](docs/10-phase-2-status.md)) |
+| 3–7 | Planned ([roadmap](docs/07-features-workflows-roadmap.md)) |
 
-## Local database (PostgreSQL 17)
+## Stack
+
+Node.js 24 · Express 5 · Prisma 7 · PostgreSQL 17 · Next.js 16 (App Router, server-rendered) · TypeScript · npm workspaces.
+
+```
+apps/api         REST API (auth, MFA, RBAC, CMS, menus, media, settings, i18n, audit)
+apps/web         Next.js: public website (/nl, /en) and admin panel (/admin)
+packages/shared  Permissions, workflows, page-builder schemas, contrast checker, i18n helpers
+docs/            Architecture and project documentation
+```
+
+## Local development
+
+Requirements: Node.js 24, PostgreSQL 17.
 
 ```bash
-brew install postgresql@17          # runs on port 5434 on this machine (5432/5433 are in use)
+# 1. Database (on this machine PostgreSQL 17 runs on port 5434)
 createdb -p 5434 fermeditech
-cd apps/api
-cp .env.example .env                # set DATABASE_URL
+
+# 2. Install
 npm install
-npx prisma migrate deploy
+
+# 3. Configure
+cp apps/api/.env.example apps/api/.env          # set DATABASE_URL and APP_ENCRYPTION_KEY
+cp apps/web/.env.example apps/web/.env.local
+
+# 4. Database schema + initial content
+cd apps/api && npx prisma migrate deploy && npx prisma generate && npm run db:seed && cd ../..
+
+# 5. Run (API on :4000, website on :3100)
+npm run dev:api
+npm run dev:web
 ```
+
+- Website: http://localhost:3100 (redirects to `/nl`)
+- Admin: http://localhost:3100/admin. The seed writes the first Super Administrator login to `apps/api/.admin-credentials`. At first sign-in you set up two-factor authentication with an authenticator app. Delete that file afterwards.
+
+## Tests
+
+```bash
+createdb -p 5434 fermeditech_test   # once
+npm test                             # shared unit tests + API integration tests
+npm run typecheck
+```
+
+Integration tests run only against a database whose name ends in `_test`.

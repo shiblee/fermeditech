@@ -1,0 +1,24 @@
+import { z } from "zod";
+
+const schema = z.object({
+  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  PORT: z.coerce.number().int().default(4000),
+  DATABASE_URL: z.string().min(1),
+  /** Public origin of the web app; requests from other origins are rejected for state changes. */
+  WEB_ORIGIN: z.string().url().default("http://localhost:3000"),
+  /** 32-byte hex key for AES-256-GCM encryption of secrets (MFA secrets, SMTP passwords). */
+  APP_ENCRYPTION_KEY: z.string().regex(/^[0-9a-f]{64}$/i, "APP_ENCRYPTION_KEY must be 64 hex chars"),
+  STORAGE_DIR: z.string().default("./storage"),
+  STAFF_SESSION_IDLE_MIN: z.coerce.number().default(30),
+  STAFF_SESSION_MAX_HOURS: z.coerce.number().default(12),
+  CUSTOMER_SESSION_DAYS: z.coerce.number().default(14),
+});
+
+const parsed = schema.safeParse(process.env);
+if (!parsed.success) {
+  console.error("Invalid environment:", parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; "));
+  process.exit(1);
+}
+
+export const env = parsed.data;
+export const isProd = env.NODE_ENV === "production";

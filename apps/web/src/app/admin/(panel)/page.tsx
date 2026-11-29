@@ -1,0 +1,90 @@
+"use client";
+import { useEffect, useState } from "react";
+import { api } from "@/lib/admin-api";
+import { useMe } from "@/components/admin/AdminShell";
+import { Alert, fmtDate, SkeletonRows } from "@/components/admin/ui";
+
+interface Dash {
+  widgets: {
+    content?: { pages: number; awaitingReview: number; byLocale: Record<string, { live: number; drafts: number; missing: number; completeness: number }> };
+    uiStrings?: Record<string, number>;
+    media?: { files: number };
+    users?: { staff: number; active: number; withoutMfa: number };
+    recentActivity?: { id: number; action: string; entityType: string; entityId: string; createdAt: string; actor: { firstName: string; lastName: string } | null }[];
+  };
+}
+
+const LANG: Record<string, string> = { nl: "Nederlands", en: "English" };
+
+export default function DashboardPage() {
+  const me = useMe();
+  const [data, setData] = useState<Dash | null>(null);
+  useEffect(() => {
+    api<Dash>("/admin/dashboard").then(setData);
+  }, []);
+  const w = data?.widgets;
+
+  return (
+    <>
+      <div className="page-header">
+        <div>
+          <h1>Welcome, {me.user!.firstName}</h1>
+          <p>Overview of website content and administration.</p>
+        </div>
+      </div>
+      {!w ? <SkeletonRows rows={6} /> : (
+        <>
+          {w.content && w.content.awaitingReview > 0 ? (
+            <Alert tone="warning">
+              {w.content.awaitingReview} language version(s) are waiting for review. <a href="/admin/pages?status=IN_REVIEW">Open review queue</a>
+            </Alert>
+          ) : null}
+          <div className="grid grid-4" style={{ marginBottom: 16 }}>
+            {w.content ? <div className="card kpi"><span className="value">{w.content.pages}</span><span className="label">Pages</span></div> : null}
+            {w.content ? <div className="card kpi"><span className="value">{w.content.awaitingReview}</span><span className="label">Awaiting review</span></div> : null}
+            {w.media ? <div className="card kpi"><span className="value">{w.media.files}</span><span className="label">Media files</span></div> : null}
+            {w.users ? <div className="card kpi"><span className="value">{w.users.active}</span><span className="label">Active admin users{w.users.withoutMfa ? ` · ${w.users.withoutMfa} without MFA` : ""}</span></div> : null}
+          </div>
+          <div className="grid grid-2">
+            {w.content ? (
+              <section className="card" aria-labelledby="tc">
+                <div className="card-head"><h2 id="tc">Translation completeness</h2><a href="/admin/pages">Pages</a></div>
+                {Object.entries(w.content.byLocale).map(([l, s]) => (
+                  <div key={l} style={{ marginBottom: 18 }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
+                      <strong>{LANG[l] ?? l}</strong>
+                      <span className="muted small">{s.live} live · {s.drafts} draft · {s.missing} missing · {s.completeness}% complete</span>
+                    </div>
+                    <div className="progress" role="progressbar" aria-valuenow={s.completeness} aria-valuemin={0} aria-valuemax={100} aria-label={`${LANG[l] ?? l} page completeness`}>
+                      <span style={{ width: `${s.completeness}%` }} />
+                    </div>
+                  </div>
+                ))}
+                {w.uiStrings ? (
+                  <p className="muted small" style={{ margin: 0 }}>
+                    Interface texts: {Object.entries(w.uiStrings).map(([l, p]) => `${l.toUpperCase()} ${p}%`).join(" · ")}
+                  </p>
+                ) : null}
+              </section>
+            ) : null}
+            {w.recentActivity ? (
+              <section className="card" aria-labelledby="ra">
+                <div className="card-head"><h2 id="ra">Recent activity</h2><a href="/admin/audit">Audit log</a></div>
+                {w.recentActivity.length === 0 ? <p className="muted">No activity yet.</p> : (
+                  <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>
+                    {w.recentActivity.map((a) => (
+                      <li key={a.id} style={{ display: "flex", justifyContent: "space-between", gap: 12, padding: "8px 0", borderBottom: "1px solid var(--color-border)" }}>
+                        <span><strong>{a.actor ? `${a.actor.firstName} ${a.actor.lastName}` : "System"}</strong> · <span className="mono">{a.action}</span></span>
+                        <span className="muted small">{fmtDate(a.createdAt)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            ) : null}
+          </div>
+        </>
+      )}
+    </>
+  );
+}

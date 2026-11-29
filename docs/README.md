@@ -1,6 +1,6 @@
 # Fermeditech Platform: Documentation
 
-Phase 1 (Discovery & Architecture) deliverables, per spec §42.
+Phase 1 (Discovery & Architecture) deliverables, per spec §42, and phase status reports.
 
 | # | Document | Contents |
 |---|---|---|
@@ -13,3 +13,4 @@ Phase 1 (Discovery & Architecture) deliverables, per spec §42.
 | 07 | [Features, workflows & roadmap](07-features-workflows-roadmap.md) | Coverage matrix, workflow state machines, phase plan |
 | 08 | [Testing & acceptance](08-testing-and-acceptance.md) | Test layers, mandatory cases, definition of done |
 | 09 | [Decisions & open questions](09-decisions-and-open-questions.md) | Decision log, assumptions, **14 questions for the client**, risks |
+| 10 | [Phase 2 status](10-phase-2-status.md) | What is built, how it was verified, known limitations |

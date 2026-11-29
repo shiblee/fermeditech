@@ -4,7 +4,9 @@
 // unique (locale, slug). See docs/03-database.md.
 
 generator client {
-  provider = "prisma-client-js"
+  provider        = "prisma-client"
+  output          = "../src/generated/prisma"
+  moduleFormat    = "esm"
   previewFeatures = ["postgresqlExtensions"]
 }
 

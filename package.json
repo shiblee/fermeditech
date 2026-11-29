@@ -1,0 +1,13 @@
+{
+  "name": "fermeditech",
+  "private": true,
+  "workspaces": ["apps/*", "packages/*"],
+  "scripts": {
+    "dev": "npm run dev --workspace @fermeditech/api & npm run dev --workspace @fermeditech/web",
+    "dev:api": "npm run dev --workspace @fermeditech/api",
+    "dev:web": "npm run dev --workspace @fermeditech/web",
+    "build": "npm run build --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present"
+  }
+}

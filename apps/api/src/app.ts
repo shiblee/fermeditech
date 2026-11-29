@@ -1,0 +1,90 @@
+import express, { Router } from "express";
+import helmet from "helmet";
+import cookieParser from "cookie-parser";
+import { prisma } from "./core/db.js";
+import { env, isProd } from "./core/env.js";
+import { ah, AppError, errorHandler } from "./core/errors.js";
+import { csrfProtection, loadSession, requireStaff } from "./core/session.js";
+import { publicDir, verifySignedUrl } from "./core/storage.js";
+import { authRouter } from "./modules/auth/routes.js";
+import { publicRouter } from "./modules/public/routes.js";
+import { adminSettingsRouter } from "./modules/settings/routes.js";
+import { adminLanguagesRouter } from "./modules/languages/routes.js";
+import { adminTranslationsRouter } from "./modules/translations/routes.js";
+import { adminPagesRouter } from "./modules/pages/routes.js";
+import { adminMenusRouter } from "./modules/menus/routes.js";
+import { adminAnnouncementsRouter } from "./modules/announcements/routes.js";
+import { adminMediaRouter } from "./modules/media/routes.js";
+import { adminRolesRouter, adminUsersRouter } from "./modules/users/routes.js";
+import { adminAuditRouter, adminDashboardRouter } from "./modules/dashboard/routes.js";
+
+export function createApp() {
+  const app = express();
+  app.disable("x-powered-by");
+  app.set("trust proxy", isProd ? 1 : false);
+
+  app.use(
+    helmet({
+      contentSecurityPolicy: { directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"], imgSrc: ["'self'"] } },
+      crossOriginResourcePolicy: { policy: "same-site" },
+      hsts: isProd,
+    }),
+  );
+  app.use(express.json({ limit: "1mb" }));
+  app.use(cookieParser());
+
+  app.get("/health", ah(async (_req, res) => {
+    await prisma.$queryRaw`SELECT 1`;
+    res.json({ status: "ok" });
+  }));
+
+  // Public media: random, non-guessable keys; long-lived cache.
+  app.use("/media", express.static(publicDir, { immutable: true, maxAge: "365d", index: false, dotfiles: "deny" }));
+
+  const api = Router();
+  api.use(loadSession, csrfProtection);
+  api.use((_req, res, next) => {
+    res.set("Cache-Control", "no-store");
+    next();
+  });
+
+  api.use("/auth", authRouter);
+  api.use("/public", (req, res, next) => {
+    res.removeHeader("Cache-Control");
+    next();
+  }, publicRouter);
+
+  // Private files: short-lived signed URLs only.
+  api.get("/files/:key", (req, res, next) => {
+    const file = verifySignedUrl(String(req.params.key), String(req.query.exp ?? ""), String(req.query.sig ?? ""));
+    if (!file) return next(new AppError(403, "LINK_EXPIRED", "This download link is invalid or has expired"));
+    res.set("Cache-Control", "private, no-store");
+    res.sendFile(file, { dotfiles: "deny" });
+  });
+
+  const admin = Router();
+  admin.use(requireStaff);
+  admin.use((_req, res, next) => {
+    res.set("X-Robots-Tag", "noindex, nofollow");
+    next();
+  });
+  admin.use("/dashboard", adminDashboardRouter);
+  admin.use("/settings", adminSettingsRouter);
+  admin.use("/languages", adminLanguagesRouter);
+  admin.use("/translations", adminTranslationsRouter);
+  admin.use("/pages", adminPagesRouter);
+  admin.use("/menus", adminMenusRouter);
+  admin.use("/announcements", adminAnnouncementsRouter);
+  admin.use("/media", adminMediaRouter);
+  admin.use("/users", adminUsersRouter);
+  admin.use("/roles", adminRolesRouter);
+  admin.use("/audit-logs", adminAuditRouter);
+  api.use("/admin", admin);
+
+  api.use((_req, _res, next) => next(new AppError(404, "NOT_FOUND", "Endpoint not found")));
+  app.use("/api", api);
+  app.use(errorHandler);
+
+  if (!isProd) console.log(`[api] accepting state-changing requests from ${env.WEB_ORIGIN}`);
+  return app;
+}
