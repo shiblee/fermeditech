@@ -1,0 +1,15 @@
+# Fermeditech Platform: Documentation
+
+Phase 1 (Discovery & Architecture) deliverables, per spec §42.
+
+| # | Document | Contents |
+|---|---|---|
+| 01 | [Reference audit](01-reference-audit.md) | fermeditech.nl contact data, pages, URL redirect map, 19 products, supported equipment, content gaps |
+| 02 | [Architecture](02-architecture.md) | Stack decision (and deviation from §34), system diagram, repo layout, 22 backend modules, cross-cutting rules |
+| 03 | [Database](03-database.md) | Conventions, integrity constraints, ER diagram, §35 mapping. Schema: [`apps/api/prisma/schema.prisma`](../apps/api/prisma/schema.prisma) |
+| 04 | [Roles & permissions](04-roles-permissions.md) | Permission model, staff role matrix, portal roles, isolation rule |
+| 05 | [Multilingual & sitemap](05-multilingual-and-sitemap.md) | Translation layers, fallback rules, routing, full NL/EN sitemap |
+| 06 | [Design system](06-design-system.md) | Tokens with measured contrast, typography, components, layout, imagery |
+| 07 | [Features, workflows & roadmap](07-features-workflows-roadmap.md) | Coverage matrix, workflow state machines, phase plan |
+| 08 | [Testing & acceptance](08-testing-and-acceptance.md) | Test layers, mandatory cases, definition of done |
+| 09 | [Decisions & open questions](09-decisions-and-open-questions.md) | Decision log, assumptions, **14 questions for the client**, risks |

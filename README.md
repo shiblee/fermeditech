@@ -1,70 +1,24 @@
 # Fermeditech
 
-Full-stack project: **React (Vite)** frontend + **Node.js (Express + MongoDB)** backend.
+Multilingual (NL/EN) medical-technology website, customer portal and admin platform for Fermeditech B.V., developed by Mega Infomatix Software Solutions.
 
-## Folder Structure
+**Status: Phase 1 (Discovery & Architecture) complete.** See [docs/](docs/README.md).
 
-```
-fermeditech/
-├── server/                     # Node.js backend
-│   ├── src/
-│   │   ├── config/db.js        # MongoDB connection
-│   │   ├── controllers/userController.js
-│   │   ├── routes/userRoutes.js
-│   │   ├── models/User.js
-│   │   ├── middleware/auth.js  # JWT auth (protect)
-│   │   ├── app.js              # Express app
-│   │   └── server.js           # Server start point
-│   ├── .env
-│   └── package.json
-│
-├── client/                     # React frontend (Vite)
-│   ├── public/                 # Static files (favicon, images)
-│   ├── src/
-│   │   ├── components/Navbar.jsx
-│   │   ├── pages/Home.jsx
-│   │   ├── services/api.js     # Axios instance + API calls
-│   │   ├── App.jsx
-│   │   └── index.jsx
-│   ├── index.html
-│   ├── vite.config.js
-│   └── package.json
-│
-└── README.md
-```
+## Repository layout
 
-## Requirements
+| Path | What |
+|---|---|
+| `docs/` | Architecture, database, RBAC, i18n, design system, roadmap, open questions |
+| `apps/api/` | API (Node.js + Express + Prisma). Phase 1 contains the database schema and migrations. |
+| `server/`, `client/` | Initial Express + React "Coming Soon" scaffold. It is replaced by `apps/api` and `apps/web` in Phase 2. |
 
-- Node.js 18+
-- MongoDB (local ya MongoDB Atlas)
-
-## Setup
-
-### 1. Backend
+## Local database (PostgreSQL 17)
 
 ```bash
-cd server
+brew install postgresql@17          # runs on port 5434 on this machine (5432/5433 are in use)
+createdb -p 5434 fermeditech
+cd apps/api
+cp .env.example .env                # set DATABASE_URL
 npm install
-# .env me MONGO_URI aur JWT_SECRET set karo
-npm run dev        # http://localhost:5055
+npx prisma migrate deploy
 ```
-
-### 2. Frontend
-
-```bash
-cd client
-npm install
-npm run dev        # http://localhost:5173
-```
-
-## API Endpoints
-
-| Method | Endpoint              | Auth | Description        |
-|--------|-----------------------|------|--------------------|
-| GET    | /api/health           | No   | Server health check |
-| POST   | /api/users/register   | No   | Register new user  |
-| POST   | /api/users/login      | No   | Login, returns JWT |
-| GET    | /api/users/profile    | Yes  | Logged-in user     |
-| GET    | /api/users            | Yes  | All users          |
-
-Protected routes ke liye header bhejo: `Authorization: Bearer <token>`

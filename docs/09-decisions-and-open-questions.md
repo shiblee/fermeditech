@@ -1,0 +1,53 @@
+# 09 — Decisions, Assumptions & Open Questions
+
+## 1. Decisions made
+
+| # | Decision | Rationale | Date |
+|---|---|---|---|
+| D1 | Stack: Node.js + Express + TypeScript + Prisma + **PostgreSQL 17** + **Next.js** SSR (instead of Laravel) | Agreed with Mega Infomatix. The team works in Node. Meets every §34 property (see 02-architecture §1). | 2026-11-29 |
+| D2 | Default language **Dutch**, English second, configurable | Spec §19 | 2026-11-29 |
+| D3 | **Quotation-based** sales and rental. Online payment is an optional module, off by default. | Spec §12 + medical sale restrictions | 2026-11-29 |
+| D4 | Currency EUR. VAT rates configurable (not hard-coded 21 %/9 %). | Medical aids may have special VAT treatment, which the client's accountant must confirm | 2026-11-29 |
+| D5 | Reference-site product photos and manuals **may be reused** (client authorization confirmed via Mega Infomatix). Imported with `source_url` provenance. | — | 2026-11-29 |
+| D6 | Imported products start as **DRAFT + needs_verification**, with no technical specifications | Spec §8.2, §8.4: no invented specs | 2026-11-29 |
+| D7 | One `service_requests` table for maintenance, repair, breakdown, installation and inspection, with per-type workflows | Avoids duplicated tables; see 03-database §5 | 2026-11-29 |
+| D8 | Session cookies + CSRF instead of JWT in localStorage | Spec §31 (secure session cookies, CSRF) | 2026-11-29 |
+| D9 | Self-hosted fonts and first-party analytics by default | GDPR: no third-party transfer without consent | 2026-11-29 |
+| D10 | Local development DB: PostgreSQL 17 on **port 5434** | This machine already runs other PostgreSQL instances on 5432/5433 | 2026-11-29 |
+
+## 2. Assumptions (to be confirmed)
+
+| # | Assumption | Impact if wrong |
+|---|---|---|
+| A1 | Hosting in an EU region (for example AWS eu-central-1 / Hetzner / TransIP) with S3-compatible storage | Data-transfer safeguards needed |
+| A2 | Admin users ≤ 30, portal customers in the low thousands for the first years | Sizing only |
+| A3 | Existing customer and device records will be supplied as a CSV/Excel export (the old portal at `/clients/` was not audited) | Import tooling scope |
+| A4 | Technicians work from the admin panel on mobile (responsive). No native app in scope. | Scope |
+
+## 3. Open questions for Fermeditech (blocking content or business rules)
+
+| # | Question | Blocks |
+|---|---|---|
+| Q1 | Approved copy for **Over ons**, **Advies op maat** and **Ondersteuning** (the current pages are missing or Lorem ipsum) | Phase 2 content |
+| Q2 | **Algemene voorwaarden**, **huurvoorwaarden**, **cookiebeleid**, and an updated **privacy policy** (the current one cites the repealed Wbp). Who is the legal reviewer? | Phase 2 legal pages, go-live |
+| Q3 | Copies and scope of the **NEN 3140 / ISO 9001** certificates mentioned on the homepage, plus any manufacturer service authorizations | Certificates page, trust section |
+| Q4 | KvK number, VAT number, social media URLs, logo source files (SVG) | Footer, structured data |
+| Q5 | Breakdown service: any **response-time commitment** and **coverage regions** we may publish? Out-of-hours escalation contacts? | §11 page copy, escalation rules |
+| Q6 | Holiday delivery: list of **countries/regions** served, and partners abroad; standard lead time (the site says plan 2–4 weeks ahead) | Destinations table, form rules |
+| Q7 | Verified product data: categories for items marked "(verify)", exact model names (for example Invacare Perfecto2 V vs "Invacare"), which products are **for sale**, **for rental**, or both | Product publication |
+| Q8 | Maintenance intervals per device type (for reminders) and the quotation validity period | Reminder jobs, quotations |
+| Q9 | Training: course list, durations, group sizes, pricing model, certificate wording | Training catalogue |
+| Q10 | Should health-related documents (Fit to Fly declarations) be **uploaded** at all, or only confirmed by checkbox? If uploaded: retention period and lawful basis (explicit consent, art. 9(2)(a) GDPR) | §13 step 4, retention policy |
+| Q11 | Who holds the **Medical Content Reviewer** role (it must be a qualified person)? | Publishing of Fit to Fly, MDR, safety content |
+| Q12 | Mail provider and sender domains (SPF/DKIM/DMARC on fermeditech.nl) | Phase 6 |
+| Q13 | Old portal (`/clients/`): what does it do today, and does data need migrating? | Phase 4 scope |
+| Q14 | Should the public site stay in **Coming Soon mode** at launch of staging, and who can preview? | Phase 2 feature flag |
+
+## 4. Risks
+
+| Risk | Mitigation |
+|---|---|
+| Medical/regulatory claims published without review | Publish gate requires the reviewer's `approve` for tagged content (04 §3 note 2) |
+| Scope size vs. timeline | Phase gates with client sign-off; optional modules (payments, AI, newsletter) behind flags |
+| Special-category health data | Data minimization (checkbox before upload), private bucket, restricted roles, retention jobs, DPIA recommended before go-live |
+| SEO loss during migration | Redirect map from the audit, Search Console monitoring for 8 weeks after launch |
