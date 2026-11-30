@@ -167,7 +167,7 @@ export async function applyTranslationContent(tx: Tx, translationId: string, bod
   const sections = prepareSections(body.sections);
   await tx.pageTranslation.update({
     where: { id: translationId },
-    data: { title: body.title, slug: body.slug, summary: body.summary || null, seo: body.seo, updatedBy: actorId, draft: Prisma.DbNull, draftUpdatedAt: null, draftUpdatedBy: null },
+    data: { title: body.title, slug: body.slug, summary: body.summary || null, seo: body.seo, updatedBy: actorId, draft: Prisma.DbNull, draftUpdatedAt: null, draftUpdatedBy: null, aiGeneratedAt: null },
   });
   await tx.pageSection.deleteMany({ where: { pageTranslationId: translationId } });
   if (sections.length) await tx.pageSection.createMany({ data: sections.map((s) => ({ ...s, pageTranslationId: translationId })) });

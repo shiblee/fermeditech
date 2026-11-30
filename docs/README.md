@@ -17,3 +17,4 @@ Phase 1 (Discovery & Architecture) deliverables, per spec §42, and phase status
 | 11 | [Phase 3 status](11-phase-3-status.md) | Catalogue, documents, inventory; verification and fixes |
 | 12 | [Phase 4 status](12-phase-4-status.md) | Customer portal, devices, QR codes, reminders, e-mail |
 | 13 | [Phase 5 status](13-phase-5-status.md) | Service & breakdowns, quotations, rentals, holiday oxygen, training |
+| 14 | [Phase 6 status](14-phase-6-status.md) | Knowledge centre, redirects, e-mail templates, consent & analytics, reports, privacy requests, staged edits, AI drafts |

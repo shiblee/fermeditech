@@ -16,7 +16,7 @@ const FEATURES: { key: string; label: string; hint: string; available: boolean }
   { key: "trainingBookings", label: "Training bookings", hint: "Online booking for open dates and on-site requests on the training page.", available: true },
   { key: "blog", label: "Knowledge centre (blog)", hint: "Public article pages under /nl/kennisbank and /en/knowledge, in the sitemap and footer once articles are live.", available: true },
   { key: "onlinePayments", label: "Online payments", hint: "Optional module; requires business and legal approval.", available: false },
-  { key: "aiAssistance", label: "AI assistance", hint: "Optional; off by default. Phase 6.", available: false },
+  { key: "aiAssistance", label: "AI translation drafts", hint: "Adds “Draft with AI” to the page and article editors (needs ANTHROPIC_API_KEY on the server). Results are drafts that a person checks and publishes; text is sent to Anthropic for processing.", available: true },
   { key: "newsletter", label: "Newsletter", hint: "Optional.", available: false },
   { key: "analytics", label: "Website analytics", hint: "First-party and anonymous; only after the visitor accepts in the cookie banner. Shows the banner and the footer “Cookie settings” link.", available: true },
 ];

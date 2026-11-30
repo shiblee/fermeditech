@@ -15,6 +15,7 @@ import { getSettingsMap } from "../settings/service.js";
 import { isLive, seoSchema } from "../pages/service.js";
 import { mediaUrls } from "../catalogue/service.js";
 import { redirectOnSlugChange } from "../redirects/routes.js";
+import { AI_MODEL, aiAvailable, assertAiAvailable, translateContent } from "../ai/translate.js";
 
 export const adminBlogRouter = Router();
 export const publicBlogRouter = Router();
@@ -103,7 +104,7 @@ adminBlogRouter.get(
     ]);
     const name = (id: string | null) => { const u = users.find((x) => x.id === id); return u ? `${u.firstName} ${u.lastName}` : null; };
     res.json({
-      ...p, author: name(p.authorId), locales: await enabledLocales(),
+      ...p, author: name(p.authorId), locales: await enabledLocales(), aiAvailable: await aiAvailable(),
       image: image ? { id: image.id, ...mediaUrls(image, "nl") } : null,
       translations: Object.fromEntries(p.translations.map((t) => [t.locale, {
         ...t, live: isLive(t), path: blogPath(t.locale, t.slug), reviewedByName: name(t.reviewedBy), updatedByName: name(t.updatedBy),
@@ -153,7 +154,7 @@ adminBlogRouter.put(
       throw new AppError(409, "REVIEW_REQUIRED", "This medical article is live. Move it back to review before changing its content; it can be published again after approval.");
     }
     const data = {
-      title: b.title, slug, excerpt: b.excerpt || null, body, sources: b.sources, seo: b.seo, updatedBy: req.auth!.user.id,
+      title: b.title, slug, excerpt: b.excerpt || null, body, sources: b.sources, seo: b.seo, updatedBy: req.auth!.user.id, aiGeneratedAt: null,
       ...(contentChanged ? { contentChangedAt: new Date() } : {}),
     };
     await prisma.blogTranslation.upsert({ where: { postId_locale: { postId: id, locale } }, create: { postId: id, locale, ...data }, update: data });
@@ -287,3 +288,35 @@ export async function blogSitemapEntries() {
     return live.map((t) => ({ path: blogPath(t.locale, t.slug), lastModified: t.updatedAt, alternates: live.map((o) => ({ locale: o.locale, path: blogPath(o.locale, o.slug) })) }));
   });
 }
+
+/* ───── AI translation draft (optional, off by default) ───── */
+
+adminBlogRouter.post(
+  "/:id/translations/:locale/ai-translate",
+  requirePermission("blog.edit"),
+  ah(async (req, res) => {
+    await assertAiAvailable();
+    const id = uuidParam(req);
+    const locale = String(req.params.locale);
+    if (!(await enabledLocales(true)).includes(locale)) throw badRequest("Unknown language");
+    const { from, overwrite } = parseBody(z.object({ from: z.string().min(2).max(10), overwrite: z.boolean().default(false) }), req);
+    if (from === locale) throw badRequest("Choose another source language");
+    const post = await prisma.blogPost.findFirst({ where: { id, deletedAt: null }, include: { translations: true } });
+    if (!post) throw notFound("Article");
+    const src = post.translations.find((t) => t.locale === from);
+    if (!src) throw badRequest("The source language version does not exist");
+    const target = post.translations.find((t) => t.locale === locale);
+    if (target && isLive(target)) throw conflict("This language version is live. Move it back to draft before replacing it with an AI draft.");
+    if (target && !overwrite) throw conflict("This language version already exists. Confirm to replace its content with a new AI draft.");
+    const out = await translateContent(
+      { title: src.title, excerpt: src.excerpt ?? "", body: src.body, sources: (src.sources ?? []) as never, seo: (src.seo ?? {}) as never } as never,
+      from, locale, `Knowledge-centre article "${src.title}" (category ${post.categoryKey}${post.requiresMedicalReview ? ", medical content" : ""}).`,
+    ) as unknown as { title: string; excerpt: string; body: string; sources: unknown; seo: unknown };
+    let slug = slugify(out.title);
+    for (let n = 2; await prisma.blogTranslation.findFirst({ where: { locale, slug, NOT: { postId: id } } }); n++) slug = `${slugify(out.title)}-${n}`;
+    const data = { title: out.title.slice(0, 160), slug, excerpt: out.excerpt || null, body: sanitizeRichText(out.body), sources: out.sources as object, seo: out.seo as object, status: "DRAFT" as const, contentChangedAt: new Date(), aiGeneratedAt: new Date(), updatedBy: req.auth!.user.id, reviewedAt: null, reviewedBy: null };
+    await prisma.blogTranslation.upsert({ where: { postId_locale: { postId: id, locale } }, create: { postId: id, locale, ...data }, update: data });
+    await audit(req, "blog.ai_draft", "blog_post", id, { from, to: locale, model: AI_MODEL });
+    res.json({ ok: true });
+  }),
+);

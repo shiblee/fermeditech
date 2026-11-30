@@ -8,8 +8,8 @@ import { MediaBrowser } from "@/components/admin/MediaPicker";
 import { BLOG_CATEGORY_LABEL } from "@/components/admin/blog-labels";
 import { Icon } from "@/components/Icon";
 
-interface Tr { title: string; slug: string; excerpt: string | null; body: string; sources: { title: string; url: string }[] | null; seo: { title?: string; description?: string; robots?: string } | null; status: string; publishAt: string | null; live: boolean; path: string; reviewValid: boolean; reviewedAt: string | null; reviewedByName: string | null; updatedAt: string; updatedByName: string | null }
-interface Post { id: string; categoryKey: string; requiresMedicalReview: boolean; isFeatured: boolean; featuredImageId: string | null; tags: string[]; author: string | null; locales: string[]; image: { url: string } | null; translations: Record<string, Tr> }
+interface Tr { title: string; slug: string; excerpt: string | null; body: string; sources: { title: string; url: string }[] | null; seo: { title?: string; description?: string; robots?: string } | null; status: string; publishAt: string | null; live: boolean; path: string; reviewValid: boolean; reviewedAt: string | null; reviewedByName: string | null; updatedAt: string; updatedByName: string | null; aiGeneratedAt: string | null }
+interface Post { aiAvailable: boolean; id: string; categoryKey: string; requiresMedicalReview: boolean; isFeatured: boolean; featuredImageId: string | null; tags: string[]; author: string | null; locales: string[]; image: { url: string } | null; translations: Record<string, Tr> }
 const NEXT: Record<string, string[]> = { DRAFT: ["IN_REVIEW", "PUBLISHED", "SCHEDULED", "ARCHIVED"], IN_REVIEW: ["DRAFT", "PUBLISHED", "SCHEDULED"], SCHEDULED: ["DRAFT", "PUBLISHED"], PUBLISHED: ["DRAFT", "ARCHIVED"], ARCHIVED: ["DRAFT"] };
 const ACTION: Record<string, string> = { IN_REVIEW: "Send for review", PUBLISHED: "Publish now", SCHEDULED: "Schedule", DRAFT: "Back to draft", ARCHIVED: "Archive" };
 const PERM: Record<string, string> = { PUBLISHED: "blog.publish", SCHEDULED: "blog.publish", ARCHIVED: "blog.archive" };
@@ -63,6 +63,7 @@ export default function BlogEditor({ params }: { params: Promise<{ id: string }>
       </div>
       <Tabs label="Language" active={lang} onChange={(l) => { if (dirty && !confirm("Discard unsaved changes?")) return; setLang(l); void load(l); }} tabs={p.locales.map((l) => ({ id: l, label: <>{l.toUpperCase()} {p.translations[l] ? <StatusBadge status={p.translations[l]!.status} /> : <span className="badge badge-missing">new</span>}</> }))} />
       {error ? <Alert tone="danger">{error}</Alert> : null}
+      {t?.aiGeneratedAt ? <Alert tone="warning"><strong>Machine translation</strong> drafted by AI on {fmtDate(t.aiGeneratedAt)}. Check every sentence and the sources before publishing; medical articles also need a reviewer.</Alert> : null}
       {t?.live && !can("blog.publish") ? <Alert tone="info">This language version is live. Only publishers can change it.</Alert> : null}
       {p.requiresMedicalReview && t ? <Alert tone={t.reviewValid ? "success" : "warning"}>{t.reviewValid ? `Medically reviewed by ${t.reviewedByName} on ${fmtDate(t.reviewedAt)}.` : "Not yet reviewed after the last change. A Medical Content Reviewer must approve before publication."}</Alert> : null}
 
@@ -123,6 +124,14 @@ export default function BlogEditor({ params }: { params: Promise<{ id: string }>
               }}>Save article settings</button>
             </fieldset>
           </section>
+          {p.aiAvailable && can("blog.edit") && !t?.live ? (
+            <button className="btn btn-ghost btn-sm" style={{ marginBottom: 12 }} onClick={async () => {
+              const from = p.locales.find((l) => l !== lang && p.translations[l]);
+              if (!from) return setError("Write another language version first.");
+              if (t && !confirm(`Replace the ${lang.toUpperCase()} text with an AI translation of the ${from.toUpperCase()} version?`)) return;
+              try { await api(`/admin/blog/${id}/translations/${lang}/ai-translate`, { body: { from, overwrite: Boolean(t) } }); toast("AI draft ready. Check it before publishing."); await load(); } catch (e) { setError(errorText(e)); }
+            }}>Draft {lang.toUpperCase()} with AI</button>
+          ) : null}
           {can("blog.delete") ? <button className="btn btn-danger btn-sm" onClick={async () => { if (confirm("Delete this article in all languages?")) { await api(`/admin/blog/${id}`, { method: "DELETE" }); location.href = "/admin/blog"; } }}>Delete article</button> : null}
         </aside>
       </div>

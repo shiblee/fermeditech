@@ -32,6 +32,10 @@
 | D27 | Travel documents are generated only from the reserved units' verified catalogue and serial data; customers do not upload health documents (pending Q10) | Spec §14; data minimisation for special-category data | 2026-12-01 |
 | D28 | Quotation PDFs are frozen in private storage when sent; customer links are random tokens, retired on revision | The customer's copy never changes; no guessable URLs | 2026-12-01 |
 | D29 | Feature switches for rental, holiday and training requests stay off by default in a fresh install; the admin turns them on in Settings → Features | Nothing goes live before the client has checked content and rules | 2026-12-01 |
+| D30 | Analytics without cookies or IP storage: a per-day keyed hash identifies a visitor; collection only after consent; DNT/GPC honoured | Data minimisation; consent banner stays simple (accept/decline) | 2026-12-03 |
+| D31 | Live pages are never edited in place: edits are staged and published by a publisher | Editors can work on live content without risk; medical/legal review applies to the change | 2026-12-03 |
+| D32 | Erasure is anonymisation; quotations and device service history are kept without identifying the person | Art. 17(3)(b) legal obligations (accounting, medical device traceability) | 2026-12-03 |
+| D33 | AI translation uses Claude Opus 5.5 with structured output and server-side refusal fallback; only human-readable strings are sent; results are drafts only | Spec §29: optional, human approval, no automatic publication | 2026-12-03 |
 | D14 | Integration tests never reset a database; they apply migrations to `*_test` and reset only their own fixtures | Safety: no destructive database commands from tooling | 2026-11-29 |
 
 ## 2. Assumptions (to be confirmed)

@@ -16,6 +16,7 @@ interface Translation {
   publishAt: string | null;
   isLive: boolean;
   path: string;
+  aiGeneratedAt?: string | null;
   draft: { updatedAt: string; updatedBy: string | null; liveTitle: string; liveSlug: string } | null;
   reviewedAt: string | null;
   reviewedBy: string | null;
@@ -30,6 +31,7 @@ interface PageData {
   systemKey: string | null;
   template: string;
   requiresReview: boolean;
+  aiAvailable: boolean;
   locales: string[];
   translations: Record<string, Translation>;
 }
@@ -216,6 +218,25 @@ export default function PageEditor({ params }: { params: Promise<{ id: string }>
     }
   };
 
+  const aiDraft = async () => {
+    const from = page?.locales.find((l) => l !== locale && page.translations[l]);
+    if (!from) return setError("Write another language version first.");
+    const exists = Boolean(page?.translations[locale]);
+    if (dirty) return setError("Save your changes first.");
+    if (exists && !confirm(`Replace the ${LANG[locale] ?? locale} content with an AI translation of the ${LANG[from] ?? from} version? ${t?.isLive ? "It is saved as a draft; the live page stays as it is." : "You can still edit everything before publishing."}`)) return;
+    setBusy(true);
+    setError("");
+    try {
+      await api(`/admin/pages/${id}/translations/${locale}/ai-translate`, { body: { from, overwrite: exists } });
+      toast("AI draft ready. Check every sentence before publishing.");
+      await load(locale);
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const reviewCurrent = useMemo(() => {
     if (!t?.reviewedAt) return false;
     const last = t.draft?.updatedAt ?? t.versions[0]?.createdAt ?? t.updatedAt;
@@ -286,6 +307,7 @@ export default function PageEditor({ params }: { params: Promise<{ id: string }>
       ) : (
         <div className="split">
           <div>
+            {t?.aiGeneratedAt ? <Alert tone="warning"><strong>Machine translation.</strong> This text was drafted by AI on {fmtDate(t.aiGeneratedAt)}. Check every sentence (and medical details with a reviewer) before publishing; the note disappears when you save.</Alert> : null}
             {t?.draft ? (
               <Alert tone="warning">
                 <strong>Unpublished changes.</strong> {t.draft.updatedBy ?? "Someone"} changed this live page on {fmtDate(t.draft.updatedAt)}. Visitors still see the live version{t.draft.liveTitle !== t.title ? ` (“${t.draft.liveTitle}”)` : ""}{t.draft.liveSlug !== t.slug ? `; publishing moves it to a new address and adds a redirect` : ""}.
@@ -353,6 +375,7 @@ export default function PageEditor({ params }: { params: Promise<{ id: string }>
                 ) : null}
                 {t?.draft && can("pages.publish") ? <button className="btn btn-success" disabled={busy || dirty || (page.requiresReview && !reviewCurrent)} onClick={() => draftAction("publish")}>Publish changes</button> : null}
                 {t?.draft && can("pages.edit") ? <button className="btn btn-ghost" disabled={busy} onClick={() => draftAction("discard")}>Discard draft</button> : null}
+                {page.aiAvailable && can("pages.edit") ? <button className="btn btn-ghost" disabled={busy} onClick={aiDraft}>Draft with AI from another language</button> : null}
                 {t && t.status === "DRAFT" ? <button className="btn btn-secondary" disabled={busy} onClick={() => transition("IN_REVIEW")}>Submit for review</button> : null}
                 {t && can("pages.publish") && ["DRAFT", "IN_REVIEW", "SCHEDULED"].includes(t.status) ? (
                   <>

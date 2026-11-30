@@ -485,6 +485,7 @@ model PageTranslation {
   reviewedAt    DateTime?         @map("reviewed_at")
   seo           Json?             // {title, description, canonical, ogTitle, ogDescription, ogImageId, robots, structuredData}
   updatedBy     String?           @map("updated_by") @db.Uuid
+  aiGeneratedAt DateTime?         @map("ai_generated_at") // machine translation draft, cleared when a person saves
   draft         Json?             // staged edit of a live version: {title, slug, summary, seo, sections}
   draftUpdatedAt DateTime?        @map("draft_updated_at")
   draftUpdatedBy String?          @map("draft_updated_by") @db.Uuid
@@ -1597,6 +1598,7 @@ model BlogTranslation {
   publishAt   DateTime?         @map("publish_at")
   publishedAt DateTime?         @map("published_at") // first publication (shown as the article date)
   contentChangedAt DateTime     @default(now()) @map("content_changed_at") // a review older than this is stale
+  aiGeneratedAt DateTime?       @map("ai_generated_at")
   updatedBy   String?           @map("updated_by") @db.Uuid
   seo         Json?
   createdAt   DateTime          @default(now()) @map("created_at")

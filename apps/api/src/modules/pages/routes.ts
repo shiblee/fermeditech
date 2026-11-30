@@ -1,9 +1,10 @@
 import { redirectOnSlugChange } from "../redirects/routes.js";
-import { applyTranslationContent } from "./service.js";
+import { applyTranslationContent, type TranslationInput } from "./service.js";
+import { AI_MODEL, aiAvailable, assertAiAvailable, translateContent } from "../ai/translate.js";
 import { Prisma } from "../../generated/prisma/client.js";
 import { Router } from "express";
 import { z } from "zod";
-import { canTransition, transitionPermission, type PermissionKey } from "@fermeditech/shared";
+import { canTransition, slugify, transitionPermission, type PermissionKey } from "@fermeditech/shared";
 import { prisma } from "../../core/db.js";
 import { ah, AppError, badRequest, conflict, forbidden, notFound } from "../../core/errors.js";
 import { paged, pagination, parseBody, parseQuery, uuidParam } from "../../core/http.js";
@@ -131,6 +132,7 @@ adminPagesRouter.get(
       template: page.template,
       requiresReview: (REVIEWED_TEMPLATES as readonly string[]).includes(page.template),
       locales: await enabledLocales(),
+      aiAvailable: await aiAvailable(),
       translations: Object.fromEntries(
         page.translations.map((t) => {
           const d = t.draft as { title: string; slug: string; summary: string; seo: object; sections: { type: string; isVisible: boolean; publishAt: string | null; unpublishAt: string | null; data: unknown }[] } | null;
@@ -153,6 +155,7 @@ adminPagesRouter.get(
             updatedAt: t.updatedAt,
             updatedBy: t.updatedBy ? names[t.updatedBy] ?? null : null,
             completeness: completeness(t, isHome),
+            aiGeneratedAt: t.aiGeneratedAt,
             sections: d
               ? d.sections.map((s, i) => ({ id: `draft-${i}`, type: s.type, isVisible: s.isVisible, publishAt: s.publishAt, unpublishAt: s.unpublishAt, data: s.data }))
               : t.sections.map((s) => ({ id: s.id, type: s.type, isVisible: s.isVisible, publishAt: s.publishAt, unpublishAt: s.unpublishAt, data: s.data })),
@@ -383,5 +386,49 @@ adminPagesRouter.delete(
     });
     await audit(req, "page.delete", "page", id);
     res.status(204).end();
+  }),
+);
+
+/* ───── AI translation draft (optional, off by default) ───── */
+
+adminPagesRouter.post(
+  "/:id/translations/:locale/ai-translate",
+  requirePermission("pages.edit"),
+  ah(async (req, res) => {
+    await assertAiAvailable();
+    const id = uuidParam(req);
+    const locale = await localeParam(req.params.locale);
+    const { from, overwrite } = parseBody(z.object({ from: z.string().min(2).max(10), overwrite: z.boolean().default(false) }), req);
+    if (from === locale) throw badRequest("Choose another source language");
+    const page = await prisma.page.findFirst({ where: { id, deletedAt: null }, include: { translations: { include: { sections: { orderBy: { sortOrder: "asc" } } } } } });
+    if (!page) throw notFound("Page");
+    const src = page.translations.find((t) => t.locale === from);
+    if (!src) throw badRequest("The source language version does not exist");
+    const target = page.translations.find((t) => t.locale === locale);
+    if (target && !overwrite) throw conflict("This language version already exists. Confirm to replace its content with a new AI draft.");
+    // Source = what the editor currently sees (the staged draft if there is one).
+    const draft = src.draft as TranslationInput | null;
+    const source: TranslationInput = draft ?? {
+      title: src.title, slug: src.slug, summary: src.summary ?? "", seo: (src.seo ?? {}) as TranslationInput["seo"],
+      sections: src.sections.map((x) => ({ type: x.type, isVisible: x.isVisible, publishAt: x.publishAt?.toISOString() ?? null, unpublishAt: x.unpublishAt?.toISOString() ?? null, data: x.data })),
+    };
+    const translated = await translateContent(
+      { title: source.title, summary: source.summary, seo: source.seo, sections: source.sections.map((x) => ({ type: x.type, data: x.data })) } as never,
+      from, locale, `Web page "${source.title}" (template: ${page.template}).`,
+    ) as unknown as { title: string; summary: string; seo: TranslationInput["seo"]; sections: { data: unknown }[] };
+    let slug = page.systemKey === "home" ? "" : slugify(translated.title);
+    for (let n = 2; slug && (await prisma.pageTranslation.findFirst({ where: { locale, slug, NOT: { pageId: id } } })); n++) slug = `${slugify(translated.title)}-${n}`;
+    const body = translationInput.parse({ title: translated.title, slug: target && isLive(target) ? target.slug : slug, summary: translated.summary, seo: translated.seo, sections: source.sections.map((x, i) => ({ ...x, data: translated.sections[i]!.data })) });
+    if (target && isLive(target)) {
+      await prisma.pageTranslation.update({ where: { id: target.id }, data: { draft: body as object, draftUpdatedAt: new Date(), draftUpdatedBy: req.auth!.user.id, aiGeneratedAt: new Date() } });
+    } else {
+      await prisma.$transaction(async (tx) => {
+        const t = target ?? (await tx.pageTranslation.create({ data: { pageId: id, locale, title: body.title, slug: body.slug, seo: {} } }));
+        await applyTranslationContent(tx, t.id, body, req.auth!.user.id);
+        await tx.pageTranslation.update({ where: { id: t.id }, data: { aiGeneratedAt: new Date(), translationStatus: "DRAFT" } });
+      });
+    }
+    await audit(req, "page_translation.ai_draft", "page", id, { from, to: locale, model: AI_MODEL });
+    res.json({ ok: true, staged: Boolean(target && isLive(target)) });
   }),
 );
