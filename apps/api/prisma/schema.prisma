@@ -1378,6 +1378,13 @@ model TrainingCourse {
   durationMins Int?     @map("duration_mins")
   format       String   // ON_SITE | CLASSROOM | ONLINE
   isPublished  Boolean  @default(false) @map("is_published")
+  priceCents   Int?     @map("price_cents") // per participant, excl. VAT; null = on request (Q9)
+  vatRateBp    Int      @default(2100) @map("vat_rate_bp")
+  certificateValidityMonths Int? @map("certificate_validity_months")
+  onSiteAvailable Boolean @default(true) @map("on_site_available") // can be booked at the customer's location
+  sortOrder    Int      @default(0) @map("sort_order")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
   translations TrainingTranslation[]
   sessions     TrainingSession[]
 
@@ -1394,6 +1401,7 @@ model TrainingTranslation {
   description String?
   objectives Json?
   audience   String?
+  certificateText String? @map("certificate_text")
   seo        Json?
 
   @@unique([courseId, locale])
@@ -1421,8 +1429,13 @@ model TrainingSession {
   endsAt    DateTime       @map("ends_at")
   location  String?
   capacity  Int?
+  language  String         @default("nl")
+  status    String         @default("SCHEDULED") // SCHEDULED | CANCELLED | COMPLETED
+  isPrivate Boolean        @default(false) @map("is_private") // on-site session for one customer, not listed publicly
+  notes     String?
   bookings  TrainingBooking[]
 
+  @@index([courseId, startsAt])
   @@map("training_sessions")
 }
 
@@ -1433,10 +1446,20 @@ model TrainingBooking {
   customer   Customer         @relation(fields: [customerId], references: [id], onDelete: Restrict)
   sessionId  String?          @map("session_id") @db.Uuid
   session    TrainingSession? @relation(fields: [sessionId], references: [id])
-  status     String
+  courseId   String?          @map("course_id") @db.Uuid // on-site requests without a session yet
+  status     String           // REQUESTED | WAITLISTED | CONFIRMED | COMPLETED | CANCELLED
+  kind       String           @default("SESSION") // SESSION | ON_SITE
+  organizationName String?    @map("organization_name")
+  preferredDates String?      @map("preferred_dates")
+  notes      String?
+  locale     String           @default("nl")
+  privacyAckAt DateTime?      @map("privacy_ack_at")
   participants Participant[]
   createdAt  DateTime         @default(now()) @map("created_at")
+  updatedAt  DateTime         @default(now()) @updatedAt @map("updated_at")
 
+  @@index([sessionId, status])
+  @@index([customerId])
   @@map("training_bookings")
 }
 
@@ -1446,7 +1469,9 @@ model Participant {
   booking     TrainingBooking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
   name        String
   email       String?
+  role        String?         // job title / function
   attendedAt  DateTime?       @map("attended_at")
+  result      String?         // assessor note
   passedAt    DateTime?       @map("passed_at") // practical test passed
   certificate TrainingCertificate?
 
@@ -1460,6 +1485,10 @@ model TrainingCertificate {
   number        String      @unique
   approvedBy    String      @map("approved_by") @db.Uuid // issued only after completion + approval
   issuedAt      DateTime    @default(now()) @map("issued_at")
+  validUntil    DateTime?   @map("valid_until")
+  verifyToken   String      @unique @map("verify_token") // public verification link /c/<token>
+  fileKey       String?     @map("file_key")
+  revokedAt     DateTime?   @map("revoked_at")
   mediaId       String?     @map("media_id") @db.Uuid
 
   @@map("training_certificates")

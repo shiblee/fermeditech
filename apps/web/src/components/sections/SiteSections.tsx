@@ -3,6 +3,7 @@ import { getPartners } from "@/lib/server-api";
 import { telHref, tr } from "@/lib/format";
 import { ServiceRequestForm } from "./ServiceRequestForm";
 import { HolidayRequestForm } from "./HolidayRequestForm";
+import { TrainingCatalogue } from "./TrainingCatalogue";
 import { ContactForm } from "./ContactForm";
 import { MapEmbed } from "./MapEmbed";
 import { PartnerLogos } from "./Partners";
@@ -62,6 +63,10 @@ export function HolidayRequestSection({ data, site }: { data: { title: string; i
       </div>
     </section>
   );
+}
+
+export function TrainingCatalogueSection({ data, site }: { data: { title: string; intro: string }; site: SiteData }) {
+  return <TrainingCatalogue labels={pick(site.strings, ["form.", "svc.", "trn.", "common."])} locale={site.locale} privacyHref={site.systemPaths.privacy} enabled={Boolean(site.settings.features?.trainingBookings)} title={data.title} intro={data.intro} />;
 }
 
 export function MapSection({ data, site }: { data: { title: string; intro: string; showAddress: boolean }; site: SiteData }) {

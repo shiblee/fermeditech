@@ -110,6 +110,17 @@ export const WORKFLOWS = {
       CANCELLED: [],
     },
   },
+  /** Training bookings: a full session puts new bookings on the waiting list. */
+  trainingBooking: {
+    initial: "REQUESTED",
+    transitions: {
+      REQUESTED: ["CONFIRMED", "WAITLISTED", "CANCELLED"],
+      WAITLISTED: ["CONFIRMED", "CANCELLED"],
+      CONFIRMED: ["COMPLETED", "CANCELLED"],
+      COMPLETED: [],
+      CANCELLED: [],
+    },
+  },
   quotation: {
     initial: "DRAFT",
     transitions: {

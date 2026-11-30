@@ -395,6 +395,26 @@ const D = {
   "hol.status.DECLINED": ["Niet mogelijk", "Not possible"],
   "hol.status.CANCELLED": ["Geannuleerd", "Cancelled"],
   "notif.holiday.update": ["{ref}: {hstatus}. {note}", "{ref}: {hstatus}. {note}"],
+
+  // Training
+  "nav.training": ["Trainingen", "Training"],
+  "trn.title": ["Trainingen", "Training"],
+  "trn.intro": ["Uw inschrijvingen en certificaten.", "Your bookings and certificates."],
+  "trn.empty": ["U heeft nog geen trainingen geboekt.", "You have not booked any training yet."],
+  "trn.browse": ["Bekijk trainingen", "Browse courses"],
+  "trn.dateTbd": ["Datum in overleg", "Date to be agreed"],
+  "trn.participants": ["Deelnemers", "Participants"],
+  "trn.certificate": ["Certificaat", "Certificate"],
+  "trn.verify": ["Controleren", "Verify"],
+  "trn.attended": ["Aanwezig", "Attended"],
+  "trn.cancel": ["Annuleren", "Cancel"],
+  "trn.confirmCancel": ["Weet u zeker dat u deze inschrijving wilt annuleren?", "Are you sure you want to cancel this booking?"],
+  "trn.status.REQUESTED": ["Aanvraag ontvangen", "Request received"],
+  "trn.status.WAITLISTED": ["Wachtlijst", "Waiting list"],
+  "trn.status.CONFIRMED": ["Bevestigd", "Confirmed"],
+  "trn.status.COMPLETED": ["Afgerond", "Completed"],
+  "trn.status.CANCELLED": ["Geannuleerd", "Cancelled"],
+  "notif.training.update": ["{course}: {tstatus}", "{course}: {tstatus}"],
 } as const satisfies Record<string, readonly [string, string]>;
 
 export type PortalKey = keyof typeof D;

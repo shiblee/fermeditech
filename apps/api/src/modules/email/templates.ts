@@ -227,6 +227,19 @@ export const EMAIL_TEMPLATES: Record<string, TemplateDef> = {
       action: "View the request",
     },
   },
+  "training.update": {
+    variables: ["firstName", "reference", "course", "when", "participants", "statusLabel", "note", "actionUrl"],
+    nl: {
+      subject: "Training {{course}}: {{statusLabel}} ({{reference}})",
+      body: "Beste {{firstName}},\n\nUw boeking {{reference}} voor de training {{course}} ({{participants}} deelnemer(s), {{when}}) heeft de status: {{statusLabel}}.\n\n{{note}}",
+      action: "Bekijk uw trainingen",
+    },
+    en: {
+      subject: "Training {{course}}: {{statusLabel}} ({{reference}})",
+      body: "Dear {{firstName}},\n\nYour booking {{reference}} for the training {{course}} ({{participants}} participant(s), {{when}}) has the status: {{statusLabel}}.\n\n{{note}}",
+      action: "View your trainings",
+    },
+  },
 };
 
 export const REMINDER_KIND_LABEL: Record<string, { nl: string; en: string }> = {

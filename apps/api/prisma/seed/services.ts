@@ -18,3 +18,10 @@ export async function seedHolidayForm() {
     en: { title: "Request holiday delivery", intro: "Request oxygen at your holiday address in five short steps. You receive a confirmation straight away and then a quotation." },
   });
 }
+
+export async function seedTrainingCatalogue() {
+  await addSection({ nlSlug: "diensten/trainingen" }, "trainingCatalogue", "richText", {
+    nl: { title: "Trainingen en data", intro: "Schrijf u of uw team direct in voor een training, of vraag een training op uw eigen locatie aan." },
+    en: { title: "Courses and dates", intro: "Book yourself or your team on a course, or request a training at your own location." },
+  });
+}

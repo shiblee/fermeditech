@@ -543,6 +543,21 @@ main { display: block; }
 .availability-note svg { width: 18px; height: 18px; }
 .availability-note.is-yes { background: var(--color-success-bg); color: var(--color-success); }
 .availability-note.is-no { background: var(--color-warning-bg); color: var(--color-warning-text); }
+/* Training catalogue */
+.course-list { display: grid; gap: var(--space-5); margin-top: var(--space-5); }
+.course-card { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--space-5) var(--space-6); padding: clamp(var(--space-5), 3vw, var(--space-6)); background: #fff; border: 1px solid var(--color-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-1); }
+.course-card h3 { margin-top: 0; }
+.course-card h4 { font-size: 1rem; margin: var(--space-4) 0 var(--space-2); }
+.course-facts { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); list-style: none; padding: 0; margin: 0 0 var(--space-3); color: var(--color-text-muted); font-weight: 500; }
+.course-facts li { display: inline-flex; align-items: center; gap: 6px; }
+.course-facts svg { width: 18px; height: 18px; color: var(--color-tech); }
+.session-list { list-style: none; margin: 0 0 var(--space-3); padding: 0; display: grid; gap: var(--space-2); }
+.session-list li { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); padding: var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-sm); }
+.course-form { grid-column: 1 / -1; box-shadow: none; background: var(--color-bg); }
+.course-form-head { display: flex; justify-content: space-between; align-items: center; }
+.participant-row { align-items: end; }
+@media (max-width: 860px) { .course-card { grid-template-columns: 1fr; } }
+
 /* Multi-step form */
 .stepper { display: flex; gap: var(--space-2); list-style: none; margin: var(--space-4) 0 var(--space-3); padding: 0; counter-reset: s; }
 .stepper li { flex: 1; display: flex; flex-direction: column; gap: 6px; font-size: .8125rem; color: var(--color-text-muted); }

@@ -94,6 +94,7 @@ export const blockSchemas = {
     showTypeChoice: z.boolean().default(true),
   }),
   holidayRequestForm: z.object({ title: text(120).default(""), intro: text(600).default("") }),
+  trainingCatalogue: z.object({ title: text(120).default(""), intro: text(600).default("") }),
   map: z.object({ title: text(120).default(""), intro: text(400).default(""), showAddress: z.boolean().default(true) }),
   partners: z.object({
     title: text(120).default(""),
@@ -121,6 +122,7 @@ export const BLOCK_LABELS: Record<BlockType, string> = {
   contactForm: "Inquiry form",
   serviceRequestForm: "Service / breakdown request form",
   holidayRequestForm: "Holiday oxygen request (5 steps)",
+  trainingCatalogue: "Training courses, dates and booking",
   map: "Location map",
   partners: "Partner logos",
 };
@@ -151,6 +153,7 @@ export const BLOCK_DEFAULTS: Record<BlockType, unknown> = {
   contactForm: { title: "", intro: "", inquiryType: "CONTACT" },
   serviceRequestForm: { title: "", intro: "", defaultType: "MAINTENANCE", showTypeChoice: true },
   holidayRequestForm: { title: "", intro: "" },
+  trainingCatalogue: { title: "", intro: "" },
   map: { title: "", intro: "", showAddress: true },
   partners: { title: "", intro: "", style: "marquee" },
 };
