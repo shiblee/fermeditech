@@ -1714,6 +1714,11 @@ model RetentionPolicy {
   retainDays  Int    @map("retain_days")
   action      String // ANONYMIZE | DELETE
   legalBasis  String @map("legal_basis")
+  isActive    Boolean  @default(true) @map("is_active")
+  lastRunAt   DateTime? @map("last_run_at")
+  lastResult  Json?    @map("last_result")
+  updatedBy   String?  @map("updated_by") @db.Uuid
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at")
 
   @@map("retention_policies")
 }

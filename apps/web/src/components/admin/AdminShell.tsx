@@ -81,6 +81,7 @@ const NAV: { group: string; items: { href: string; label: string; icon: string; 
       { href: "/admin/users", label: "Admin users", icon: "users", perm: "users.view" },
       { href: "/admin/roles", label: "Roles & permissions", icon: "shield", perm: "roles.view" },
       { href: "/admin/privacy", label: "Privacy requests", icon: "shield", perm: "privacy.view" },
+      { href: "/admin/retention", label: "Data retention", icon: "clock", perm: "privacy.view" },
       { href: "/admin/email-templates", label: "E-mail templates", icon: "mail", perm: "email_templates.view" },
       { href: "/admin/email-logs", label: "E-mail log", icon: "mail", perm: "email_logs.view" },
       { href: "/admin/audit", label: "Audit log", icon: "clock", perm: "audit_logs.view" },

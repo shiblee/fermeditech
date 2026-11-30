@@ -42,6 +42,7 @@ import { adminBlogRouter, publicBlogRouter } from "./modules/blog/routes.js";
 import { adminRedirectsRouter, publicRedirectsRouter } from "./modules/redirects/routes.js";
 import { adminReportsRouter, publicAnalyticsRouter } from "./modules/analytics/routes.js";
 import { adminPrivacyRouter, portalPrivacyRouter, publicPrivacyRouter } from "./modules/privacy/routes.js";
+import { adminRetentionRouter } from "./modules/retention/routes.js";
 
 export function createApp() {
   const app = express();
@@ -153,6 +154,7 @@ export function createApp() {
   admin.use("/redirects", adminRedirectsRouter);
   admin.use("/reports", adminReportsRouter);
   admin.use("/privacy", adminPrivacyRouter);
+  admin.use("/retention", adminRetentionRouter);
   api.use("/admin", admin);
 
   api.use((_req, _res, next) => next(new AppError(404, "NOT_FOUND", "Endpoint not found")));
