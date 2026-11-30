@@ -105,6 +105,24 @@ const FIELDS: Record<BlockType, FieldDef[]> = {
     { key: "title", label: "Heading", kind: "text", max: 120 },
     { key: "intro", label: "Introduction", kind: "textarea", max: 600 },
   ],
+  contactForm: [
+    { key: "title", label: "Heading", kind: "text", max: 120 },
+    { key: "intro", label: "Introduction", kind: "textarea", max: 600 },
+    { key: "inquiryType", label: "Inquiry type (for the CRM)", kind: "select", options: [
+      { value: "CONTACT", label: "General contact" }, { value: "PRODUCT_INFO", label: "Product information" }, { value: "SALES_QUOTE", label: "Quotation" },
+      { value: "RENTAL", label: "Rental" }, { value: "MAINTENANCE", label: "Maintenance" }, { value: "TRAINING", label: "Training" }, { value: "CONSULTATION", label: "Consultation / advice" },
+    ] },
+  ],
+  map: [
+    { key: "title", label: "Heading", kind: "text", max: 120 },
+    { key: "intro", label: "Introduction", kind: "textarea", max: 400 },
+    { key: "showAddress", label: "Show address, opening hours and directions next to the map", kind: "bool" },
+  ],
+  partners: [
+    { key: "title", label: "Heading", kind: "text", max: 120 },
+    { key: "intro", label: "Introduction", kind: "textarea", max: 400 },
+    { key: "style", label: "Display", kind: "select", options: [{ value: "marquee", label: "Slowly scrolling strip (pausable)" }, { value: "grid", label: "Static logo wall" }] },
+  ],
   emergency: [
     { key: "title", label: "Heading", kind: "text", max: 140 },
     { key: "text", label: "Text", kind: "textarea", max: 600 },

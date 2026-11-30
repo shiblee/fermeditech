@@ -138,6 +138,24 @@ export async function seedCatalogue() {
 }
 
 /** Adds catalogue entries to the seeded menus and pages once (skipped if an admin already added them). */
+/** Inserts a section after the first section of type `after` (or at the end), once per translation. */
+export const addSection = async (systemOrSlug: { systemKey?: string; nlSlug?: string }, type: string, after: string, data: Record<"nl" | "en", object>) => {
+  const page = systemOrSlug.systemKey
+    ? await prisma.page.findUnique({ where: { systemKey: systemOrSlug.systemKey }, include: { translations: { include: { sections: true } } } })
+    : (await prisma.pageTranslation.findUnique({ where: { locale_slug: { locale: "nl", slug: systemOrSlug.nlSlug! } }, include: { page: { include: { translations: { include: { sections: true } } } } } }))?.page;
+  if (!page) return;
+  for (const t of page.translations) {
+    if (t.sections.some((s) => s.type === type) || !(t.locale in data)) continue;
+    const anchor = t.sections.find((s) => s.type === after);
+    const position = anchor ? anchor.sortOrder + 1 : t.sections.length;
+    await prisma.$transaction(async (tx) => {
+      await tx.pageSection.updateMany({ where: { pageTranslationId: t.id, sortOrder: { gte: position } }, data: { sortOrder: { increment: 1 } } });
+      await tx.pageSection.create({ data: { pageTranslationId: t.id, type, sortOrder: position, data: data[t.locale as "nl" | "en"] } });
+      await snapshotVersion(tx, t.id, null);
+    });
+  }
+};
+
 export async function seedCatalogueNavigation() {
   const header = await prisma.menu.findUnique({ where: { key: "header" }, include: { items: true } });
   if (header && !header.items.some((i) => i.routeKey === "products")) {
@@ -163,23 +181,6 @@ export async function seedCatalogueNavigation() {
     });
   }
 
-  // Homepage: featured products after the services; maintenance page: supported equipment list.
-  const addSection = async (systemOrSlug: { systemKey?: string; nlSlug?: string }, type: string, after: string, data: Record<"nl" | "en", object>) => {
-    const page = systemOrSlug.systemKey
-      ? await prisma.page.findUnique({ where: { systemKey: systemOrSlug.systemKey }, include: { translations: { include: { sections: true } } } })
-      : (await prisma.pageTranslation.findUnique({ where: { locale_slug: { locale: "nl", slug: systemOrSlug.nlSlug! } }, include: { page: { include: { translations: { include: { sections: true } } } } } }))?.page;
-    if (!page) return;
-    for (const t of page.translations) {
-      if (t.sections.some((s) => s.type === type) || !(t.locale in data)) continue;
-      const anchor = t.sections.find((s) => s.type === after);
-      const position = anchor ? anchor.sortOrder + 1 : t.sections.length;
-      await prisma.$transaction(async (tx) => {
-        await tx.pageSection.updateMany({ where: { pageTranslationId: t.id, sortOrder: { gte: position } }, data: { sortOrder: { increment: 1 } } });
-        await tx.pageSection.create({ data: { pageTranslationId: t.id, type, sortOrder: position, data: data[t.locale as "nl" | "en"] } });
-        await snapshotVersion(tx, t.id, null);
-      });
-    }
-  };
   await addSection({ systemKey: "home" }, "featuredProducts", "serviceCards", {
     nl: { title: "Uitgelichte apparatuur", intro: "Een selectie uit ons aanbod zuurstofapparatuur.", productIds: [], limit: 6, showAllLink: true },
     en: { title: "Featured equipment", intro: "A selection of our oxygen equipment.", productIds: [], limit: 6, showAllLink: true },

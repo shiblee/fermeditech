@@ -40,3 +40,11 @@ export async function isStaffPreview(): Promise<boolean> {
 }
 
 export const siteUrl = () => (process.env.SITE_URL ?? "http://localhost:3100").replace(/\/$/, "");
+
+export interface Partner { id: string; name: string; url: string; logo: { url: string; small: string; width: number | null; height: number | null } }
+
+export async function getPartners(locale: string): Promise<Partner[]> {
+  const res = await fetch(`${API}/api/public/partners?locale=${encodeURIComponent(locale)}`, { next: { revalidate: REVALIDATE, tags: ["site"] } });
+  if (!res.ok) return [];
+  return (await res.json()).items;
+}

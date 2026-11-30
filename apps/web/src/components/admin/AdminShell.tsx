@@ -22,8 +22,13 @@ const NAV: { group: string; items: { href: string; label: string; icon: string; 
       { href: "/admin/pages", label: "Pages & homepage", icon: "book", perm: "pages.view" },
       { href: "/admin/menus", label: "Navigation menus", icon: "menu", perm: "menus.view" },
       { href: "/admin/announcements", label: "Announcements", icon: "alert", perm: "announcements.view" },
+      { href: "/admin/partners", label: "Partner logos", icon: "award", perm: "partners.view" },
       { href: "/admin/media", label: "Media library", icon: "clipboard", perm: "media.view" },
     ],
+  },
+  {
+    group: "Customers",
+    items: [{ href: "/admin/inquiries", label: "Inquiries", icon: "mail", perm: "inquiries.view" }],
   },
   {
     group: "Products",

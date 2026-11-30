@@ -23,6 +23,7 @@
 | D18 | The API triggers web-cache revalidation after admin changes (shared secret) | Admins see their changes immediately | 2026-11-30 |
 | D19 | Quote/rental/maintenance buttons use a pre-filled e-mail until the request forms exist (phase 5) | No dead buttons in the meantime | 2026-11-30 |
 | D20 | Brand palette taken from the client's logo: logo blue #2890BA (tech/accents, logo), text-safe blue #1E7395 (buttons/links, 5.33:1), navy #0A2A3F, logo red #D6323B (accent, 24/7 button, highlights; 4.8:1). Logo rendered as a bold wordmark "Fer·medi·tech" in these colours until vector logo files are supplied (Q4). | Client request, 2026-11-30; replaces the palette proposed in the brief | 2026-11-30 |
+| D21 | Contact form, map and partner logos (client request 2026-11-30). Form fields follow the old site plus a required privacy acknowledgement; inquiries go to Admin → Inquiries with reference numbers. The map is OpenStreetMap, loaded only after the visitor clicks (no third-party request before consent). Partner logos are admin-managed and shown on the homepage, the contact page and as a strip above the footer on every other page (switchable). The "GECERTIFICEERD" line under two reference logos was cropped off until certificates are supplied (Q3). | Client request; spec §7.7, §23, §32 | 2026-11-30 |
 | D14 | Integration tests never reset a database; they apply migrations to `*_test` and reset only their own fixtures | Safety: no destructive database commands from tooling | 2026-11-29 |
 
 ## 2. Assumptions (to be confirmed)

@@ -6,6 +6,7 @@ import { Alert, fmtDate, SkeletonRows } from "@/components/admin/ui";
 
 interface Dash {
   widgets: {
+    inquiries?: { open: number; new: number };
     content?: { pages: number; awaitingReview: number; byLocale: Record<string, { live: number; drafts: number; missing: number; completeness: number }> };
     uiStrings?: Record<string, number>;
     media?: { files: number };
@@ -39,7 +40,11 @@ export default function DashboardPage() {
               {w.content.awaitingReview} language version(s) are waiting for review. <a href="/admin/pages?status=IN_REVIEW">Open review queue</a>
             </Alert>
           ) : null}
+          {w.inquiries && w.inquiries.new > 0 ? (
+            <Alert tone="info">{w.inquiries.new} new inquir{w.inquiries.new === 1 ? "y" : "ies"} from the website. <a href="/admin/inquiries?status=NEW">Open inbox</a></Alert>
+          ) : null}
           <div className="grid grid-4" style={{ marginBottom: 16 }}>
+            {w.inquiries ? <a href="/admin/inquiries" className="card kpi" style={{ textDecoration: "none" }}><span className="value">{w.inquiries.open}</span><span className="label">Open inquiries ({w.inquiries.new} new)</span></a> : null}
             {w.content ? <div className="card kpi"><span className="value">{w.content.pages}</span><span className="label">Pages</span></div> : null}
             {w.content ? <div className="card kpi"><span className="value">{w.content.awaitingReview}</span><span className="label">Awaiting review</span></div> : null}
             {w.media ? <div className="card kpi"><span className="value">{w.media.files}</span><span className="label">Media files</span></div> : null}

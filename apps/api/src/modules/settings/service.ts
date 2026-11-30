@@ -23,6 +23,8 @@ export async function getPublicSettings(locale: string, defaultLocale: string) {
   return {
     company: map["general.company"],
     address: map["general.address"],
+    location: map["general.location"] ?? null,
+    display: { partners: map["display.partners"] ?? { sitewide: true } },
     contact: map["business.contact"],
     social: map["social"],
     features: map["features"],

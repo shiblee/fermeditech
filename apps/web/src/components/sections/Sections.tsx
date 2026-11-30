@@ -3,6 +3,7 @@ import { telHref, tr } from "@/lib/format";
 import { Icon } from "../Icon";
 import { Hero } from "./Hero";
 import { FeaturedProducts, SupportedEquipment } from "./CatalogueSections";
+import { ContactFormSection, MapSection, PartnersSection } from "./SiteSections";
 
 /** Renders the predefined page-builder sections. Unknown types are skipped (never break the page). */
 export function Sections({ sections, site }: { sections: PublicSection[]; site: SiteData }) {
@@ -152,6 +153,12 @@ export function Sections({ sections, site }: { sections: PublicSection[]; site: 
             return <FeaturedProducts key={s.id} data={d} site={site} />;
           case "supportedEquipment":
             return <SupportedEquipment key={s.id} data={d} site={site} />;
+          case "contactForm":
+            return <ContactFormSection key={s.id} data={d} site={site} />;
+          case "map":
+            return <MapSection key={s.id} data={d} site={site} />;
+          case "partners":
+            return <PartnersSection key={s.id} data={d} site={site} />;
           default:
             return null;
         }

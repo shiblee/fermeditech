@@ -44,6 +44,13 @@ adminDashboardRouter.get(
         locales.map((l) => [l, keys.length ? Math.round(((total.find((t) => t.locale === l)?._count ?? 0) / keys.length) * 100) : 100]),
       );
     }
+    if (can(req, "inquiries.view")) {
+      const [open, fresh] = await Promise.all([
+        prisma.inquiry.count({ where: { archivedAt: null, status: { in: ["NEW", "IN_PROGRESS", "AWAITING_CUSTOMER"] } } }),
+        prisma.inquiry.count({ where: { archivedAt: null, status: "NEW" } }),
+      ]);
+      widgets.inquiries = { open, new: fresh };
+    }
     if (can(req, "media.view")) widgets.media = { files: await prisma.media.count({ where: { deletedAt: null } }) };
     if (can(req, "users.view")) {
       const staff = await prisma.user.findMany({ where: { type: "STAFF", deletedAt: null }, select: { mfaEnabledAt: true, isActive: true } });

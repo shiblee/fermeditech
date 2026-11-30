@@ -56,6 +56,15 @@ export const SETTING_SCHEMAS = {
     newsletter: z.boolean(),
     analytics: z.boolean(),
   }),
+  "general.location": z.object({
+    lat: z.number().min(-90).max(90),
+    lng: z.number().min(-180).max(180),
+    zoom: z.number().int().min(3).max(19),
+  }),
+  "display.partners": z.object({
+    /** Show the partner logo strip above the footer on every page that has no partner section of its own. */
+    sitewide: z.boolean(),
+  }),
   social: z.object({
     facebook: optionalUrl,
     twitter: optionalUrl,
@@ -80,7 +89,7 @@ export type SettingKey = keyof typeof SETTING_SCHEMAS;
 export const SETTING_KEYS = Object.keys(SETTING_SCHEMAS) as SettingKey[];
 
 /** Settings that may be sent to anonymous visitors. */
-export const PUBLIC_KEYS: SettingKey[] = ["general.company", "general.address", "business.contact", "branding.colors", "features", "social"];
+export const PUBLIC_KEYS: SettingKey[] = ["general.company", "general.address", "general.location", "business.contact", "branding.colors", "features", "social", "display.partners"];
 
 /** Who may edit which group (docs/04 note 4): security-relevant groups need settings.manage. */
 export const NEEDS_MANAGE: SettingKey[] = ["features"];

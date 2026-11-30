@@ -18,6 +18,8 @@ export interface SiteData {
   settings: {
     company: { name: string; legalName: string; kvkNumber: string; vatNumber: string; websiteUrl: string; logoUrl: string; faviconUrl: string };
     address: { street: string; postalCode: string; city: string; country: string };
+    location: { lat: number; lng: number; zoom: number } | null;
+    display: { partners: { sitewide: boolean } };
     contact: {
       customerServicePhone: string;
       customerServiceEmail: string;

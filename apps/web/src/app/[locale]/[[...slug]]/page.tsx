@@ -79,7 +79,7 @@ export default async function CmsPage({ params }: { params: Params }) {
       };
 
   return (
-    <SiteFrame site={site} alternates={page.alternates}>
+    <SiteFrame site={site} alternates={page.alternates} hasPartnersSection={page.sections.some((s) => s.type === "partners")}>
       <script type="application/ld+json" nonce={nonce} dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
       {!isHome ? (
         <div className="page-hero">

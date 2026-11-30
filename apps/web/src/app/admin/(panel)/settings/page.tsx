@@ -103,6 +103,15 @@ export default function SettingsPage() {
               </div>
             </section>
             <section className="card">
+              <div className="card-head"><h2>Map location</h2><SaveBtn k="general.location" /></div>
+              <p className="muted small">Used by the map sections. Find the coordinates on openstreetmap.org (right-click → "Show address").</p>
+              <div className="grid grid-3">
+                <TextField label="Latitude" value={String(values["general.location"]?.lat ?? "")} onChange={(v) => setGroup("general.location", { lat: Number(v) })} />
+                <TextField label="Longitude" value={String(values["general.location"]?.lng ?? "")} onChange={(v) => setGroup("general.location", { lng: Number(v) })} />
+                <TextField label="Zoom (3–19)" value={String(values["general.location"]?.zoom ?? 16)} onChange={(v) => setGroup("general.location", { zoom: Number(v) })} />
+              </div>
+            </section>
+            <section className="card">
               <div className="card-head"><h2>Address</h2><SaveBtn k="general.address" /></div>
               <div className="grid grid-2">
                 {field("general.address", address, "street", "Street and number")}

@@ -23,6 +23,8 @@ import { adminAttributesRouter, adminCategoriesRouter, adminManufacturersRouter 
 import { adminDocumentsRouter } from "./modules/catalogue/documents.routes.js";
 import { adminInventoryRouter } from "./modules/catalogue/inventory.routes.js";
 import { publicCatalogueRouter } from "./modules/catalogue/public.routes.js";
+import { adminInquiriesRouter, publicInquiriesRouter } from "./modules/crm/routes.js";
+import { adminPartnersRouter, publicPartnersRouter } from "./modules/partners/routes.js";
 
 export function createApp() {
   const app = express();
@@ -60,6 +62,8 @@ export function createApp() {
     next();
   }, publicRouter);
   api.use("/public/catalogue", publicCatalogueRouter);
+  api.use("/public/inquiries", publicInquiriesRouter);
+  api.use("/public/partners", publicPartnersRouter);
 
   // Private files: short-lived signed URLs only.
   api.get("/files/:key", (req, res, next) => {
@@ -93,6 +97,8 @@ export function createApp() {
   admin.use("/attributes", adminAttributesRouter);
   admin.use("/documents", adminDocumentsRouter);
   admin.use("/inventory", adminInventoryRouter);
+  admin.use("/inquiries", adminInquiriesRouter);
+  admin.use("/partners", adminPartnersRouter);
   api.use("/admin", admin);
 
   api.use((_req, _res, next) => next(new AppError(404, "NOT_FOUND", "Endpoint not found")));

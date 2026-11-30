@@ -5,9 +5,11 @@ import { Icon } from "../Icon";
 import { Brand } from "./Brand";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 import { MainNav } from "./MainNav";
+import { PartnersSection } from "../sections/SiteSections";
 
 /** Header + announcements + main + footer. Rendered by each page so the language switcher knows its alternates. */
-export function SiteFrame({ site, alternates, children }: { site: SiteData; alternates: Alternate[]; children: ReactNode }) {
+/** `hasPartnersSection`: the page shows its own partner block, so the site-wide strip is skipped. */
+export function SiteFrame({ site, alternates, children, hasPartnersSection }: { site: SiteData; alternates: Alternate[]; children: ReactNode; hasPartnersSection?: boolean }) {
   const t = tr(site.strings);
   const { contact, company, texts, address } = site.settings;
   const locale = site.locale;
@@ -86,6 +88,10 @@ export function SiteFrame({ site, alternates, children }: { site: SiteData; alte
       ))}
 
       <main id="main" tabIndex={-1}>{children}</main>
+
+      {site.settings.display?.partners?.sitewide && !hasPartnersSection ? (
+        <PartnersSection data={{ title: t("partners.title"), intro: "", style: "marquee" }} site={site} compact />
+      ) : null}
 
       <footer className="site-footer">
         <div className="container-wide">

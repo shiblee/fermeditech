@@ -127,13 +127,14 @@ adminMediaRouter.put(
 /** Where is this file used? Checks page sections, settings and document versions. */
 async function usage(storageKey: string, id: string) {
   const needle = `%${storageKey.split(".")[0]}%`;
-  const [sections, settings, docs, productImages] = await Promise.all([
+  const [sections, settings, docs, productImages, partners] = await Promise.all([
     prisma.$queryRaw<{ count: bigint }[]>`SELECT count(*) FROM page_sections WHERE data::text LIKE ${needle}`,
     prisma.$queryRaw<{ count: bigint }[]>`SELECT count(*) FROM settings WHERE value::text LIKE ${needle}`,
     prisma.documentVersion.count({ where: { mediaId: id } }),
     prisma.productImage.count({ where: { mediaId: id } }),
+    prisma.partner.count({ where: { logoId: id } }),
   ]);
-  return Number(sections[0]?.count ?? 0) + Number(settings[0]?.count ?? 0) + docs + productImages;
+  return Number(sections[0]?.count ?? 0) + Number(settings[0]?.count ?? 0) + docs + productImages + partners;
 }
 
 adminMediaRouter.delete(

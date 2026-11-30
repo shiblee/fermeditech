@@ -82,6 +82,17 @@ export const blockSchemas = {
     showAllLink: z.boolean().default(true),
   }),
   supportedEquipment: z.object({ title: text(120).default(""), intro: text(600).default("") }),
+  contactForm: z.object({
+    title: text(120).default(""),
+    intro: text(600).default(""),
+    inquiryType: z.enum(["CONTACT", "PRODUCT_INFO", "SALES_QUOTE", "RENTAL", "MAINTENANCE", "TRAINING", "CONSULTATION"]).default("CONTACT"),
+  }),
+  map: z.object({ title: text(120).default(""), intro: text(400).default(""), showAddress: z.boolean().default(true) }),
+  partners: z.object({
+    title: text(120).default(""),
+    intro: text(400).default(""),
+    style: z.enum(["marquee", "grid"]).default("marquee"),
+  }),
 } as const;
 
 export type BlockType = keyof typeof blockSchemas;
@@ -100,6 +111,9 @@ export const BLOCK_LABELS: Record<BlockType, string> = {
   emergency: "Emergency (24/7) notice",
   featuredProducts: "Featured products",
   supportedEquipment: "Supported equipment (repair)",
+  contactForm: "Inquiry form",
+  map: "Location map",
+  partners: "Partner logos",
 };
 
 export function parseBlock(type: string, data: unknown) {
@@ -125,4 +139,7 @@ export const BLOCK_DEFAULTS: Record<BlockType, unknown> = {
   emergency: { title: "24/7", text: "", medicalNotice: "In a medical emergency call 112." },
   featuredProducts: { title: "", intro: "", productIds: [], limit: 6, showAllLink: true },
   supportedEquipment: { title: "", intro: "" },
+  contactForm: { title: "", intro: "", inquiryType: "CONTACT" },
+  map: { title: "", intro: "", showAddress: true },
+  partners: { title: "", intro: "", style: "marquee" },
 };
