@@ -14,7 +14,7 @@ const FEATURES: { key: string; label: string; hint: string; available: boolean }
   { key: "rentalInquiries", label: "Online rental requests", hint: "Rental form with live availability on product pages that allow rental, and in the customer portal.", available: true },
   { key: "holidayDelivery", label: "Holiday delivery requests", hint: "Five-step online request on the holiday delivery page, and in the customer portal.", available: true },
   { key: "trainingBookings", label: "Training bookings", hint: "Online booking for open dates and on-site requests on the training page.", available: true },
-  { key: "blog", label: "Blog / knowledge centre", hint: "Phase 6.", available: false },
+  { key: "blog", label: "Knowledge centre (blog)", hint: "Public article pages under /nl/kennisbank and /en/knowledge, in the sitemap and footer once articles are live.", available: true },
   { key: "onlinePayments", label: "Online payments", hint: "Optional module; requires business and legal approval.", available: false },
   { key: "aiAssistance", label: "AI assistance", hint: "Optional; off by default. Phase 6.", available: false },
   { key: "newsletter", label: "Newsletter", hint: "Optional.", available: false },

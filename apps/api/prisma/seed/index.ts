@@ -11,7 +11,7 @@ import { UI_STRINGS } from "./strings.js";
 import { MENUS, PAGES } from "./pages.js";
 import { seedCatalogue, seedCatalogueNavigation } from "./catalogue.js";
 import { seedLocationAndSections, seedPartners } from "./partners.js";
-import { seedHolidayForm, seedServiceForms, seedServiceSystemKeys, seedTrainingCatalogue } from "./services.js";
+import { seedBlogNavigation, seedHolidayForm, seedServiceForms, seedServiceSystemKeys, seedTrainingCatalogue } from "./services.js";
 import { seedDestinations } from "./holiday.js";
 
 async function seedLanguages() {
@@ -213,6 +213,7 @@ await seedDestinations();
 await seedHolidayForm();
 await seedTrainingCatalogue();
 await seedServiceSystemKeys();
+await seedBlogNavigation();
 // Partner logos are downloaded from fermeditech.nl; skipped in test runs (no network dependency).
 await seedPartners({ download: !process.env.SEED_NO_CREDENTIALS_FILE });
 console.log("Seed complete.");

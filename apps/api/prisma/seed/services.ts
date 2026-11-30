@@ -39,3 +39,12 @@ export async function seedServiceSystemKeys() {
     en: { title: "Request advice", intro: "Tell us what you would like advice on; a specialist will contact you.", inquiryType: "CONSULTATION" },
   });
 }
+
+/** Knowledge centre link in the footer (shown once articles are live). */
+export async function seedBlogNavigation() {
+  const { prisma } = await import("../../src/core/db.js");
+  const resources = await prisma.menu.findUnique({ where: { key: "footer_resources" }, include: { items: true } });
+  if (resources && !resources.items.some((i) => i.routeKey === "blog")) {
+    await prisma.menuItem.create({ data: { menuId: resources.id, linkType: "ROUTE", routeKey: "blog", sortOrder: 1, translations: { create: [{ locale: "nl", label: "Kennisbank" }, { locale: "en", label: "Knowledge centre" }] } } });
+  }
+}

@@ -1,4 +1,5 @@
 // Anonymous, cacheable endpoints used by the server-rendered website.
+import { blogSitemapEntries } from "../blog/routes.js";
 import { Router } from "express";
 import { z } from "zod";
 import { ah, badRequest } from "../../core/errors.js";
@@ -90,6 +91,6 @@ publicRouter.get(
         alternates: live.map((o) => ({ locale: o.locale, path: localePath(o.locale, o.slug) })),
       }));
     });
-    res.json({ entries: [...entries, ...(await productSitemapEntries())] });
+    res.json({ entries: [...entries, ...(await productSitemapEntries()), ...(await blogSitemapEntries())] });
   }),
 );

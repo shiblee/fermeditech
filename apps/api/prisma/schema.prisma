@@ -1567,6 +1567,8 @@ model BlogPost {
   categoryKey   String   @map("category_key")
   featuredImageId String? @map("featured_image_id") @db.Uuid
   requiresMedicalReview Boolean @default(false) @map("requires_medical_review")
+  isFeatured    Boolean  @default(false) @map("is_featured")
+  tags          String[] @default([])
   createdAt     DateTime @default(now()) @map("created_at")
   updatedAt     DateTime @updatedAt @map("updated_at")
   deletedAt     DateTime? @map("deleted_at")
@@ -1589,8 +1591,14 @@ model BlogTranslation {
   reviewedAt  DateTime?         @map("reviewed_at")
   status      PublicationStatus @default(DRAFT)
   publishAt   DateTime?         @map("publish_at")
+  publishedAt DateTime?         @map("published_at") // first publication (shown as the article date)
+  contentChangedAt DateTime     @default(now()) @map("content_changed_at") // a review older than this is stale
+  updatedBy   String?           @map("updated_by") @db.Uuid
   seo         Json?
+  createdAt   DateTime          @default(now()) @map("created_at")
+  updatedAt   DateTime          @default(now()) @updatedAt @map("updated_at")
 
+  @@index([locale, status, publishAt])
   @@unique([postId, locale])
   @@unique([locale, slug])
   @@map("blog_translations")

@@ -21,6 +21,7 @@ const NAV: { group: string; items: { href: string; label: string; icon: string; 
     items: [
       { href: "/admin/pages", label: "Pages & homepage", icon: "book", perm: "pages.view" },
       { href: "/admin/menus", label: "Navigation menus", icon: "menu", perm: "menus.view" },
+      { href: "/admin/blog", label: "Knowledge centre", icon: "book", perm: "blog.view" },
       { href: "/admin/announcements", label: "Announcements", icon: "alert", perm: "announcements.view" },
       { href: "/admin/partners", label: "Partner logos", icon: "award", perm: "partners.view" },
       { href: "/admin/media", label: "Media library", icon: "clipboard", perm: "media.view" },
