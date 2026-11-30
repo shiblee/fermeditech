@@ -19,6 +19,9 @@ export async function ProductPage({ site, locale, product: p }: { site: SiteData
     const m = infoMailto(site, t(subjectKey));
     return m ? m.replace("{name}", encodeURIComponent(p.name)) : undefined;
   };
+  // Request buttons open the site's own forms; e-mail links remain only as a fallback.
+  const formLink = (type: string, subjectKey: string) => site.systemPaths.contact ? `${site.systemPaths.contact}?type=${type}&product=${p.id}&subject=${encodeURIComponent(t(subjectKey).replace("{name}", p.name))}#contactformulier` : mail(subjectKey);
+  const serviceLink = site.systemPaths.service ? `${site.systemPaths.service}#service-aanvragen` : formLink("MAINTENANCE", "product.maintenanceSubject");
   const rentOnline = p.rentalEnabled && Boolean(site.settings.features?.rentalInquiries);
   const labels = Object.fromEntries(Object.entries(site.strings).filter(([k]) => k.startsWith("form.") || k.startsWith("svc.") || k.startsWith("rent.")));
   const langName = (code: string | null) => (code ? t(`language.${code}`) : null);
@@ -105,9 +108,9 @@ export async function ProductPage({ site, locale, product: p }: { site: SiteData
               {p.category ? <div><dt>{t("product.category")}</dt><dd><a href={p.category.path}>{p.category.name}</a></dd></div> : null}
             </dl>
             <div className="product-cta">
-              {mail("product.quoteSubject") ? <a className="btn btn-primary" href={mail("product.quoteSubject")}>{t("product.requestQuote")}</a> : null}
-              {rentOnline ? <a className="btn btn-secondary" href="#huren">{t("product.requestRental")}</a> : p.rentalEnabled && mail("product.rentalSubject") ? <a className="btn btn-secondary" href={mail("product.rentalSubject")}>{t("product.requestRental")}</a> : null}
-              {p.maintenanceEnabled && mail("product.maintenanceSubject") ? <a className="btn btn-secondary" href={mail("product.maintenanceSubject")}>{t("product.requestMaintenance")}</a> : null}
+              {formLink("SALES_QUOTE", "product.quoteSubject") ? <a className="btn btn-primary" href={formLink("SALES_QUOTE", "product.quoteSubject")}>{t("product.requestQuote")}</a> : null}
+              {rentOnline ? <a className="btn btn-secondary" href="#huren">{t("product.requestRental")}</a> : p.rentalEnabled && formLink("RENTAL", "product.rentalSubject") ? <a className="btn btn-secondary" href={formLink("RENTAL", "product.rentalSubject")}>{t("product.requestRental")}</a> : null}
+              {p.maintenanceEnabled && serviceLink ? <a className="btn btn-secondary" href={serviceLink}>{t("product.requestMaintenance")}</a> : null}
               {contact.customerServicePhone ? (
                 <a className="btn btn-ghost-dark" href={telHref(contact.customerServicePhone)}><Icon name="phone" />{t("product.contactExpert")}: {contact.customerServicePhone}</a>
               ) : null}

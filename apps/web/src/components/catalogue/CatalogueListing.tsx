@@ -62,7 +62,8 @@ export async function CatalogueListing({ site, locale, categorySlug, searchParam
       return { locale: l.code, path: categorySlug ? alt?.path ?? `/${l.code}/${listingSegment(l.code)}` : `/${l.code}/${listingSegment(l.code)}` };
     }),
   ];
-  const mailto = infoMailto(site, t("product.infoSubject"));
+  // "More information" opens the contact form pre-filled (product id is added per card).
+  const mailto = site.systemPaths.contact ? `${site.systemPaths.contact}?type=PRODUCT_INFO&product={id}&subject=${encodeURIComponent(t("product.infoSubject")).replace(encodeURIComponent("{name}"), "{name}")}#contactformulier` : infoMailto(site, t("product.infoSubject"));
 
   return (
     <SiteFrame site={site} alternates={alternates}>

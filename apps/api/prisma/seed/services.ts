@@ -25,3 +25,17 @@ export async function seedTrainingCatalogue() {
     en: { title: "Courses and dates", intro: "Book yourself or your team on a course, or request a training at your own location." },
   });
 }
+
+/** Stable keys so the website can link to the service form and the consultation form wherever they live. */
+export async function seedServiceSystemKeys() {
+  const { prisma } = await import("../../src/core/db.js");
+  for (const [slug, key] of [["diensten/onderhoud-en-reparatie", "service"], ["diensten/storingsdienst", "breakdown"], ["diensten/advies-op-maat", "consultation"]] as const) {
+    const t = await prisma.pageTranslation.findUnique({ where: { locale_slug: { locale: "nl", slug } }, include: { page: true } });
+    if (t && !t.page.systemKey && !(await prisma.page.findUnique({ where: { systemKey: key } }))) await prisma.page.update({ where: { id: t.pageId }, data: { systemKey: key } });
+  }
+  // Consultation requests (spec §16): an inquiry form of type CONSULTATION on the advice page (published once the client supplies copy, Q1).
+  await addSection({ nlSlug: "diensten/advies-op-maat" }, "contactForm", "richText", {
+    nl: { title: "Vraag advies aan", intro: "Vertel ons waar u advies over wilt; een specialist neemt contact met u op.", inquiryType: "CONSULTATION" },
+    en: { title: "Request advice", intro: "Tell us what you would like advice on; a specialist will contact you.", inquiryType: "CONSULTATION" },
+  });
+}

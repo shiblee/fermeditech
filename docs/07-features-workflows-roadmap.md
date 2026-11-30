@@ -2,7 +2,7 @@
 
 ## 1. Feature coverage matrix
 
-Status: ✅ designed (schema + docs) · 🔨 to build in the named phase · ❓ needs client decision (see 09)
+Status: ✅ built (phases 2–5) · ✅🔨 designed, to build in the named phase · ❓ needs client decision (see 09)
 
 | Spec § | Feature | Existing site | New platform | Data model | Phase | Status |
 |---|---|---|---|---|---|---|
@@ -15,25 +15,25 @@ Status: ✅ designed (schema + docs) · 🔨 to build in the named phase · ❓ 
 | 8.5 | Product admin: drafts, duplicate, bulk edit, CSV import/export, scheduling, soft delete | — | Full CRUD | status per translation, deleted_at | 3 | ✅🔨 |
 | 8.2 | Initial catalogue: 19 products + supported equipment | Yes | Imported as DRAFT + `needs_verification` | seed | 3 | ✅🔨 |
 | 9 | Inventory: units, warehouses, movements, availability derivation, low stock | — | Yes | inventory_units, stock_movements, warehouses | 3 | ✅🔨 |
-| 10 | Maintenance & repair requests, technicians, appointments, reports, checklist | Text only | Full workflow | service_requests + 5 tables | 5 | ✅🔨 |
-| 11 | 24/7 breakdown page + incident management | Phone only | Phone-first + form + incident queue | service_requests(type=BREAKDOWN) | 5 | ✅🔨 |
-| 12 | Sales quotations (EUR, VAT, PDF, approval) | On request | Yes | quotations, quotation_items | 5 | ✅🔨 |
-| 12 | Rental bookings, calendar, overlap-proof reservations, returns | On request | Yes | rental_*, equipment_reservations (EXCLUDE) | 5 | ✅🔨 |
+| 10 | Maintenance & repair requests, technicians, appointments, reports, checklist | Text only | Full workflow | service_requests + 5 tables | 5 | ✅ |
+| 11 | 24/7 breakdown page + incident management | Phone only | Phone-first + form + incident queue | service_requests(type=BREAKDOWN) | 5 | ✅ |
+| 12 | Sales quotations (EUR, VAT, PDF, approval) | On request | Yes | quotations, quotation_items | 5 | ✅ |
+| 12 | Rental bookings, calendar, overlap-proof reservations, returns | On request | Yes | rental_*, equipment_reservations (EXCLUDE) | 5 | ✅ |
 | 12 | Online payments (Mollie/Stripe/iDEAL) | — | Optional module, off by default | settings.features | later | ❓ |
-| 13 | Holiday oxygen 5-step request + coordination | Text + phone | Full workflow | holiday_requests, destinations, schedules, travel_documents | 5 | ✅🔨 |
-| 14 | Fit to Fly page, customs declaration generation (PDF) | Text | CMS + generated PDF from verified device data | travel_documents | 5 | ✅🔨 |
-| 15 | Training catalogue, sessions, bookings, attendance, certificates | Text | Yes | training_* (7 tables) | 5 | ✅🔨 |
-| 16 | Consultation requests | Lorem ipsum | Form + CRM pipeline | inquiries(type=CONSULTATION) | 5 | ✅🔨 ❓ copy |
-| 17 | Device registration, approval, lifecycle (3 status axes), ownership transfer | Entry only | Full module | devices + history tables | 4 | ✅🔨 |
-| 17.5 | QR codes + public scan page + printable labels | — | Random token, non-sensitive view | devices.qr_token | 4 | ✅🔨 |
-| 17.6 | Reminders (maintenance, warranty, inspection, rental, document expiry) | — | BullMQ jobs + dedupe | maintenance_schedules, reminder_dispatches | 4 | ✅🔨 |
-| 18 | Customer portal + organization accounts (locations, departments, staff) | Entry only | Full portal | organizations, organization_users, … | 4 | ✅🔨 |
+| 13 | Holiday oxygen 5-step request + coordination | Text + phone | Full workflow | holiday_requests, destinations, schedules, travel_documents | 5 | ✅ |
+| 14 | Fit to Fly page, customs declaration generation (PDF) | Text | CMS + generated PDF from verified device data | travel_documents | 5 | ✅ |
+| 15 | Training catalogue, sessions, bookings, attendance, certificates | Text | Yes | training_* (7 tables) | 5 | ✅ |
+| 16 | Consultation requests | Lorem ipsum | Form + CRM pipeline | inquiries(type=CONSULTATION) | 5 | ✅ (copy ❓) |
+| 17 | Device registration, approval, lifecycle (3 status axes), ownership transfer | Entry only | Full module | devices + history tables | 4 | ✅ |
+| 17.5 | QR codes + public scan page + printable labels | — | Random token, non-sensitive view | devices.qr_token | 4 | ✅ |
+| 17.6 | Reminders (maintenance, warranty, inspection, rental, document expiry) | — | BullMQ jobs + dedupe | maintenance_schedules, reminder_dispatches | 4 | ✅ |
+| 18 | Customer portal + organization accounts (locations, departments, staff) | Entry only | Full portal | organizations, organization_users, … | 4 | ✅ |
 | 19 | NL/EN, independent publication, translation editor, completion %, AI drafts | NL only | Yes | *_translations, translation_strings, languages | 2 | ✅🔨 |
 | 20 | CMS: rich text (sanitized), blocks, versions, restore, previews, scheduling | WordPress | Yes | pages, page_sections, page_versions | 2 | ✅🔨 |
 | 21 | Media library, documents, versioning, private files with signed URLs | WP uploads | Yes | media, media_folders, documents, document_versions | 2 | ✅🔨 |
 | 22 | Blog / knowledge centre with medical review | — | Yes | blog_posts, blog_translations | 6 | ✅🔨 |
-| 23 | Contact + unified CRM (dedupe, notes, follow-ups, conversion) | Contact page | Yes | customers, inquiries, inquiry_notes | 5 | ✅🔨 |
-| 24 | SMTP config, multilingual templates, queue, logs, retries | — | Yes | email_templates(+tr), email_logs | 6 | ✅🔨 |
+| 23 | Contact + unified CRM (dedupe, notes, follow-ups, conversion) | Contact page | Yes | customers, inquiries, inquiry_notes | 5 | ✅ |
+| 24 | SMTP config, multilingual templates, queue, logs, retries | — | Yes | email_templates(+tr), email_logs | 6 | ✅ |
 | 25 | Admin dashboard, sidebar, data-table standards | — | Yes | — | 2→6 | 🔨 |
 | 26 | Granular RBAC, MFA, object-level policy | — | Yes | roles, permissions, … | 2 | ✅🔨 |
 | 27 | SEO: SSR, hreflang, sitemaps, JSON-LD, redirects, robots | Basic WP | Yes | seo JSON, redirects | 2/6 | ✅🔨 |

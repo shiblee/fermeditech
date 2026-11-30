@@ -88,3 +88,30 @@ describe("partners", () => {
     expect((await admin.send("delete", `/api/admin/media/${media.id}`)).status).toBe(409);
   });
 });
+
+describe("inquiry conversion", () => {
+  it("turns an inquiry into a linked service request or a draft quotation", async () => {
+    const secret = await staffUser("convert@example.test", "super_admin");
+    const s = await signIn("convert@example.test", secret);
+    const make = async (subject: string) => {
+      const customer = await prisma.customer.upsert({ where: { email: "conv@example.test" }, create: { email: "conv@example.test", name: "Conv Klant" }, update: {} });
+      return prisma.inquiry.create({ data: { reference: `INQ-T-${Date.now()}-${subject.length}`, type: "MAINTENANCE", source: "test", status: "NEW", customerId: customer.id, subject, message: "Graag onderhoud", locale: "nl", privacyAckAt: new Date(), payload: { address: "Straat 1", postalCode: "1000 AA", phone: "0612345678" } } });
+    };
+    const a = await make("Onderhoud concentrator");
+    const r = await s.send("post", `/api/admin/inquiries/${a.id}/convert`, { to: "SERVICE", serviceType: "MAINTENANCE" });
+    expect(r.status).toBe(201);
+    expect(r.body.reference).toMatch(/^SRV-/);
+    const sr = await prisma.serviceRequest.findUniqueOrThrow({ where: { id: r.body.id } });
+    expect(sr.inquiryId).toBe(a.id);
+    expect(sr.issueDescription).toContain("Graag onderhoud");
+    expect((await prisma.inquiry.findUniqueOrThrow({ where: { id: a.id } })).status).toBe("CONVERTED");
+    expect((await s.send("post", `/api/admin/inquiries/${a.id}/convert`, { to: "SERVICE" })).status).toBe(409);
+
+    const b = await make("Offerte gevraagd");
+    const q = await s.send("post", `/api/admin/inquiries/${b.id}/convert`, { to: "QUOTATION" });
+    expect(q.status).toBe(201);
+    expect((await prisma.quotation.findUniqueOrThrow({ where: { id: q.body.id } })).status).toBe("DRAFT");
+    await prisma.serviceRequest.deleteMany({ where: { inquiryId: a.id } });
+    await prisma.quotation.deleteMany({ where: { id: q.body.id } });
+  });
+});

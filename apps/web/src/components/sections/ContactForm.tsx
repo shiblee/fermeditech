@@ -18,6 +18,17 @@ export function ContactForm({ labels, locale, inquiryType, privacyHref, emergenc
 }) {
   const t = (k: string) => labels[k] ?? k;
   const [values, setValues] = useState<Record<string, string>>({});
+  // Product and quotation buttons link here with ?type=…&product=…&subject=… to pre-fill the form.
+  const [type, setType] = useState(inquiryType);
+  const [productId, setProductId] = useState<string | undefined>();
+  useEffect(() => {
+    const p = new URLSearchParams(location.search);
+    const allowed = ["CONTACT", "PRODUCT_INFO", "SALES_QUOTE", "RENTAL", "MAINTENANCE", "TRAINING", "CONSULTATION"];
+    if (inquiryType === "CONTACT" && allowed.includes(p.get("type") ?? "")) setType(p.get("type")!);
+    if (/^[0-9a-f-]{36}$/i.test(p.get("product") ?? "")) setProductId(p.get("product")!);
+    const subject = p.get("subject");
+    if (subject) setValues((v) => ({ ...v, subject: subject.slice(0, 200) }));
+  }, [inquiryType]);
   const [privacy, setPrivacy] = useState(false);
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
   const [state, setState] = useState<"idle" | "sending" | "done" | "error">("idle");
@@ -57,7 +68,7 @@ export function ContactForm({ labels, locale, inquiryType, privacyHref, emergenc
         method: "POST",
         headers: { "content-type": "application/json", ...(csrf ? { "x-csrf-token": decodeURIComponent(csrf) } : {}) },
         body: JSON.stringify({
-          type: inquiryType, locale, source: location.pathname, privacyAck: true, website: honeypot, startedAt: startedAt.current,
+          type, ...(productId ? { productId } : {}), locale, source: location.pathname, privacyAck: true, website: honeypot, startedAt: startedAt.current,
           firstName: values.firstName ?? "", lastName: values.lastName ?? "", email: values.email ?? "", phone: values.phone ?? "",
           organization: values.organization ?? "", address: values.address ?? "", postalCode: values.postalCode ?? "",
           subject: values.subject ?? "", message: values.message ?? "",

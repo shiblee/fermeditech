@@ -41,7 +41,7 @@ export function ProductCard({ p, t, view = "grid", compareLabels, infoHref }: {
         </div>
         <div className="product-actions">
           <a className="btn btn-primary btn-sm" href={p.path}>{t("catalogue.viewProduct")}<span className="visually-hidden">: {p.name}</span></a>
-          {infoHref ? <a className="btn btn-secondary btn-sm" href={infoHref.replace("{name}", encodeURIComponent(p.name))}>{t("catalogue.requestInfo")}<span className="visually-hidden">: {p.name}</span></a> : null}
+          {infoHref ? <a className="btn btn-secondary btn-sm" href={infoHref.replace("{name}", encodeURIComponent(p.name)).replace("{id}", p.id)}>{t("catalogue.requestInfo")}<span className="visually-hidden">: {p.name}</span></a> : null}
           {compareLabels ? <CompareToggle id={p.id} name={p.name} label={compareLabels.add} maxText={compareLabels.max} /> : null}
         </div>
       </div>

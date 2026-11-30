@@ -6,7 +6,9 @@ import { canTransition } from "@fermeditech/shared";
 import { prisma } from "../../core/db.js";
 import { ah, badRequest, conflict, notFound } from "../../core/errors.js";
 import { paged, pagination, parseBody, parseQuery, uuidParam } from "../../core/http.js";
-import { requirePermission } from "../../core/rbac.js";
+import { assertCan, requirePermission } from "../../core/rbac.js";
+import { createServiceRequest, perm, SERVICE_TYPES } from "../services/service.js";
+import { quotationSettings } from "../quotations/service.js";
 import { audit } from "../../core/audit.js";
 import { nextReference } from "../../core/reference.js";
 import { enabledLocales } from "../languages/service.js";
@@ -180,5 +182,60 @@ adminInquiriesRouter.put(
     await prisma.inquiry.update({ where: { id }, data: { ...body, followUpAt: body.followUpAt ? new Date(body.followUpAt) : null } });
     await audit(req, "inquiry.update", "inquiry", id, { before: { assignedTo: before.assignedTo, priority: before.priority }, after: body });
     res.json({ ok: true });
+  }),
+);
+
+/* ───── Conversion (spec §23): an inquiry becomes a service request or a draft quotation ───── */
+
+adminInquiriesRouter.post(
+  "/:id/convert",
+  requirePermission("inquiries.transition"),
+  ah(async (req, res) => {
+    const id = uuidParam(req);
+    const b = parseBody(z.object({ to: z.enum(["SERVICE", "QUOTATION"]), serviceType: z.enum(SERVICE_TYPES).default("MAINTENANCE") }), req);
+    const i = await prisma.inquiry.findUnique({ where: { id }, include: { customer: true } });
+    if (!i) throw notFound("Inquiry");
+    if (!["NEW", "IN_PROGRESS", "AWAITING_CUSTOMER"].includes(i.status)) throw conflict("Only open inquiries can be converted");
+    assertCan(req, b.to === "SERVICE" ? perm(b.serviceType, "create") : "quotations.create");
+    if (b.to === "SERVICE" && (await prisma.serviceRequest.findUnique({ where: { inquiryId: id } }))) throw conflict("This inquiry has already been converted to a service request");
+    const p = (i.payload ?? {}) as Record<string, string>;
+    const actor = req.auth!.user.id;
+    const result = await prisma.$transaction(async (tx) => {
+      let target: { id: string; reference: string; path: string };
+      if (b.to === "SERVICE") {
+        const sr = await createServiceRequest(tx, {
+          type: b.serviceType, customerId: i.customerId, deviceId: null, manufacturerName: null, modelName: null, serialNumber: null,
+          issueDescription: [i.subject, i.message].filter(Boolean).join("\n\n") || "—",
+          serviceLocation: { name: i.customer.name, organization: p.organization ?? "", street: p.address ?? i.customer.street ?? "", postalCode: p.postalCode ?? i.customer.postalCode ?? "", city: i.customer.city ?? "", phone: p.phone ?? i.customer.phone ?? "" },
+          preferredDate: null, locale: i.locale, actorId: actor, source: `inquiry ${i.reference}`,
+        });
+        await tx.serviceRequest.update({ where: { id: sr.id }, data: { inquiryId: id } });
+        target = { id: sr.id, reference: sr.reference, path: `/admin/service/${sr.id}` };
+      } else {
+        const s = await quotationSettings();
+        const q = await tx.quotation.create({
+          data: {
+            reference: await nextReference(tx, "QUO"), customerId: i.customerId, status: "DRAFT", title: i.subject ?? "", locale: i.locale,
+            sourceType: i.type === "CONSULTATION" ? "CONSULTATION" : i.type === "RENTAL" ? "RENTAL" : "SALES", sourceId: null,
+            introText: null, internalNote: `From inquiry ${i.reference}:\n${i.message ?? ""}`.slice(0, 3000),
+            validUntil: new Date(Date.now() + s.validityDays * 86_400_000), subtotalCents: 0, vatCents: 0, totalCents: 0, createdBy: actor,
+          },
+        });
+        if (i.productId) {
+          const name = (await tx.productTranslation.findFirst({ where: { productId: i.productId, locale: i.locale } }))?.name ?? "";
+          await tx.quotationItem.create({ data: { quotationId: q.id, productId: i.productId, description: name || "Product", quantity: 1, unitPriceCents: 0, vatRateBp: s.defaultVatBp } });
+        }
+        target = { id: q.id, reference: q.reference, path: `/admin/quotations/${q.id}` };
+      }
+      if (i.status === "NEW" || i.status === "AWAITING_CUSTOMER") {
+        await tx.inquiry.update({ where: { id }, data: { status: "IN_PROGRESS" } });
+        await tx.inquiryNote.create({ data: { inquiryId: id, kind: "STATUS", body: `${i.status} → IN_PROGRESS`, actorId: actor } });
+      }
+      await tx.inquiry.update({ where: { id }, data: { status: "CONVERTED", assignedTo: i.assignedTo ?? actor } });
+      await tx.inquiryNote.create({ data: { inquiryId: id, kind: "STATUS", body: `IN_PROGRESS → CONVERTED: ${target.reference}`, actorId: actor } });
+      return target;
+    });
+    await audit(req, "inquiry.convert", "inquiry", id, { to: b.to, target: result.reference });
+    res.status(201).json(result);
   }),
 );

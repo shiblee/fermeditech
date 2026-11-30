@@ -91,11 +91,31 @@ export default function InquiryDetail({ params }: { params: Promise<{ id: string
             {p.address || p.postalCode ? <p className="small">{p.address}{p.address && p.postalCode ? ", " : ""}{p.postalCode}</p> : null}
             {d.otherInquiries ? <p className="small muted">{d.otherInquiries} other inquir{d.otherInquiries === 1 ? "y" : "ies"} from this customer.</p> : null}
           </section>
+          {can("inquiries.transition") && ["NEW", "IN_PROGRESS", "AWAITING_CUSTOMER"].includes(d.status) && (can("service_requests.create") || can("quotations.create")) ? (
+            <section className="card">
+              <h2>Convert</h2>
+              <p className="small muted">Create the follow-up record with this customer and message. The inquiry is marked converted and links to it.</p>
+              <div style={{ display: "grid", gap: 8 }}>
+                {can("service_requests.create") ? (
+                  <div className="btn-row">
+                    <select aria-label="Service type" id="cv-type" defaultValue={d.type === "BREAKDOWN" || d.type === "REPAIR" ? d.type : "MAINTENANCE"} style={{ width: "auto" }}>
+                      {["MAINTENANCE", "REPAIR", "BREAKDOWN", "INSPECTION", "INSTALLATION"].map((t) => <option key={t} value={t}>{t.toLowerCase()}</option>)}
+                    </select>
+                    <button className="btn btn-secondary btn-sm" onClick={() => run(async () => {
+                      const r = await api<{ path: string }>(`/admin/inquiries/${id}/convert`, { body: { to: "SERVICE", serviceType: (document.getElementById("cv-type") as HTMLSelectElement).value } });
+                      location.href = r.path;
+                    }, "Service request created")}>To service request</button>
+                  </div>
+                ) : null}
+                {can("quotations.create") ? <button className="btn btn-secondary btn-sm" onClick={() => run(async () => { const r = await api<{ path: string }>(`/admin/inquiries/${id}/convert`, { body: { to: "QUOTATION" } }); location.href = r.path; }, "Draft quotation created")}>To draft quotation</button> : null}
+              </div>
+            </section>
+          ) : null}
           {can("inquiries.transition") && next.length ? (
             <section className="card">
               <h2>Status</h2>
               <div style={{ display: "grid", gap: 8 }}>
-                {next.map((s) => (
+                {next.filter((s) => s !== "CONVERTED").map((s) => (
                   <button key={s} className={`btn ${s === "SPAM" ? "btn-danger" : s === "RESOLVED" || s === "CLOSED" ? "btn-success" : "btn-secondary"}`} onClick={() => run(() => api(`/admin/inquiries/${id}/transition`, { body: { to: s } }), `Moved to ${STATUS_LABEL[s]}`)}>
                     {s === "IN_PROGRESS" && d.status === "NEW" ? "Start handling" : `Mark as ${STATUS_LABEL[s]?.toLowerCase()}`}
                   </button>

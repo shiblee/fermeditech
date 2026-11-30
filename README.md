@@ -8,7 +8,8 @@ Multilingual (NL/EN) medical-technology website, CMS and admin platform for Ferm
 | 2. Website, CMS & multilingual system | Done ([status](docs/10-phase-2-status.md)) |
 | 3. Product catalogue, documents & inventory | Done ([status](docs/11-phase-3-status.md)) |
 | 4. Customer portal, devices & e-mail | Done ([status](docs/12-phase-4-status.md)) |
-| 5–7 | Planned ([roadmap](docs/07-features-workflows-roadmap.md)) |
+| 5. Service, sales, rental, holiday oxygen & training | Done ([status](docs/13-phase-5-status.md)) |
+| 6–7 | Planned ([roadmap](docs/07-features-workflows-roadmap.md)) |
 
 ## Stack
 

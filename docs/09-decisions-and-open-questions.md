@@ -27,6 +27,11 @@
 | D22 | Background jobs (e-mail queue, reminders) run in the API process with a PostgreSQL advisory lock per job; all jobs are idempotent | No extra infrastructure (Redis) needed at this scale; safe with several API instances | 2026-11-30 |
 | D23 | The e-mail module was brought forward from phase 6: the portal needs verification and password reset. Development without SMTP writes `.eml` files instead of sending | Spec §18, §24 | 2026-11-30 |
 | D24 | The customer portal lives at `/portal` (not per-language URLs), with an NL/EN switch; the QR page is `/d/<token>` | The portal is not indexed; a printed QR code must work in any language | 2026-11-30 |
+| D25 | Rentals can be confirmed directly from Requested (phone bookings, agreed rates); the quotation step stays available | Matches practice; units are still only reserved at confirmation | 2026-12-01 |
+| D26 | Training bookings are confirmed automatically while seats last, otherwise waitlisted; seats are allocated under a per-session database lock | Instant confirmation for customers without risk of overbooking | 2026-12-01 |
+| D27 | Travel documents are generated only from the reserved units' verified catalogue and serial data; customers do not upload health documents (pending Q10) | Spec §14; data minimisation for special-category data | 2026-12-01 |
+| D28 | Quotation PDFs are frozen in private storage when sent; customer links are random tokens, retired on revision | The customer's copy never changes; no guessable URLs | 2026-12-01 |
+| D29 | Feature switches for rental, holiday and training requests stay off by default in a fresh install; the admin turns them on in Settings → Features | Nothing goes live before the client has checked content and rules | 2026-12-01 |
 | D14 | Integration tests never reset a database; they apply migrations to `*_test` and reset only their own fixtures | Safety: no destructive database commands from tooling | 2026-11-29 |
 
 ## 2. Assumptions (to be confirmed)
