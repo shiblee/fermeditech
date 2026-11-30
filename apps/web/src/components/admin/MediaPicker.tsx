@@ -58,7 +58,7 @@ export function MediaBrowser({ onSelect, selectedId, type }: { onSelect?: (m: Me
           {uploading ? "Uploading…" : "Upload"}
           <input type="file" accept={type === "pdf" ? "application/pdf" : type === "image" ? "image/*" : "image/*,application/pdf"} className="visually-hidden" onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} disabled={uploading} />
         </label>
-        <span className="muted small">JPEG, PNG, WebP, AVIF, GIF or PDF · max 15 MB · images are re-encoded and stripped of location data</span>
+        <span className="muted small">Images (JPEG, PNG, WebP, AVIF, GIF) max 15 MB · PDF max 50 MB · images are re-encoded and stripped of location data</span>
       </div>
       {!data ? <SkeletonRows rows={3} /> : data.items.length === 0 ? <Empty icon="clipboard" title="No files yet">Upload the first file.</Empty> : (
         <>

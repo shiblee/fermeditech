@@ -9,6 +9,7 @@ import { sanitizeRichText } from "../../src/core/sanitize.js";
 import { snapshotVersion } from "../../src/modules/pages/service.js";
 import { UI_STRINGS } from "./strings.js";
 import { MENUS, PAGES } from "./pages.js";
+import { seedCatalogue, seedCatalogueNavigation } from "./catalogue.js";
 
 async function seedLanguages() {
   for (const l of SEED_LANGUAGES) {
@@ -194,5 +195,7 @@ await seedAdmin();
 await seedSettings();
 await seedStrings();
 await seedMenus(await seedPages());
+await seedCatalogue();
+await seedCatalogueNavigation();
 console.log("Seed complete.");
 await prisma.$disconnect();

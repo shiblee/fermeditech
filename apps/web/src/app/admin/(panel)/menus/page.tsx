@@ -6,7 +6,8 @@ import { Icon } from "@/components/Icon";
 import { Alert, Checkbox, SkeletonRows, Tabs, useToast } from "@/components/admin/ui";
 
 interface Item {
-  linkType: "PAGE" | "ROUTE" | "EXTERNAL" | "NONE";
+  linkType: "PAGE" | "ROUTE" | "CATEGORY" | "EXTERNAL" | "NONE";
+  categoryId: string | null;
   pageId: string | null;
   routeKey: string | null;
   isVisible: boolean;
@@ -16,6 +17,7 @@ interface Item {
 interface Data {
   locales: string[];
   routeKeys: string[];
+  categories: { id: string; translations: { locale: string; name: string }[] }[];
   pages: { id: string; systemKey: string | null; translations: { locale: string; title: string; slug: string; status: string }[] }[];
   menus: { key: string; name: string; items: (Omit<Item, "children"> & { id: string; parentId: string | null })[] }[];
 }
@@ -23,7 +25,7 @@ interface Data {
 const toTree = (flat: Data["menus"][number]["items"]): Item[] => {
   const build = (parent: string | null): Item[] =>
     flat.filter((i) => i.parentId === parent).map((i) => ({
-      linkType: i.linkType, pageId: i.pageId, routeKey: i.routeKey, isVisible: i.isVisible,
+      linkType: i.linkType, pageId: i.pageId, routeKey: i.routeKey, categoryId: i.categoryId ?? null, isVisible: i.isVisible,
       translations: i.translations, children: build(i.id),
     }));
   return build(null);
@@ -68,7 +70,9 @@ export default function MenusPage() {
     setError("");
   };
   const set = (next: Item[]) => { setItems(next); setDirty(true); };
-  const blank = (): Item => ({ linkType: "PAGE", pageId: data.pages[0]?.id ?? null, routeKey: null, isVisible: true, translations: Object.fromEntries(data.locales.map((l) => [l, { label: "", url: "", isVisible: true }])), children: [] });
+  const catName = (id: string | null) => data.categories.find((c) => c.id === id)?.translations.find((t) => t.locale === "nl")?.name ?? "(missing category)";
+  const ROUTE_LABEL: Record<string, string> = { products: "Product catalogue", manuals: "Product manuals", portal: "Customer portal", search: "Search" };
+  const blank = (): Item => ({ linkType: "PAGE", pageId: data.pages[0]?.id ?? null, routeKey: null, categoryId: null, isVisible: true, translations: Object.fromEntries(data.locales.map((l) => [l, { label: "", url: "", isVisible: true }])), children: [] });
 
   const save = async () => {
     setError("");
@@ -105,7 +109,7 @@ export default function MenusPage() {
     return (
       <div key={key} className="repeater-item" style={{ marginLeft: depth * 28 }}>
         <div className="repeater-head">
-          <strong>{item.linkType === "NONE" ? "Dropdown group" : item.linkType === "PAGE" ? pageLabel(item.pageId) : item.linkType === "ROUTE" ? `Route: ${item.routeKey}` : "External link"}</strong>
+          <strong>{item.linkType === "NONE" ? "Dropdown group" : item.linkType === "PAGE" ? pageLabel(item.pageId) : item.linkType === "ROUTE" ? ROUTE_LABEL[item.routeKey ?? ""] ?? item.routeKey : item.linkType === "CATEGORY" ? `Category: ${catName(item.categoryId)}` : "External link"}</strong>
           {editable ? (
             <div className="btn-row">
               <button type="button" className="btn btn-ghost btn-sm" disabled={idx === 0} aria-label="Move up" onClick={() => mutateSiblings((l) => l.splice(idx - 1, 0, l.splice(idx, 1)[0]!))}>↑</button>
@@ -119,8 +123,10 @@ export default function MenusPage() {
           <div className="grid grid-3">
             <div className="field">
               <label>Link type</label>
-              <select value={item.linkType} onChange={(e) => update({ linkType: e.target.value as Item["linkType"] })}>
+              <select value={item.linkType} onChange={(e) => { const linkType = e.target.value as Item["linkType"]; update({ linkType, routeKey: linkType === "ROUTE" ? item.routeKey ?? "products" : item.routeKey, categoryId: linkType === "CATEGORY" ? item.categoryId ?? data.categories[0]?.id ?? null : item.categoryId }); }}>
                 <option value="PAGE">Page</option>
+                <option value="ROUTE">Catalogue / manuals</option>
+                <option value="CATEGORY">Product category</option>
                 {depth === 0 ? <option value="NONE">Dropdown group (no link)</option> : null}
                 <option value="EXTERNAL">External / phone / e-mail</option>
               </select>
@@ -132,6 +138,24 @@ export default function MenusPage() {
                   {data.pages.map((p) => <option key={p.id} value={p.id}>{pageLabel(p.id)}</option>)}
                 </select>
                 <span className="hint">Shown only in languages where the page is published{data.locales.map((l) => ` · ${l.toUpperCase()}: ${pageStatus(item.pageId, l)?.toLowerCase() ?? "missing"}`).join("")}</span>
+              </div>
+            ) : null}
+            {item.linkType === "ROUTE" ? (
+              <div className="field" style={{ gridColumn: "span 2" }}>
+                <label>Section</label>
+                <select value={item.routeKey ?? ""} onChange={(e) => update({ routeKey: e.target.value })}>
+                  {data.routeKeys.filter((k) => k === "products" || k === "manuals").map((k) => <option key={k} value={k}>{ROUTE_LABEL[k] ?? k}</option>)}
+                </select>
+                <span className="hint">Shown only when there is published content.</span>
+              </div>
+            ) : null}
+            {item.linkType === "CATEGORY" ? (
+              <div className="field" style={{ gridColumn: "span 2" }}>
+                <label>Category</label>
+                <select value={item.categoryId ?? ""} onChange={(e) => update({ categoryId: e.target.value })}>
+                  {data.categories.map((c) => <option key={c.id} value={c.id}>{c.translations.find((t) => t.locale === "nl")?.name ?? "?"}</option>)}
+                </select>
+                <span className="hint">Shown only while the category has published products.</span>
               </div>
             ) : null}
           </div>

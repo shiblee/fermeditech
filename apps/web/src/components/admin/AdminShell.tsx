@@ -25,6 +25,17 @@ const NAV: { group: string; items: { href: string; label: string; icon: string; 
     ],
   },
   {
+    group: "Products",
+    items: [
+      { href: "/admin/products", label: "Products", icon: "cart", perm: "products.view" },
+      { href: "/admin/categories", label: "Categories", icon: "menu", perm: "categories.view" },
+      { href: "/admin/manufacturers", label: "Manufacturers", icon: "award", perm: "manufacturers.view" },
+      { href: "/admin/attributes", label: "Specifications", icon: "clipboard", perm: "attributes.view" },
+      { href: "/admin/documents", label: "Document library", icon: "book", perm: "documents.view" },
+      { href: "/admin/inventory", label: "Inventory", icon: "truck", perm: "inventory.view" },
+    ],
+  },
+  {
     group: "Localization",
     items: [
       { href: "/admin/translations", label: "Translations", icon: "globe", perm: "translations.view" },

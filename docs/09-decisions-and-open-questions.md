@@ -17,6 +17,11 @@
 | D11 | Local ports: API **4000**, website **3100** | 3000/5000/5050 are used by other software on this machine | 2026-11-29 |
 | D12 | One Next.js app serves the public site, the admin (`/admin`) and later the portal; the browser reaches the API through same-origin rewrites | First-party cookies, one deployment, shared design tokens | 2026-11-29 |
 | D13 | Page-builder content is stored per language (sections belong to a translation) | NL and EN can differ in structure as well as text; "copy sections from NL" helps translators | 2026-11-29 |
+| D15 | Publishing a product requires a recorded verification (`needs_verification = false`) by `products.approve`. Withdrawing verification unpublishes all languages. | Spec §8.2/§8.4: no unverified medical-device data online | 2026-11-30 |
+| D16 | Specification values are public only when verified against a named source document | Spec §8.4: no invented specifications | 2026-11-30 |
+| D17 | PDF uploads up to 50 MB (images 15 MB) | Manufacturer manuals exceed 15 MB | 2026-11-30 |
+| D18 | The API triggers web-cache revalidation after admin changes (shared secret) | Admins see their changes immediately | 2026-11-30 |
+| D19 | Quote/rental/maintenance buttons use a pre-filled e-mail until the request forms exist (phase 5) | No dead buttons in the meantime | 2026-11-30 |
 | D14 | Integration tests never reset a database; they apply migrations to `*_test` and reset only their own fixtures | Safety: no destructive database commands from tooling | 2026-11-29 |
 
 ## 2. Assumptions (to be confirmed)

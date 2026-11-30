@@ -9,6 +9,7 @@ export const SEED_LANGUAGES = [
 
 export const ROUTE_SEGMENTS = {
   products: { nl: "producten", en: "products" },
+  manuals: { nl: "handleidingen", en: "manuals" },
   portal: { nl: "klantenportaal", en: "customer-portal" },
   search: { nl: "zoeken", en: "search" },
 } as const;

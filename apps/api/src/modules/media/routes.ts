@@ -13,7 +13,8 @@ import { deleteObject, publicUrl, putObject, signedUrl } from "../../core/storag
 
 export const adminMediaRouter = Router();
 
-const MAX_BYTES = 15 * 1024 * 1024;
+const MAX_BYTES = 50 * 1024 * 1024; // PDFs
+const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_BYTES, files: 1 } });
 
 const IMAGE_TYPES: Record<string, string> = { jpeg: "jpg", png: "png", webp: "webp", avif: "avif", gif: "gif" };
@@ -35,6 +36,7 @@ async function sniff(buf: Buffer): Promise<{ kind: "image" | "pdf"; ext: string;
 export async function storeFile(buf: Buffer, originalName: string, visibility: "PUBLIC" | "PRIVATE", uploadedBy: string | null, extra: { sourceUrl?: string; altText?: Record<string, string> } = {}) {
   const info = await sniff(buf);
   if (!info) throw badRequest("Only JPEG, PNG, WebP, AVIF, GIF images and PDF documents are allowed");
+  if (info.kind === "image" && buf.length > MAX_IMAGE_BYTES) throw badRequest("Images can be at most 15 MB");
   const base = randomToken(18);
   let stored = buf;
   const variants: Record<string, string> = {};

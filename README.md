@@ -6,7 +6,8 @@ Multilingual (NL/EN) medical-technology website, CMS and admin platform for Ferm
 |---|---|
 | 1. Discovery & architecture | Done ([docs/](docs/README.md)) |
 | 2. Website, CMS & multilingual system | Done ([status](docs/10-phase-2-status.md)) |
-| 3–7 | Planned ([roadmap](docs/07-features-workflows-roadmap.md)) |
+| 3. Product catalogue, documents & inventory | Done ([status](docs/11-phase-3-status.md)) |
+| 4–7 | Planned ([roadmap](docs/07-features-workflows-roadmap.md)) |
 
 ## Stack
 
@@ -32,10 +33,10 @@ npm install
 
 # 3. Configure
 cp apps/api/.env.example apps/api/.env          # set DATABASE_URL and APP_ENCRYPTION_KEY
-cp apps/web/.env.example apps/web/.env.local
+cp apps/web/.env.example apps/web/.env.local   # REVALIDATE_SECRET must match apps/api/.env
 
-# 4. Database schema + initial content
-cd apps/api && npx prisma migrate deploy && npx prisma generate && npm run db:seed && cd ../..
+# 4. Database schema + initial content (+ optional: product photos/manuals from fermeditech.nl)
+cd apps/api && npx prisma migrate deploy && npx prisma generate && npm run db:seed && npm run assets:import && cd ../..
 
 # 5. Run (API on :4000, website on :3100)
 npm run dev:api

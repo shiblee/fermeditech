@@ -11,7 +11,8 @@
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:generate": "prisma generate",
-    "db:seed": "tsx --env-file=.env prisma/seed/index.ts"
+    "db:seed": "tsx --env-file=.env prisma/seed/index.ts",
+    "assets:import": "tsx --env-file=.env prisma/seed/reference-assets.ts"
   },
   "dependencies": {
     "@fermeditech/shared": "^0.1.0",

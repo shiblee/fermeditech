@@ -47,7 +47,7 @@ No business copy is hard-coded in components (§42).
 | Vision & mission | `/nl/over-ons/visie-en-missie` | `/en/about-us/vision-and-mission` | CMS |
 | **Products** | `/nl/producten` | `/en/products` | Catalogue (filters in query string) |
 | Product category | `/nl/producten/c/{category-slug}` | `/en/products/c/{category-slug}` | Category translations |
-| For rental / purchase | `/nl/producten?beschikbaar=huur` / `?beschikbaar=koop` | `/en/products?available=rental` / `?available=purchase` | Catalogue filter |
+| For rental / purchase | `/nl/producten?available=rental` / `?available=purchase` | `/en/products?available=rental` / `?available=purchase` | Catalogue filter (same parameter names in both languages, so filtered URLs survive the language switch) |
 | Product detail | `/nl/producten/{product-slug}` | `/en/products/{product-slug}` | Product translations |
 | Compare | `/nl/producten/vergelijken?ids=…` | `/en/products/compare?ids=…` | Catalogue |
 | Supported equipment (repair) | `/nl/diensten/onderhoud-en-reparatie/ondersteunde-apparatuur` | `/en/services/maintenance-and-repair/supported-equipment` | Products with `is_catalogue_listed = false` or `maintenance_enabled` |

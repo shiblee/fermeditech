@@ -12,6 +12,9 @@ const schema = z.object({
   STAFF_SESSION_IDLE_MIN: z.coerce.number().default(30),
   STAFF_SESSION_MAX_HOURS: z.coerce.number().default(12),
   CUSTOMER_SESSION_DAYS: z.coerce.number().default(14),
+  /** Web app address reachable from the API, and the shared secret for cache revalidation (optional). */
+  WEB_INTERNAL_URL: z.string().url().default("http://127.0.0.1:3100"),
+  REVALIDATE_SECRET: z.string().min(32).optional(),
 });
 
 const parsed = schema.safeParse(process.env);

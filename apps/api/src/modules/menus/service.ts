@@ -1,6 +1,7 @@
 import { ROUTE_SEGMENTS, type RouteKey } from "@fermeditech/shared";
 import { prisma } from "../../core/db.js";
 import { isLive, localePath } from "../pages/service.js";
+import { categoryPath, liveProductWhere } from "../catalogue/service.js";
 
 export const MENU_KEYS = ["header", "utility", "footer_services", "footer_resources", "footer_company", "footer_legal"] as const;
 export const ROUTE_KEYS = Object.keys(ROUTE_SEGMENTS) as RouteKey[];
@@ -30,6 +31,16 @@ export async function publicMenus(locale: string) {
   });
   const pagePath = new Map(pageTranslations.filter((t) => isLive(t, now)).map((t) => [t.pageId, localePath(locale, t.slug)]));
 
+  // Catalogue routes and category links are shown only when there is live content behind them.
+  const live = liveProductWhere(locale, now);
+  const [liveProducts, liveManuals, categories] = await Promise.all([
+    prisma.product.count({ where: live }),
+    prisma.productDocument.count({ where: { document: { type: "MANUAL", status: "PUBLISHED", visibility: "PUBLIC" }, product: live } }),
+    prisma.category.findMany({ where: { isVisible: true }, include: { translations: { where: { locale } }, _count: { select: { products: { where: live } } } } }),
+  ]);
+  const categoryHref = new Map(categories.filter((c) => c.translations[0] && c._count.products > 0).map((c) => [c.id, categoryPath(locale, c.translations[0]!.slug)]));
+  const routeHasContent: Record<string, boolean> = { products: liveProducts > 0, manuals: liveManuals > 0 };
+
   const out: Record<string, PublicMenuItem[]> = {};
   for (const menu of menus) {
     const resolve = (parentId: string | null): PublicMenuItem[] =>
@@ -40,9 +51,10 @@ export async function publicMenus(locale: string) {
           if (!tr || !tr.isVisible || !tr.label) return [];
           let href: string | null = null;
           if (i.linkType === "PAGE") href = i.pageId ? pagePath.get(i.pageId) ?? null : null;
-          else if (i.linkType === "ROUTE" && i.routeKey && i.routeKey in ROUTE_SEGMENTS) {
+          else if (i.linkType === "ROUTE" && i.routeKey && i.routeKey in ROUTE_SEGMENTS && routeHasContent[i.routeKey] !== false) {
             href = `/${locale}/${ROUTE_SEGMENTS[i.routeKey as RouteKey][locale as "nl" | "en"] ?? i.routeKey}`;
-          } else if (i.linkType === "EXTERNAL") href = tr.url ?? null;
+          } else if (i.linkType === "CATEGORY") href = i.categoryId ? categoryHref.get(i.categoryId) ?? null : null;
+          else if (i.linkType === "EXTERNAL") href = tr.url ?? null;
           const children = resolve(i.id);
           // A group heading (no link) is kept only if it has visible children.
           if (!href && i.linkType !== "NONE") return [];

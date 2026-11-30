@@ -5,6 +5,7 @@ import { prisma } from "./core/db.js";
 import { env, isProd } from "./core/env.js";
 import { ah, AppError, errorHandler } from "./core/errors.js";
 import { csrfProtection, loadSession, requireStaff } from "./core/session.js";
+import { revalidateOnChange } from "./core/revalidate.js";
 import { publicDir, verifySignedUrl } from "./core/storage.js";
 import { authRouter } from "./modules/auth/routes.js";
 import { publicRouter } from "./modules/public/routes.js";
@@ -17,6 +18,11 @@ import { adminAnnouncementsRouter } from "./modules/announcements/routes.js";
 import { adminMediaRouter } from "./modules/media/routes.js";
 import { adminRolesRouter, adminUsersRouter } from "./modules/users/routes.js";
 import { adminAuditRouter, adminDashboardRouter } from "./modules/dashboard/routes.js";
+import { adminProductsRouter } from "./modules/catalogue/products.routes.js";
+import { adminAttributesRouter, adminCategoriesRouter, adminManufacturersRouter } from "./modules/catalogue/taxonomy.routes.js";
+import { adminDocumentsRouter } from "./modules/catalogue/documents.routes.js";
+import { adminInventoryRouter } from "./modules/catalogue/inventory.routes.js";
+import { publicCatalogueRouter } from "./modules/catalogue/public.routes.js";
 
 export function createApp() {
   const app = express();
@@ -53,6 +59,7 @@ export function createApp() {
     res.removeHeader("Cache-Control");
     next();
   }, publicRouter);
+  api.use("/public/catalogue", publicCatalogueRouter);
 
   // Private files: short-lived signed URLs only.
   api.get("/files/:key", (req, res, next) => {
@@ -64,6 +71,7 @@ export function createApp() {
 
   const admin = Router();
   admin.use(requireStaff);
+  admin.use(revalidateOnChange);
   admin.use((_req, res, next) => {
     res.set("X-Robots-Tag", "noindex, nofollow");
     next();
@@ -79,6 +87,12 @@ export function createApp() {
   admin.use("/users", adminUsersRouter);
   admin.use("/roles", adminRolesRouter);
   admin.use("/audit-logs", adminAuditRouter);
+  admin.use("/products", adminProductsRouter);
+  admin.use("/categories", adminCategoriesRouter);
+  admin.use("/manufacturers", adminManufacturersRouter);
+  admin.use("/attributes", adminAttributesRouter);
+  admin.use("/documents", adminDocumentsRouter);
+  admin.use("/inventory", adminInventoryRouter);
   api.use("/admin", admin);
 
   api.use((_req, _res, next) => next(new AppError(404, "NOT_FOUND", "Endpoint not found")));

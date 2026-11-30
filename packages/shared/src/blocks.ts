@@ -74,6 +74,14 @@ export const blockSchemas = {
   }),
   contactInfo: z.object({ title: text(120).default(""), showEmergency: z.boolean().default(true), showHours: z.boolean().default(true) }),
   emergency: z.object({ title: text(140).min(1), text: text(600).default(""), medicalNotice: text(600).min(1) }),
+  featuredProducts: z.object({
+    title: text(120).default(""),
+    intro: text(400).default(""),
+    productIds: z.array(z.uuid()).max(12).default([]), // empty = products marked "featured"
+    limit: z.number().int().min(1).max(12).default(6),
+    showAllLink: z.boolean().default(true),
+  }),
+  supportedEquipment: z.object({ title: text(120).default(""), intro: text(600).default("") }),
 } as const;
 
 export type BlockType = keyof typeof blockSchemas;
@@ -90,6 +98,8 @@ export const BLOCK_LABELS: Record<BlockType, string> = {
   faq: "FAQ",
   contactInfo: "Contact information",
   emergency: "Emergency (24/7) notice",
+  featuredProducts: "Featured products",
+  supportedEquipment: "Supported equipment (repair)",
 };
 
 export function parseBlock(type: string, data: unknown) {
@@ -113,4 +123,6 @@ export const BLOCK_DEFAULTS: Record<BlockType, unknown> = {
   faq: { title: "", items: [{ question: "Question", answer: "Answer" }] },
   contactInfo: { title: "", showEmergency: true, showHours: true },
   emergency: { title: "24/7", text: "", medicalNotice: "In a medical emergency call 112." },
+  featuredProducts: { title: "", intro: "", productIds: [], limit: 6, showAllLink: true },
+  supportedEquipment: { title: "", intro: "" },
 };

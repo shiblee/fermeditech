@@ -9,6 +9,7 @@ import { publicMenus } from "../menus/service.js";
 import { activeAnnouncements } from "../announcements/routes.js";
 import { stringBundle } from "../translations/routes.js";
 import { findLivePage, findOtherLanguageVersions, isLive, localePath } from "../pages/service.js";
+import { productSitemapEntries } from "../catalogue/public.routes.js";
 
 export const publicRouter = Router();
 
@@ -89,6 +90,6 @@ publicRouter.get(
         alternates: live.map((o) => ({ locale: o.locale, path: localePath(o.locale, o.slug) })),
       }));
     });
-    res.json({ entries });
+    res.json({ entries: [...entries, ...(await productSitemapEntries())] });
   }),
 );

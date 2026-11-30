@@ -7,6 +7,7 @@ import { Icon } from "../Icon";
 import { ImageField } from "./MediaPicker";
 import { RichTextEditor } from "./RichTextEditor";
 import { Checkbox, Dialog, SelectField, TextField } from "./ui";
+import { ProductPicker } from "./ProductPicker";
 
 export interface SectionDraft {
   key: string;
@@ -19,7 +20,8 @@ export interface SectionDraft {
 
 type FieldDef =
   | { key: string; label: string; kind: "text" | "textarea"; max?: number; hint?: string }
-  | { key: string; label: string; kind: "rich" | "image" | "bool" | "icon" }
+  | { key: string; label: string; kind: "rich" | "image" | "bool" | "icon" | "products" }
+  | { key: string; label: string; kind: "number"; min: number; max: number }
   | { key: string; label: string; kind: "cta"; optional?: boolean }
   | { key: string; label: string; kind: "select"; options: { value: string; label: string }[] }
   | { key: string; label: string; kind: "list"; itemLabel: string; fields: FieldDef[]; newItem: () => any; max: number };
@@ -92,6 +94,17 @@ const FIELDS: Record<BlockType, FieldDef[]> = {
     { key: "showEmergency", label: "Show 24/7 breakdown number", kind: "bool" },
     { key: "showHours", label: "Show opening hours", kind: "bool" },
   ],
+  featuredProducts: [
+    { key: "title", label: "Heading", kind: "text", max: 120 },
+    { key: "intro", label: "Introduction", kind: "textarea", max: 400 },
+    { key: "productIds", label: "Products (leave empty to show products marked \"featured\")", kind: "products" },
+    { key: "limit", label: "Maximum number of products", kind: "number", min: 1, max: 12 },
+    { key: "showAllLink", label: "Show \"All products\" button", kind: "bool" },
+  ],
+  supportedEquipment: [
+    { key: "title", label: "Heading", kind: "text", max: 120 },
+    { key: "intro", label: "Introduction", kind: "textarea", max: 600 },
+  ],
   emergency: [
     { key: "title", label: "Heading", kind: "text", max: 140 },
     { key: "text", label: "Text", kind: "textarea", max: 600 },
@@ -122,6 +135,15 @@ function Fields({ defs, value, onChange, locale }: { defs: FieldDef[]; value: an
             return <Checkbox key={f.key} label={f.label} checked={Boolean(v)} onChange={(x) => set(f.key, x)} />;
           case "icon":
             return <SelectField key={f.key} label={f.label} value={v ?? "wrench"} onChange={(x) => set(f.key, x)} options={ICONS.map((i) => ({ value: i, label: i }))} />;
+          case "number":
+            return (
+              <div key={f.key} className="field">
+                <label htmlFor={`n-${f.key}`}>{f.label}</label>
+                <input id={`n-${f.key}`} type="number" min={f.min} max={f.max} value={v ?? f.min} onChange={(e) => set(f.key, Math.min(f.max, Math.max(f.min, Number(e.target.value) || f.min)))} style={{ maxWidth: 140 }} />
+              </div>
+            );
+          case "products":
+            return <ProductPicker key={f.key} label={f.label} value={Array.isArray(v) ? v : []} onChange={(x) => set(f.key, x)} />;
           case "select":
             return <SelectField key={f.key} label={f.label} value={v ?? f.options[0]!.value} onChange={(x) => set(f.key, x)} options={f.options} />;
           case "cta":
