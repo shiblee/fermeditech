@@ -485,6 +485,9 @@ model PageTranslation {
   reviewedAt    DateTime?         @map("reviewed_at")
   seo           Json?             // {title, description, canonical, ogTitle, ogDescription, ogImageId, robots, structuredData}
   updatedBy     String?           @map("updated_by") @db.Uuid
+  draft         Json?             // staged edit of a live version: {title, slug, summary, seo, sections}
+  draftUpdatedAt DateTime?        @map("draft_updated_at")
+  draftUpdatedBy String?          @map("draft_updated_by") @db.Uuid
   createdAt     DateTime          @default(now()) @map("created_at")
   updatedAt     DateTime          @updatedAt @map("updated_at")
   sections      PageSection[]

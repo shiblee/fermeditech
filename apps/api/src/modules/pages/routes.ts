@@ -1,4 +1,6 @@
 import { redirectOnSlugChange } from "../redirects/routes.js";
+import { applyTranslationContent } from "./service.js";
+import { Prisma } from "../../generated/prisma/client.js";
 import { Router } from "express";
 import { z } from "zod";
 import { canTransition, transitionPermission, type PermissionKey } from "@fermeditech/shared";
@@ -119,7 +121,7 @@ adminPagesRouter.get(
       },
     });
     if (!page) throw notFound("Page");
-    const userIds = [...new Set(page.translations.flatMap((t) => [t.updatedBy, t.reviewedBy, ...t.versions.map((v) => v.createdBy)]).filter(Boolean))] as string[];
+    const userIds = [...new Set(page.translations.flatMap((t) => [t.updatedBy, t.reviewedBy, t.draftUpdatedBy, ...t.versions.map((v) => v.createdBy)]).filter(Boolean))] as string[];
     const users = await prisma.user.findMany({ where: { id: { in: userIds } }, select: { id: true, firstName: true, lastName: true } });
     const names = Object.fromEntries(users.map((u) => [u.id, `${u.firstName} ${u.lastName}`]));
     const isHome = page.systemKey === "home";
@@ -130,14 +132,18 @@ adminPagesRouter.get(
       requiresReview: (REVIEWED_TEMPLATES as readonly string[]).includes(page.template),
       locales: await enabledLocales(),
       translations: Object.fromEntries(
-        page.translations.map((t) => [
+        page.translations.map((t) => {
+          const d = t.draft as { title: string; slug: string; summary: string; seo: object; sections: { type: string; isVisible: boolean; publishAt: string | null; unpublishAt: string | null; data: unknown }[] } | null;
+          return [
           t.locale,
           {
             id: t.id,
-            title: t.title,
-            slug: t.slug,
-            summary: t.summary ?? "",
-            seo: t.seo ?? {},
+            // The editor works on the staged draft when there is one; the live values stay available.
+            title: d?.title ?? t.title,
+            slug: d?.slug ?? t.slug,
+            summary: d?.summary ?? t.summary ?? "",
+            seo: d?.seo ?? t.seo ?? {},
+            draft: d ? { updatedAt: t.draftUpdatedAt, updatedBy: t.draftUpdatedBy ? names[t.draftUpdatedBy] ?? null : null, liveTitle: t.title, liveSlug: t.slug } : null,
             status: t.status,
             publishAt: t.publishAt,
             isLive: isLive(t),
@@ -147,12 +153,13 @@ adminPagesRouter.get(
             updatedAt: t.updatedAt,
             updatedBy: t.updatedBy ? names[t.updatedBy] ?? null : null,
             completeness: completeness(t, isHome),
-            sections: t.sections.map((s) => ({
-              id: s.id, type: s.type, isVisible: s.isVisible, publishAt: s.publishAt, unpublishAt: s.unpublishAt, data: s.data,
-            })),
+            sections: d
+              ? d.sections.map((s, i) => ({ id: `draft-${i}`, type: s.type, isVisible: s.isVisible, publishAt: s.publishAt, unpublishAt: s.unpublishAt, data: s.data }))
+              : t.sections.map((s) => ({ id: s.id, type: s.type, isVisible: s.isVisible, publishAt: s.publishAt, unpublishAt: s.unpublishAt, data: s.data })),
             versions: t.versions.map((v) => ({ ...v, createdBy: v.createdBy ? names[v.createdBy] ?? null : null })),
           },
-        ]),
+        ];
+        }),
       ),
     });
   }),
@@ -189,23 +196,24 @@ adminPagesRouter.put(
     const existing = page.translations.find((t) => t.locale === locale);
     if (page.systemKey === "home" && body.slug !== "") throw badRequest("The homepage slug must stay empty");
     if (page.systemKey !== "home" && body.slug === "") throw badRequest("Slug is required");
-    if (existing && isLive(existing) && !can(req, "pages.publish")) {
-      throw forbidden("This language version is live. Only users who can publish may change it; move it back to draft first.");
-    }
     const clash = await prisma.pageTranslation.findUnique({ where: { locale_slug: { locale, slug: body.slug } } });
     if (clash && clash.pageId !== id) throw conflict(`The address ${localePath(locale, body.slug)} is already used by another page`);
+    prepareSections(body.sections); // validates the sections before anything is stored
 
-    const sections = prepareSections(body.sections);
+    // A live version is never changed in place: the edit is staged as a draft until a publisher publishes it.
+    if (existing && isLive(existing)) {
+      await prisma.pageTranslation.update({ where: { id: existing.id }, data: { draft: body as object, draftUpdatedAt: new Date(), draftUpdatedBy: req.auth!.user.id } });
+      await audit(req, "page_translation.draft", "page_translation", existing.id, { locale, title: body.title, slug: body.slug });
+      res.json({ ok: true, staged: true });
+      return;
+    }
+
     const saved = await prisma.$transaction(async (tx) => {
-      const data = { title: body.title, slug: body.slug, summary: body.summary || null, seo: body.seo, updatedBy: req.auth!.user.id };
-      const t = existing
-        ? await tx.pageTranslation.update({ where: { id: existing.id }, data })
-        : await tx.pageTranslation.create({ data: { ...data, pageId: id, locale } });
-      await tx.pageSection.deleteMany({ where: { pageTranslationId: t.id } });
-      if (sections.length) await tx.pageSection.createMany({ data: sections.map((s) => ({ ...s, pageTranslationId: t.id })) });
-      const version = await snapshotVersion(tx, t.id, req.auth!.user.id);
+      const t = existing ?? (await tx.pageTranslation.create({ data: { title: body.title, slug: body.slug, pageId: id, locale, seo: {} } }));
+      const version = await applyTranslationContent(tx, t.id, body, req.auth!.user.id);
       return { t, version };
     });
+    const sections = body.sections;
     await redirectOnSlugChange(existing ? localePath(locale, existing.slug) : null, localePath(locale, body.slug), Boolean(existing && isLive(existing)));
     await audit(req, existing ? "page_translation.update" : "page_translation.create", "page_translation", saved.t.id, {
       locale, version: saved.version, title: body.title, slug: body.slug, sections: sections.length,
@@ -245,12 +253,51 @@ adminPagesRouter.post(
     }
     if (to === "SCHEDULED" && (!publishAt || new Date(publishAt) <= new Date())) throw badRequest("Choose a publication date in the future");
 
-    await prisma.pageTranslation.update({
-      where: { id: t.id },
-      data: { status: to, publishAt: to === "SCHEDULED" ? new Date(publishAt!) : to === "PUBLISHED" ? new Date() : t.publishAt },
+    await prisma.$transaction(async (tx) => {
+      await tx.pageTranslation.update({
+        where: { id: t.id },
+        data: { status: to, publishAt: to === "SCHEDULED" ? new Date(publishAt!) : to === "PUBLISHED" ? new Date() : t.publishAt },
+      });
+      // Going offline: a pending draft becomes the working content (nothing is lost).
+      if (t.draft && (to === "DRAFT" || to === "ARCHIVED")) await applyTranslationContent(tx, t.id, t.draft as never, req.auth!.user.id);
     });
     await audit(req, "page_translation.transition", "page_translation", t.id, { locale, from: t.status, to, publishAt });
     res.json({ ok: true, status: to });
+  }),
+);
+
+/** Publishes the staged draft of a live version (as a new version). Reviewed templates need approval after the draft's last change. */
+adminPagesRouter.post(
+  "/:id/translations/:locale/draft/publish",
+  requirePermission("pages.publish"),
+  ah(async (req, res) => {
+    const id = uuidParam(req);
+    const locale = await localeParam(req.params.locale);
+    const t = await prisma.pageTranslation.findFirst({ where: { pageId: id, locale, page: { deletedAt: null } }, include: { page: true } });
+    if (!t?.draft) throw notFound("Draft");
+    if ((REVIEWED_TEMPLATES as readonly string[]).includes(t.page.template) && (!t.reviewedAt || !t.draftUpdatedAt || t.reviewedAt < t.draftUpdatedAt)) {
+      throw new AppError(409, "REVIEW_REQUIRED", "These changes must be approved by a Medical Content Reviewer before they go live");
+    }
+    const body = translationInput.parse(t.draft);
+    const clash = await prisma.pageTranslation.findUnique({ where: { locale_slug: { locale, slug: body.slug } } });
+    if (clash && clash.pageId !== id) throw conflict(`The address ${localePath(locale, body.slug)} is already used by another page`);
+    const version = await prisma.$transaction((tx) => applyTranslationContent(tx, t.id, body, req.auth!.user.id));
+    await redirectOnSlugChange(localePath(locale, t.slug), localePath(locale, body.slug), true);
+    await audit(req, "page_translation.draft_publish", "page_translation", t.id, { locale, version });
+    res.json({ ok: true, version });
+  }),
+);
+
+adminPagesRouter.delete(
+  "/:id/translations/:locale/draft",
+  requirePermission("pages.edit"),
+  ah(async (req, res) => {
+    const id = uuidParam(req);
+    const locale = await localeParam(req.params.locale);
+    const r = await prisma.pageTranslation.updateMany({ where: { pageId: id, locale, draft: { not: Prisma.DbNull } }, data: { draft: Prisma.DbNull, draftUpdatedAt: null, draftUpdatedBy: null } });
+    if (!r.count) throw notFound("Draft");
+    await audit(req, "page_translation.draft_discard", "page_translation", id, { locale });
+    res.status(204).end();
   }),
 );
 

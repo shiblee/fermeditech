@@ -16,6 +16,9 @@ function schedule() {
   }, 300);
 }
 
+/** Asks the web app to refresh its cached public data (debounced). */
+export const triggerRevalidate = () => schedule();
+
 export function revalidateOnChange(req: Request, res: Response, next: NextFunction) {
   if (req.method !== "GET" && req.method !== "HEAD") {
     res.on("finish", () => {

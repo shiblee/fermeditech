@@ -108,12 +108,18 @@ describe("authorization", () => {
     expect(save.status).toBe(200);
   });
 
-  it("prevents users without publish permission from changing live content", async () => {
+  it("stages edits of live content by users without publish permission instead of publishing them", async () => {
     const secret = await staffUser("editor@test.local", "content_editor");
     const e = await signIn("editor@test.local", secret);
     const id = await pageIdByNlSlug("contact");
+    const before = await prisma.pageTranslation.findFirstOrThrow({ where: { pageId: id, locale: "nl" } });
     const r = await e.send("put", `/api/admin/pages/${id}/translations/nl`, { title: "X", slug: "contact", summary: "", seo: {}, sections: [] });
-    expect(r.status).toBe(403);
+    expect(r.status).toBe(200);
+    expect(r.body.staged).toBe(true);
+    const after = await prisma.pageTranslation.findFirstOrThrow({ where: { pageId: id, locale: "nl" } });
+    expect(after.title).toBe(before.title); // live content unchanged
+    expect((await e.send("post", `/api/admin/pages/${id}/translations/nl/draft/publish`)).status).toBe(403);
+    expect((await e.send("delete", `/api/admin/pages/${id}/translations/nl/draft`)).status).toBe(204);
   });
 });
 

@@ -51,7 +51,9 @@ describe("automatic redirects", () => {
     expect((await save("test-redirect-concept")).status).toBe(200);
     expect(await prisma.redirect.findUnique({ where: { fromPath: "/nl/test-redirect-oud" } })).toBeNull();
     expect((await admin.send("post", `/api/admin/pages/${id}/translations/nl/transition`, { to: "PUBLISHED" })).status).toBe(200);
-    expect((await save("test-redirect-nieuw")).status).toBe(200);
+    expect((await save("test-redirect-nieuw")).body.staged).toBe(true); // live: staged until published
+    expect(await prisma.redirect.findUnique({ where: { fromPath: "/nl/test-redirect-concept" } })).toBeNull();
+    expect((await admin.send("post", `/api/admin/pages/${id}/translations/nl/draft/publish`)).status).toBe(200);
     expect((await prisma.redirect.findUniqueOrThrow({ where: { fromPath: "/nl/test-redirect-concept" } })).toPath).toBe("/nl/test-redirect-nieuw");
     expect((await admin.send("post", "/api/admin/redirects", { fromPath: "/nl/test-redirect-nieuw", toPath: "/nl/contact" })).status).toBe(409); // live page
   });

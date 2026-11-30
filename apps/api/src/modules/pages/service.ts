@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { parseBlock, SLUG_PATTERN, type BlockType } from "@fermeditech/shared";
+import { Prisma } from "../../generated/prisma/client.js";
 import { prisma, type Tx } from "../../core/db.js";
 import { badRequest } from "../../core/errors.js";
 import { sanitizeRichText } from "../../core/sanitize.js";
@@ -158,4 +159,17 @@ export async function findOtherLanguageVersions(slug: string) {
     }
   }
   return out;
+}
+
+/** Writes content to a translation (fields + sections) and records a version. Used for direct saves,
+ *  for publishing a staged draft and for merging a draft when a page goes offline. */
+export async function applyTranslationContent(tx: Tx, translationId: string, body: TranslationInput, actorId: string | null) {
+  const sections = prepareSections(body.sections);
+  await tx.pageTranslation.update({
+    where: { id: translationId },
+    data: { title: body.title, slug: body.slug, summary: body.summary || null, seo: body.seo, updatedBy: actorId, draft: Prisma.DbNull, draftUpdatedAt: null, draftUpdatedBy: null },
+  });
+  await tx.pageSection.deleteMany({ where: { pageTranslationId: translationId } });
+  if (sections.length) await tx.pageSection.createMany({ data: sections.map((s) => ({ ...s, pageTranslationId: translationId })) });
+  return snapshotVersion(tx, translationId, actorId);
 }

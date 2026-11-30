@@ -16,6 +16,7 @@ interface Translation {
   publishAt: string | null;
   isLive: boolean;
   path: string;
+  draft: { updatedAt: string; updatedBy: string | null; liveTitle: string; liveSlug: string } | null;
   reviewedAt: string | null;
   reviewedBy: string | null;
   updatedAt: string;
@@ -88,7 +89,8 @@ export default function PageEditor({ params }: { params: Promise<{ id: string }>
   }, [dirty]);
 
   const t = page?.translations[locale];
-  const readOnly = Boolean(t?.isLive && !can("pages.publish")) || !can("pages.edit");
+  // Live versions can be edited by every editor: changes are staged as a draft until a publisher publishes them.
+  const readOnly = !can("pages.edit");
   const isHome = page?.systemKey === "home";
 
   const switchLocale = (l: string) => {
@@ -109,11 +111,11 @@ export default function PageEditor({ params }: { params: Promise<{ id: string }>
     setBusy(true);
     setError("");
     try {
-      const r = await api<{ version: number }>(`/admin/pages/${id}/translations/${locale}`, {
+      const r = await api<{ version?: number; staged?: boolean }>(`/admin/pages/${id}/translations/${locale}`, {
         method: "PUT",
         body: { title: draft.title, slug: draft.slug, summary: draft.summary, seo: draft.seo, sections: draft.sections.map(({ key: _k, ...s }) => s) },
       });
-      toast(`Saved ${LANG[locale] ?? locale} version (v${r.version})`);
+      toast(r.staged ? `Draft saved. The live ${LANG[locale] ?? locale} page is unchanged until the changes are published.` : `Saved ${LANG[locale] ?? locale} version (v${r.version})`);
       await load(locale);
     } catch (e) {
       setError(errorText(e));
@@ -197,9 +199,26 @@ export default function PageEditor({ params }: { params: Promise<{ id: string }>
     }
   };
 
+  const draftAction = async (kind: "publish" | "discard") => {
+    if (dirty) return setError("Save your changes first.");
+    if (kind === "discard" && !confirm("Discard the draft? The live page stays as it is.")) return;
+    setBusy(true);
+    setError("");
+    try {
+      if (kind === "publish") await api(`/admin/pages/${id}/translations/${locale}/draft/publish`, { method: "POST" });
+      else await api(`/admin/pages/${id}/translations/${locale}/draft`, { method: "DELETE" });
+      toast(kind === "publish" ? "Changes are live" : "Draft discarded");
+      await load(locale);
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const reviewCurrent = useMemo(() => {
     if (!t?.reviewedAt) return false;
-    const last = t.versions[0]?.createdAt ?? t.updatedAt;
+    const last = t.draft?.updatedAt ?? t.versions[0]?.createdAt ?? t.updatedAt;
     return new Date(t.reviewedAt) >= new Date(last);
   }, [t]);
 
@@ -267,8 +286,12 @@ export default function PageEditor({ params }: { params: Promise<{ id: string }>
       ) : (
         <div className="split">
           <div>
-            {readOnly && t?.isLive ? (
-              <Alert tone="info">This version is live. Only users who can publish may change it. Ask a publisher to move it back to draft if you need to edit it.</Alert>
+            {t?.draft ? (
+              <Alert tone="warning">
+                <strong>Unpublished changes.</strong> {t.draft.updatedBy ?? "Someone"} changed this live page on {fmtDate(t.draft.updatedAt)}. Visitors still see the live version{t.draft.liveTitle !== t.title ? ` (“${t.draft.liveTitle}”)` : ""}{t.draft.liveSlug !== t.slug ? `; publishing moves it to a new address and adds a redirect` : ""}.
+              </Alert>
+            ) : t?.isLive && !readOnly ? (
+              <Alert tone="info">This version is live. Your changes are saved as a draft and go live when a publisher publishes them.</Alert>
             ) : null}
             <section className="card" aria-labelledby="basics">
               <h2 id="basics">Basics</h2>
@@ -326,8 +349,10 @@ export default function PageEditor({ params }: { params: Promise<{ id: string }>
 
               <div style={{ display: "grid", gap: 8 }}>
                 {!readOnly ? (
-                  <button className="btn btn-primary" onClick={save} disabled={busy || !dirty}>{busy ? "Saving…" : dirty ? "Save changes" : "Saved"}</button>
+                  <button className="btn btn-primary" onClick={save} disabled={busy || !dirty}>{busy ? "Saving…" : dirty ? (t?.isLive ? "Save draft" : "Save changes") : "Saved"}</button>
                 ) : null}
+                {t?.draft && can("pages.publish") ? <button className="btn btn-success" disabled={busy || dirty || (page.requiresReview && !reviewCurrent)} onClick={() => draftAction("publish")}>Publish changes</button> : null}
+                {t?.draft && can("pages.edit") ? <button className="btn btn-ghost" disabled={busy} onClick={() => draftAction("discard")}>Discard draft</button> : null}
                 {t && t.status === "DRAFT" ? <button className="btn btn-secondary" disabled={busy} onClick={() => transition("IN_REVIEW")}>Submit for review</button> : null}
                 {t && can("pages.publish") && ["DRAFT", "IN_REVIEW", "SCHEDULED"].includes(t.status) ? (
                   <>
