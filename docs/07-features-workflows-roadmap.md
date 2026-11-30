@@ -55,7 +55,7 @@ These are implemented as data in `packages/shared/workflows`. The server rejects
 | Breakdown incident | SUBMITTED → ASSESSED → DISPATCHED → ON_SITE → RESOLVED → CLOSED | → REPLACEMENT_ALLOCATED (reserves a unit) · → ESCALATED · → CANCELLED |
 | Holiday delivery | SUBMITTED → REQUIREMENTS_REVIEW → AVAILABILITY_CONFIRMED → QUOTATION → ACCEPTED → EQUIPMENT_RESERVED → DELIVERY_SCHEDULED → DELIVERED → COLLECTION → COMPLETED | → DECLINED (destination not covered or no stock) · → CANCELLED. AVAILABILITY_CONFIRMED is **manual only**: never automatic for destinations with `is_covered = false`. |
 | Device registration | SUBMITTED → VERIFICATION_PENDING → APPROVED (→ device ACTIVE, QR issued) | → CORRECTION_REQUESTED → SUBMITTED · → REJECTED · approved device: ownership transfer, deactivation (UNAVAILABLE/RETIRED/ARCHIVED) |
-| Rental booking | REQUESTED → QUOTED → CONFIRMED (units reserved) → OUT → RETURNED → INSPECTED → CLOSED | → EXTENDED (re-checks overlap) · → CANCELLED (releases reservation) · INSPECTED → DAMAGE_REPORTED |
+| Rental booking | REQUESTED → QUOTED → CONFIRMED (units reserved) → OUT → RETURNED → INSPECTED → CLOSED | REQUESTED → CONFIRMED directly (phone bookings, agreed rates) · → EXTENDED (re-checks overlap) · → CANCELLED (releases reservation) · INSPECTED → DAMAGE_REPORTED |
 | Quotation | DRAFT → PENDING_APPROVAL → SENT → ACCEPTED | → DECLINED · → EXPIRED (job at `valid_until`) · SENT → REVISED (new version) |
 | Inquiry (CRM) | NEW → IN_PROGRESS → AWAITING_CUSTOMER → RESOLVED → CLOSED | → CONVERTED (to service request / quotation / rental / holiday / training) · → SPAM |
 | Training booking | REQUESTED → CONFIRMED → SCHEDULED → ATTENDED → COMPLETED (certificate issuable) | → CANCELLED · ATTENDED → NOT_PASSED |

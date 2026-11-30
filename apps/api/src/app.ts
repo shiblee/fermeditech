@@ -35,6 +35,7 @@ import { publicServiceRouter } from "./modules/services/public.routes.js";
 import { portalServiceRouter } from "./modules/services/portal.routes.js";
 import { adminServiceRouter, adminTechniciansRouter } from "./modules/services/admin.routes.js";
 import { adminQuotationsRouter, portalQuotationsRouter, publicQuotationsRouter } from "./modules/quotations/routes.js";
+import { adminRentalsRouter, portalRentalsRouter, publicRentalsRouter } from "./modules/rentals/routes.js";
 
 export function createApp() {
   const app = express();
@@ -80,6 +81,8 @@ export function createApp() {
   api.use("/portal/service-requests", requireCustomer, portalServiceRouter);
   api.use("/portal/quotations", requireCustomer, portalQuotationsRouter);
   api.use("/public/quotations", publicQuotationsRouter);
+  api.use("/public/rentals", publicRentalsRouter);
+  api.use("/portal/rentals", requireCustomer, portalRentalsRouter);
   api.use("/portal", requireCustomer, (_req, res, next) => {
     res.set("X-Robots-Tag", "noindex, nofollow");
     next();
@@ -126,6 +129,7 @@ export function createApp() {
   admin.use("/service-requests", adminServiceRouter);
   admin.use("/technicians", adminTechniciansRouter);
   admin.use("/quotations", adminQuotationsRouter);
+  admin.use("/rentals", adminRentalsRouter);
   api.use("/admin", admin);
 
   api.use((_req, _res, next) => next(new AppError(404, "NOT_FOUND", "Endpoint not found")));

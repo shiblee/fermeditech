@@ -79,6 +79,17 @@ adminDashboardRouter.get(
       ]);
       widgets.quotations = { awaitingApproval, sent, acceptedThisMonth: accepted._count, acceptedThisMonthCents: accepted._sum.totalCents ?? 0 };
     }
+    if (can(req, "rentals.view")) {
+      const now = new Date();
+      const in2 = new Date(now.getTime() + 2 * 86_400_000);
+      const [requests, goingOut, overdue, out] = await Promise.all([
+        prisma.rentalBooking.count({ where: { status: "REQUESTED" } }),
+        prisma.rentalBooking.count({ where: { status: "CONFIRMED", startsAt: { lte: in2 } } }),
+        prisma.rentalBooking.count({ where: { status: { in: ["OUT", "EXTENDED"] }, endsAt: { lt: now } } }),
+        prisma.rentalBooking.count({ where: { status: { in: ["OUT", "EXTENDED"] } } }),
+      ]);
+      widgets.rentals = { requests, goingOut, overdue, out };
+    }
     if (can(req, "customers.view")) {
       const [customers, portalAccounts, organizations] = await Promise.all([
         prisma.customer.count({ where: { anonymizedAt: null } }),

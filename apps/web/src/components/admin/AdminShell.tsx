@@ -35,7 +35,10 @@ const NAV: { group: string; items: { href: string; label: string; icon: string; 
   },
   {
     group: "Sales",
-    items: [{ href: "/admin/quotations", label: "Quotations", icon: "clipboard", perm: "quotations.view" }],
+    items: [
+      { href: "/admin/quotations", label: "Quotations", icon: "clipboard", perm: "quotations.view" },
+      { href: "/admin/rentals", label: "Rentals", icon: "truck", perm: "rentals.view" },
+    ],
   },
   {
     group: "Customers",

@@ -97,7 +97,8 @@ export const WORKFLOWS = {
   rental: {
     initial: "REQUESTED",
     transitions: {
-      REQUESTED: ["QUOTED", "CANCELLED"],
+      // Direct confirmation (no quotation) for phone bookings and customers with agreed rates.
+      REQUESTED: ["QUOTED", "CONFIRMED", "CANCELLED"],
       QUOTED: ["CONFIRMED", "CANCELLED"],
       CONFIRMED: ["OUT", "EXTENDED", "CANCELLED"],
       OUT: ["RETURNED", "EXTENDED"],

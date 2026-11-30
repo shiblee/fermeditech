@@ -224,3 +224,9 @@ dialog::backdrop { background: rgb(10 37 64 / .5); }
   .print-label img { width: 30mm; height: 30mm; }
   .print-label .t { font-size: 9pt; font-weight: 800; }
 }
+
+/* Rental planning board */
+.planner td { border-right: 0; }
+.planner-bar { position: absolute; top: 5px; bottom: 5px; border-radius: 6px; background: var(--color-primary); color: #fff; font-size: .75rem; font-weight: 600; padding: 4px 6px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-decoration: none; }
+.planner-bar.is-service { background: var(--color-danger); }
+.planner-bar:hover, .planner-bar:focus-visible { filter: brightness(1.1); z-index: 2; }

@@ -34,6 +34,7 @@ export const isExpired = (q: { validUntil: Date }) => new Date(q.validUntil.getT
 
 /** Keeps a linked service request in step with its quotation (customer-visible history). */
 export async function syncServiceRequest(tx: Tx, q: { sourceType: string; sourceId: string | null; reference: string }, event: "SENT" | "ACCEPTED" | "DECLINED", actorId: string | null) {
+  if (q.sourceType === "RENTAL" && q.sourceId) return syncRental(tx, q.sourceId, q.reference, event, actorId);
   if (q.sourceType !== "SERVICE" || !q.sourceId) return;
   const sr = await tx.serviceRequest.findUnique({ where: { id: q.sourceId } });
   if (!sr) return;
@@ -42,6 +43,18 @@ export async function syncServiceRequest(tx: Tx, q: { sourceType: string; source
     await tx.serviceStatusHistory.create({ data: { serviceRequestId: sr.id, fromStatus: sr.status, toStatus: "CUSTOMER_APPROVAL", note: `Quotation ${q.reference} sent`, isInternal: false, actorId } });
   } else if (event !== "SENT") {
     await tx.serviceStatusHistory.create({ data: { serviceRequestId: sr.id, fromStatus: sr.status, toStatus: sr.status, note: `Quotation ${q.reference} ${event === "ACCEPTED" ? "accepted" : "declined"} by the customer`, isInternal: false, actorId } });
+  }
+}
+
+/** Rental bookings: a sent quotation moves a request to QUOTED; decisions are noted in the history. */
+async function syncRental(tx: Tx, bookingId: string, reference: string, event: "SENT" | "ACCEPTED" | "DECLINED", actorId: string | null) {
+  const b = await tx.rentalBooking.findUnique({ where: { id: bookingId } });
+  if (!b) return;
+  if (event === "SENT" && b.status === "REQUESTED") {
+    await tx.rentalBooking.update({ where: { id: b.id }, data: { status: "QUOTED" } });
+    await tx.rentalStatusHistory.create({ data: { bookingId: b.id, fromStatus: b.status, toStatus: "QUOTED", note: `Quotation ${reference} sent`, isInternal: false, actorId } });
+  } else if (event !== "SENT") {
+    await tx.rentalStatusHistory.create({ data: { bookingId: b.id, fromStatus: b.status, toStatus: b.status, note: `Quotation ${reference} ${event === "ACCEPTED" ? "accepted" : "declined"} by the customer`, isInternal: false, actorId } });
   }
 }
 

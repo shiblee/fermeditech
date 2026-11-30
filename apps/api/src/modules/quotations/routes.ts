@@ -81,6 +81,7 @@ adminQuotationsRouter.post(
     const customer = await prisma.customer.findUnique({ where: { id: b.customerId } });
     if (!customer) throw badRequest("Unknown customer");
     if (b.sourceType === "SERVICE" && b.sourceId && !(await prisma.serviceRequest.findFirst({ where: { id: b.sourceId, customerId: b.customerId } }))) throw badRequest("This service request belongs to another customer");
+    if (b.sourceType === "RENTAL" && b.sourceId && !(await prisma.rentalBooking.findFirst({ where: { id: b.sourceId, customerId: b.customerId } }))) throw badRequest("This rental belongs to another customer");
     const s = await quotationSettings();
     const q = await prisma.$transaction(async (tx) => {
       const reference = await nextReference(tx, "QUO");

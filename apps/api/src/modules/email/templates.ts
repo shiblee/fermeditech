@@ -175,6 +175,32 @@ export const EMAIL_TEMPLATES: Record<string, TemplateDef> = {
       action: "Open the quotation",
     },
   },
+  "rental.received": {
+    variables: ["firstName", "reference", "period", "actionUrl"],
+    nl: {
+      subject: "Uw huuraanvraag {{reference}} is ontvangen",
+      body: "Beste {{firstName}},\n\nWe hebben uw huuraanvraag ontvangen onder referentie {{reference}} voor de periode {{period}}.\n\nWe controleren de beschikbaarheid en sturen u zo snel mogelijk een offerte.",
+      action: "Bekijk uw aanvraag",
+    },
+    en: {
+      subject: "Your rental request {{reference}} has been received",
+      body: "Dear {{firstName}},\n\nWe have received your rental request under reference {{reference}} for the period {{period}}.\n\nWe will check availability and send you a quotation as soon as possible.",
+      action: "View your request",
+    },
+  },
+  "rental.update": {
+    variables: ["firstName", "reference", "period", "statusLabel", "note", "actionUrl"],
+    nl: {
+      subject: "Huur {{reference}}: {{statusLabel}}",
+      body: "Beste {{firstName}},\n\nDe status van uw huur {{reference}} ({{period}}) is: {{statusLabel}}.\n\n{{note}}",
+      action: "Bekijk de huur",
+    },
+    en: {
+      subject: "Rental {{reference}}: {{statusLabel}}",
+      body: "Dear {{firstName}},\n\nThe status of your rental {{reference}} ({{period}}) is: {{statusLabel}}.\n\n{{note}}",
+      action: "View the rental",
+    },
+  },
 };
 
 export const REMINDER_KIND_LABEL: Record<string, { nl: string; en: string }> = {

@@ -1218,12 +1218,36 @@ model RentalBooking {
   depositCents Int?      @map("deposit_cents")
   deliveryAddress Json?  @map("delivery_address")
   agreementMediaId String? @map("agreement_media_id") @db.Uuid
+  deliveryMethod String  @default("DELIVERY") @map("delivery_method") // DELIVERY | PICKUP
+  customerNotes String?  @map("customer_notes")
+  internalNotes String?  @map("internal_notes")
+  locale       String    @default("nl")
+  source       String    @default("website") // website | portal | staff
   createdAt    DateTime  @default(now()) @map("created_at")
   updatedAt    DateTime  @updatedAt @map("updated_at")
   items        RentalItem[]
   returns      RentalReturn[]
+  history      RentalStatusHistory[]
+
+  @@index([status, startsAt])
+  @@index([customerId])
 
   @@map("rental_bookings")
+}
+
+model RentalStatusHistory {
+  id         String        @id @default(uuid(7)) @db.Uuid
+  bookingId  String        @map("booking_id") @db.Uuid
+  booking    RentalBooking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  fromStatus String?       @map("from_status")
+  toStatus   String        @map("to_status")
+  note       String?
+  isInternal Boolean       @default(true) @map("is_internal")
+  actorId    String?       @map("actor_id") @db.Uuid
+  createdAt  DateTime      @default(now()) @map("created_at")
+
+  @@index([bookingId, createdAt])
+  @@map("rental_status_history")
 }
 
 model RentalItem {
