@@ -1707,8 +1707,13 @@ model Redirect {
   toPath     String   @map("to_path")
   statusCode Int      @default(301) @map("status_code")
   hits       Int      @default(0)
+  source     String   @default("MANUAL") // MANUAL | AUTO (address change) | IMPORT (migration)
+  note       String?
+  lastHitAt  DateTime? @map("last_hit_at")
   createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at")
 
+  @@index([toPath])
   @@map("redirects")
 }
 

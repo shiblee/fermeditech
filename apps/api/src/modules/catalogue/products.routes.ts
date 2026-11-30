@@ -1,3 +1,4 @@
+import { redirectOnSlugChange } from "../redirects/routes.js";
 import { Router } from "express";
 import { z } from "zod";
 import { canTransition, transitionPermission, type PermissionKey } from "@fermeditech/shared";
@@ -191,6 +192,7 @@ adminProductsRouter.put(
       create: { ...data, productId: id, locale },
       update: data,
     });
+    await redirectOnSlugChange(existing ? productPath(locale, existing.slug) : null, productPath(locale, t.slug), Boolean(existing && isLive(existing)));
     await audit(req, existing ? "product_translation.update" : "product_translation.create", "product_translation", t.id, { locale, name: body.name, slug: body.slug });
     res.json({ ok: true });
   }),

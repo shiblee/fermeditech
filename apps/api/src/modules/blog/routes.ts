@@ -14,6 +14,7 @@ import { enabledLocales } from "../languages/service.js";
 import { getSettingsMap } from "../settings/service.js";
 import { isLive, seoSchema } from "../pages/service.js";
 import { mediaUrls } from "../catalogue/service.js";
+import { redirectOnSlugChange } from "../redirects/routes.js";
 
 export const adminBlogRouter = Router();
 export const publicBlogRouter = Router();
@@ -156,6 +157,7 @@ adminBlogRouter.put(
       ...(contentChanged ? { contentChangedAt: new Date() } : {}),
     };
     await prisma.blogTranslation.upsert({ where: { postId_locale: { postId: id, locale } }, create: { postId: id, locale, ...data }, update: data });
+    await redirectOnSlugChange(existing ? blogPath(locale, existing.slug) : null, blogPath(locale, slug), Boolean(existing && isLive(existing)));
     await prisma.blogPost.update({ where: { id }, data: { updatedAt: new Date() } });
     await audit(req, "blog.translation_save", "blog_post", id, { locale, contentChanged });
     res.json({ ok: true, reviewReset: Boolean(contentChanged && existing?.reviewedAt) });

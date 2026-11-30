@@ -1,3 +1,4 @@
+import { redirectOnSlugChange } from "../redirects/routes.js";
 import { Router } from "express";
 import { z } from "zod";
 import { canTransition, transitionPermission, type PermissionKey } from "@fermeditech/shared";
@@ -205,6 +206,7 @@ adminPagesRouter.put(
       const version = await snapshotVersion(tx, t.id, req.auth!.user.id);
       return { t, version };
     });
+    await redirectOnSlugChange(existing ? localePath(locale, existing.slug) : null, localePath(locale, body.slug), Boolean(existing && isLive(existing)));
     await audit(req, existing ? "page_translation.update" : "page_translation.create", "page_translation", saved.t.id, {
       locale, version: saved.version, title: body.title, slug: body.slug, sections: sections.length,
     });

@@ -1,9 +1,36 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 const LANG_COOKIE = "ft_lang";
+const API = process.env.API_INTERNAL_URL ?? "http://127.0.0.1:4000";
 
-export function proxy(request: NextRequest) {
+// Redirect table (spec §27, §38), cached in memory for 30 seconds.
+let redirectMap: Record<string, [string, number]> = {};
+let redirectsLoadedAt = 0;
+let loading: Promise<void> | null = null;
+async function redirects() {
+  if (Date.now() - redirectsLoadedAt > 30_000 && !loading) {
+    loading = fetch(`${API}/api/public/redirects/map`, { signal: AbortSignal.timeout(1500) })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (d) redirectMap = d.redirects; redirectsLoadedAt = Date.now(); })
+      .catch(() => { redirectsLoadedAt = Date.now() - 20_000; }) // retry soon; never block the site
+      .finally(() => { loading = null; });
+  }
+  if (!redirectsLoadedAt && loading) await loading; // first request after start-up
+  return redirectMap;
+}
+const normalize = (p: string) => { let x = p.length > 1 ? p.replace(/\/+$/, "") : p; try { x = decodeURI(x); } catch { /* keep */ } return x; };
+
+export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+
+  if (pathname !== "/" && !pathname.startsWith("/admin") && !pathname.startsWith("/portal")) {
+    const hit = (await redirects())[normalize(pathname)];
+    if (hit) {
+      void fetch(`${API}/api/public/redirects/hit`, { method: "POST", headers: { "content-type": "application/json", origin: request.nextUrl.origin }, body: JSON.stringify({ path: normalize(pathname) }) }).catch(() => {});
+      const target = hit[0].startsWith("https://") ? hit[0] : new URL(hit[0] + request.nextUrl.search, request.url);
+      return NextResponse.redirect(target, hit[1]);
+    }
+  }
 
   // "/" → visitor's saved language, else browser language, else Dutch (default).
   if (pathname === "/") {
