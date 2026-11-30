@@ -1,6 +1,7 @@
 import type { SiteData } from "@/lib/types";
 import { telHref, tr } from "@/lib/format";
 import { Icon } from "../Icon";
+import { Wordmark } from "./Brand";
 
 /** Shown to visitors while Settings → Features → Coming Soon is on. Signed-in staff see the real site. */
 export function ComingSoon({ site }: { site: SiteData }) {
@@ -9,9 +10,8 @@ export function ComingSoon({ site }: { site: SiteData }) {
   return (
     <main className="coming-soon" id="main">
       <div>
-        <span className="brand" style={{ display: "inline-flex" }}>
-          <span className="brand-mark" aria-hidden="true"><Icon name="pulse" /></span>
-          <span>{company.name}</span>
+        <span className="brand" style={{ display: "inline-flex", fontSize: "2.25rem" }}>
+          <Wordmark name={company.name} className="on-dark" />
         </span>
         <h1>{texts.comingSoonTitle || t("comingSoon.notice")}</h1>
         {texts.comingSoonText ? <p>{texts.comingSoonText}</p> : null}

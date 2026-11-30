@@ -32,10 +32,10 @@ export const SETTING_SCHEMAS = {
     privacyEmail: email,
   }),
   "branding.colors": z
-    .object({ primary: z.string(), navy: z.string(), tech: z.string() })
-    .refine((c) => [c.primary, c.navy, c.tech].every(isHexColor), "Colours must be 6-digit hex values like #0756B5")
+    .object({ primary: z.string(), navy: z.string(), tech: z.string(), accent: z.string() })
+    .refine((c) => [c.primary, c.navy, c.tech, c.accent].every(isHexColor), "Colours must be 6-digit hex values like #1E7395")
     .superRefine((c, ctx) => {
-      if (![c.primary, c.navy, c.tech].every(isHexColor)) return;
+      if (![c.primary, c.navy, c.tech, c.accent].every(isHexColor)) return;
       for (const issue of checkBrandContrast(c)) {
         ctx.addIssue({
           code: "custom",

@@ -39,13 +39,22 @@ export interface BrandColors {
   primary: string;
   navy: string;
   tech: string;
+  /** Second brand colour (the red of the Fermeditech logo): highlights and the 24/7 call button. */
+  accent: string;
 }
 
-export const DEFAULT_BRAND: BrandColors = { primary: "#0756B5", navy: "#0A2540", tech: "#009FD9" };
+/** Derived from the Fermeditech logo: blue #2890BA and red #D6323B (D20). */
+export const DEFAULT_BRAND: BrandColors = { primary: "#1E7395", navy: "#0A2A3F", tech: "#2890BA", accent: "#D6323B" };
+
+/** Mixes a colour with white; amount 0..1 is the share of white. Used for light tinted backgrounds. */
+export function tint(hex: string, amount: number): string {
+  const n = parseInt(HEX.exec(hex)![1]!, 16);
+  const mix = (c: number) => Math.round(c + (255 - c) * amount);
+  return `#${[(n >> 16) & 255, (n >> 8) & 255, n & 255].map((c) => mix(c).toString(16).padStart(2, "0")).join("")}`.toUpperCase();
+}
 
 const WHITE = "#FFFFFF";
 const BG = "#F6F9FC";
-const LIGHT = "#EAF4FF";
 
 export interface ContrastIssue {
   pairing: string;
@@ -56,6 +65,7 @@ export interface ContrastIssue {
 
 /** Validates every text/UI pairing the design system uses with the brand colours. */
 export function checkBrandContrast(c: BrandColors): ContrastIssue[] {
+  const LIGHT = tint(c.tech, 0.9);
   const checks: Array<[string, string, string, number, keyof BrandColors]> = [
     ["White button text on primary", WHITE, c.primary, 4.5, "primary"],
     ["Primary link on white", c.primary, WHITE, 4.5, "primary"],
@@ -63,14 +73,17 @@ export function checkBrandContrast(c: BrandColors): ContrastIssue[] {
     ["Primary text on light-blue sections", c.primary, LIGHT, 4.5, "primary"],
     ["White text on navy (header/footer)", WHITE, c.navy, 4.5, "navy"],
     ["Tech-blue accents on white (UI graphics)", c.tech, WHITE, 3, "tech"],
+    ["Accent text on white", c.accent, WHITE, 4.5, "accent"],
+    ["White text on accent (24/7 button)", WHITE, c.accent, 4.5, "accent"],
+    ["Accent text on page background", c.accent, BG, 4.5, "accent"],
   ];
   // One suggestion per colour that satisfies all of its pairings: darken against the hardest background.
-  const hardest: Record<keyof BrandColors, string> = { primary: LIGHT, navy: WHITE, tech: WHITE };
+  const hardest: Record<keyof BrandColors, string> = { primary: LIGHT, navy: WHITE, tech: WHITE, accent: BG };
   const issues: ContrastIssue[] = [];
   for (const [pairing, fg, bg, required, key] of checks) {
     const ratio = contrastRatio(fg, bg);
     if (ratio < required) {
-      const target = key === "primary" ? 4.5 : required;
+      const target = key === "primary" || key === "accent" ? 4.5 : required;
       issues.push({ pairing, ratio, required, suggestion: darkenToContrast(c[key], hardest[key], target) });
     }
   }

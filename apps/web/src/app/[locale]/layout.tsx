@@ -11,7 +11,7 @@ import "@/styles/site.css";
 const inter = Inter({ subsets: ["latin", "latin-ext"], variable: "--font-inter", display: "swap" });
 const jakarta = Plus_Jakarta_Sans({ subsets: ["latin", "latin-ext"], variable: "--font-jakarta", display: "swap", weight: ["600", "700", "800"] });
 
-export const viewport: Viewport = { themeColor: "#0A2540", width: "device-width", initialScale: 1 };
+export const viewport: Viewport = { themeColor: "#0A2A3F", width: "device-width", initialScale: 1 };
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const { locale } = await params;
@@ -34,9 +34,9 @@ export default async function LocaleLayout({ children, params }: { children: Rea
   const site = await getSite(locale);
   if (!site) notFound();
   const nonce = (await headers()).get("x-nonce") ?? undefined;
-  const { primary, navy, tech, techText } = site.settings.branding;
-  const hover = darkenToContrast(primary, "#FFFFFF", Math.min(21, contrastRatio(primary, "#FFFFFF") * 1.35));
-  const themeCss = `:root{--color-primary:${primary};--color-primary-hover:${hover};--color-navy:${navy};--color-tech:${tech};--color-tech-text:${techText};}`;
+  const { primary, navy, tech, techText, accent, light } = site.settings.branding;
+  const darker = (c: string) => darkenToContrast(c, "#FFFFFF", Math.min(21, contrastRatio(c, "#FFFFFF") * 1.35));
+  const themeCss = `:root{--color-primary:${primary};--color-primary-hover:${darker(primary)};--color-navy:${navy};--color-tech:${tech};--color-tech-text:${techText};--color-accent:${accent};--color-accent-hover:${darker(accent)};--color-light:${light};}`;
   const showComingSoon = site.settings.features.comingSoon && !(await isStaffPreview());
 
   return (

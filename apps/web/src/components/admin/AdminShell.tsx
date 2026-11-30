@@ -3,6 +3,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import { usePathname, useRouter } from "next/navigation";
 import { api, type Me } from "@/lib/admin-api";
 import { Icon } from "../Icon";
+import { Wordmark } from "../site/Brand";
 import { SkeletonRows, ToastProvider } from "./ui";
 
 const MeCtx = createContext<Me | null>(null);
@@ -85,8 +86,9 @@ export function AdminShell({ children }: { children: ReactNode }) {
         <div className="shell" data-collapsed={collapsed} data-mobile-open={mobileOpen}>
           <aside className="sidebar" aria-label="Admin navigation">
             <a href="/admin" className="brand">
-              <span className="brand-mark" aria-hidden="true"><Icon name="pulse" /></span>
-              <span className="label">Fermeditech</span>
+              <Wordmark />
+              <span className="wordmark-mini" aria-hidden="true"><span className="wm-blue">F</span></span>
+              <span className="visually-hidden">Fermeditech admin</span>
             </a>
             <nav>
               {NAV.map((g) => {

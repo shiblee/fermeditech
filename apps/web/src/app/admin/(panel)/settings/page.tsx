@@ -64,7 +64,7 @@ export default function SettingsPage() {
   const colors = values["branding.colors"];
   const features = values["features"];
   const social = values["social"];
-  const colorsValid = [colors.primary, colors.navy, colors.tech].every(isHexColor);
+  const colorsValid = [colors.primary, colors.navy, colors.tech, colors.accent].every(isHexColor);
   const issues = colorsValid ? checkBrandContrast(colors) : [];
 
   const SaveBtn = ({ k }: { k: string }) => (editable ? <button className="btn btn-primary" onClick={() => save(k)}>Save</button> : null);
@@ -154,8 +154,8 @@ export default function SettingsPage() {
           <section className="card">
             <div className="card-head"><h2>Brand colours</h2>{editable ? <button className="btn btn-primary" disabled={!colorsValid || issues.length > 0} onClick={() => save("branding.colors")}>Save</button> : null}</div>
             <p className="muted">Colours are checked against WCAG 2.2 AA. Combinations that would make text hard to read cannot be saved.</p>
-            <div className="grid grid-3">
-              {([["primary", "Primary blue (buttons, links)"], ["navy", "Deep navy (header bar, footer)"], ["tech", "Technology blue (accents)"]] as const).map(([k, label]) => (
+            <div className="grid grid-4">
+              {([["primary", "Primary blue (buttons, links)"], ["navy", "Deep navy (top bar, footer)"], ["tech", "Logo blue (accents, logo)"], ["accent", "Logo red (highlights, 24/7 button)"]] as const).map(([k, label]) => (
                 <div key={k} className="field">
                   <label htmlFor={`c-${k}`}>{label}</label>
                   <div className="color-input">
@@ -171,7 +171,7 @@ export default function SettingsPage() {
                 <strong>Not accessible:</strong>
                 <ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>
                   {issues.map((i) => (
-                    <li key={i.pairing}>{i.pairing}: {i.ratio}:1 (needs {i.required}:1). Suggested: <button type="button" className="btn btn-ghost btn-sm" onClick={() => setGroup("branding.colors", { [i.pairing.includes("navy") ? "navy" : i.pairing.includes("Tech") ? "tech" : "primary"]: i.suggestion })}>{i.suggestion}</button></li>
+                    <li key={i.pairing}>{i.pairing}: {i.ratio}:1 (needs {i.required}:1). Suggested: <button type="button" className="btn btn-ghost btn-sm" onClick={() => setGroup("branding.colors", { [i.pairing.includes("navy") ? "navy" : i.pairing.includes("Tech") ? "tech" : /accent/i.test(i.pairing) ? "accent" : "primary"]: i.suggestion })}>{i.suggestion}</button></li>
                   ))}
                 </ul>
               </Alert>
@@ -182,6 +182,8 @@ export default function SettingsPage() {
                 <span style={{ background: colors.navy, color: "#fff", padding: "10px 18px", borderRadius: 8 }}>Footer text</span>
                 <span style={{ color: colors.primary, padding: "10px 0", fontWeight: 600, textDecoration: "underline" }}>Link text</span>
                 <span style={{ borderBottom: `3px solid ${colors.tech}`, padding: "10px 0", color: techTextColor(colors.tech), fontWeight: 600 }}>Accent</span>
+                <span style={{ background: colors.accent, color: "#fff", padding: "10px 18px", borderRadius: 999, fontWeight: 600 }}>24/7 button</span>
+                <span style={{ font: "800 1.5rem/1 var(--font-heading)", padding: "6px 0" }}><span style={{ color: colors.tech }}>Fer</span><span style={{ color: colors.accent }}>medi</span><span style={{ color: colors.tech }}>tech</span></span>
               </div>
             ) : null}
           </section>

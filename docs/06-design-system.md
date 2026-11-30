@@ -4,6 +4,8 @@ The target is a calm, premium European medical-technology look. It must be very 
 
 ## 1. Colour tokens and measured contrast (WCAG 2.2)
 
+> **Update 2026-11-30 (D20):** the brand palette now follows the Fermeditech logo. Current defaults: primary `#1E7395` (5.33:1 on white), logo blue `#2890BA` (accents/logo, 3.63:1, not for small text), navy `#0A2A3F`, logo red / accent `#D6323B` (4.8:1 both ways, also used as the danger/24/7 colour), light tint = 90 % white + logo blue. The table below documents the original proposal; the contrast rules and guard are unchanged and now also cover the accent colour.
+
 | Token | Value | Use | Contrast (measured) |
 |---|---|---|---|
 | `--color-primary` | `#0756B5` | Buttons, links, active states | 6.98:1 on white. Passes AA for all text. |

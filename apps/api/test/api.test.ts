@@ -183,7 +183,7 @@ describe("content safety", () => {
 
   it("rejects inaccessible brand colours", async () => {
     const a = await signIn("super@test.local", adminSecret);
-    const r = await a.send("put", "/api/admin/settings/branding.colors", { primary: "#7FB3F0", navy: "#0A2540", tech: "#009FD9" });
+    const r = await a.send("put", "/api/admin/settings/branding.colors", { primary: "#7FB3F0", navy: "#0A2A3F", tech: "#2890BA", accent: "#D6323B" });
     expect(r.status).toBe(400);
     expect(JSON.stringify(r.body)).toContain("contrast");
   });

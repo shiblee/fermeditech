@@ -51,13 +51,13 @@ export function Hero({ slides, emergencyPhone, emergencyLabel }: { slides: Slide
             <div className="hero-illustration" aria-hidden="true">
               <svg viewBox="0 0 400 400" fill="none">
                 <circle cx="200" cy="200" r="150" stroke="rgba(255,255,255,.18)" strokeWidth="2" />
-                <circle cx="200" cy="200" r="105" stroke="rgba(127,211,242,.35)" strokeWidth="2" strokeDasharray="6 10" />
-                <circle cx="200" cy="200" r="60" fill="rgba(0,159,217,.22)" />
-                <path d="M60 210h70l22-60 40 120 30-90 18 30h100" stroke="#7fd3f2" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
+                <circle cx="200" cy="200" r="105" style={{ stroke: "color-mix(in srgb, var(--color-tech) 60%, transparent)" }} strokeWidth="2" strokeDasharray="6 10" />
+                <circle cx="200" cy="200" r="60" style={{ fill: "color-mix(in srgb, var(--color-tech) 28%, transparent)" }} />
+                <path d="M60 210h70l22-60 40 120 30-90 18 30h100" style={{ stroke: "var(--color-accent)" }} strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
                 <circle cx="300" cy="110" r="14" fill="rgba(255,255,255,.85)" />
                 <circle cx="326" cy="132" r="9" fill="rgba(255,255,255,.55)" />
-                <circle cx="96" cy="300" r="11" fill="rgba(127,211,242,.7)" />
-                <text x="292" y="115" fontSize="12" fontWeight="700" fill="#0a2540" fontFamily="sans-serif">O₂</text>
+                <circle cx="96" cy="300" r="11" style={{ fill: "var(--color-tech)" }} />
+                <text x="292" y="115" fontSize="12" fontWeight="700" style={{ fill: "var(--color-navy)" }} fontFamily="sans-serif">O₂</text>
               </svg>
             </div>
           )}

@@ -2,7 +2,7 @@
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { api, errorText, type Me } from "@/lib/admin-api";
-import { Icon } from "@/components/Icon";
+import { Wordmark } from "@/components/site/Brand";
 import { Alert, TextField } from "@/components/admin/ui";
 
 type Step = "password" | "mfa" | "setup" | "loading";
@@ -71,8 +71,7 @@ function LoginInner() {
     <main className="auth-page" id="main">
       <div className="auth-card">
         <div className="brand">
-          <span className="brand-mark" aria-hidden="true"><Icon name="pulse" /></span>
-          Fermeditech Admin
+          <Wordmark /> <span style={{ fontWeight: 600, color: "var(--color-text-muted)", fontSize: "1rem" }}>Admin</span>
         </div>
         {error ? <Alert tone="danger">{error}</Alert> : null}
 

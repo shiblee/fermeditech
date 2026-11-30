@@ -1,12 +1,15 @@
 /* Design tokens (docs/06-design-system.md). Brand colours are overridden at runtime
    from Admin → Settings → Branding (contrast-checked on the server). */
 :root {
-  --color-primary: #0756b5;
-  --color-primary-hover: #05458f;
-  --color-navy: #0a2540;
-  --color-tech: #009fd9;
-  --color-tech-text: #0077a8;
-  --color-light: #eaf4ff;
+  /* Brand: Fermeditech logo blue #2890BA and red #D6323B (decision D20). */
+  --color-primary: #1e7395;
+  --color-primary-hover: #165a75;
+  --color-navy: #0a2a3f;
+  --color-tech: #2890ba;
+  --color-tech-text: #1e7395;
+  --color-accent: #d6323b;
+  --color-accent-hover: #b3252d;
+  --color-light: #e9f4f8;
   --color-bg: #f6f9fc;
   --color-surface: #ffffff;
   --color-text: #14243a;
@@ -18,9 +21,9 @@
   --color-warning: #d97706;
   --color-warning-text: #b45309;
   --color-warning-bg: #fef3e2;
-  --color-danger: #dc2626;
-  --color-danger-hover: #b91c1c;
-  --color-danger-bg: #fdecec;
+  --color-danger: var(--color-accent);
+  --color-danger-hover: var(--color-accent-hover);
+  --color-danger-bg: color-mix(in srgb, var(--color-accent) 8%, white);
 
   --font-heading: var(--font-jakarta), "Plus Jakarta Sans", system-ui, sans-serif;
   --font-body: var(--font-inter), Inter, system-ui, -apple-system, "Segoe UI", sans-serif;

@@ -28,7 +28,7 @@ export interface SiteData {
     };
     social: Record<string, string>;
     features: Record<string, boolean>;
-    branding: { primary: string; navy: string; tech: string; techText: string };
+    branding: { primary: string; navy: string; tech: string; accent: string; techText: string; light: string };
     texts: Record<string, string>;
   };
   menus: Record<string, MenuItem[]>;

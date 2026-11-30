@@ -41,7 +41,12 @@ describe("workflows", () => {
 describe("contrast", () => {
   it("matches measured values from the design system", () => {
     expect(contrastRatio("#0756B5", "#FFFFFF")).toBe(6.98);
+    expect(contrastRatio("#1E7395", "#FFFFFF")).toBe(5.33);
     expect(contrastRatio("#009FD9", "#FFFFFF")).toBe(3.02);
+  });
+  it("keeps the logo colours: tech = logo blue, accent = logo red", () => {
+    expect(DEFAULT_BRAND.tech).toBe("#2890BA");
+    expect(DEFAULT_BRAND.accent).toBe("#D6323B");
   });
   it("accepts the default palette and rejects a pale primary", () => {
     expect(checkBrandContrast(DEFAULT_BRAND)).toEqual([]);
@@ -51,6 +56,7 @@ describe("contrast", () => {
   });
   it("derives a text-safe tech blue", () => {
     expect(contrastRatio(techTextColor("#009FD9"), "#FFFFFF")).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(techTextColor(DEFAULT_BRAND.tech), "#FFFFFF")).toBeGreaterThanOrEqual(4.5);
   });
 });
 

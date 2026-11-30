@@ -252,6 +252,7 @@ export const MENUS: { key: string; name: string; items: { page?: string; group?:
   { key: "header", name: "Header navigation", items: [
     { page: "home" }, { page: "about" },
     { group: { nl: "Onze diensten", en: "Our services" }, children: ["maintenance", "breakdown", "sales", "training", "advice", "holiday"] },
+    { page: "holiday" }, { page: "contact" },
   ] },
   { key: "footer_services", name: "Footer: services", items: [{ page: "maintenance" }, { page: "breakdown" }, { page: "sales" }, { page: "training" }, { page: "advice" }, { page: "holiday" }] },
   { key: "footer_resources", name: "Footer: resources", items: [{ page: "fitToFly" }, { page: "certificates" }, { page: "mdr" }, { page: "support" }, { page: "sports" }] },
