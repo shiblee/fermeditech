@@ -15,7 +15,7 @@ export interface AuthContext {
   sessionId: string;
   csrf: string;
   mfaPassed: boolean;
-  user: { id: string; email: string; type: "STAFF" | "CUSTOMER"; firstName: string; lastName: string; locale: string; mfaEnabled: boolean };
+  user: { id: string; email: string; type: "STAFF" | "CUSTOMER"; firstName: string; lastName: string; locale: string; mfaEnabled: boolean; emailVerified: boolean };
   requiresMfa: boolean;
   permissions: Set<string>;
   roles: string[];
@@ -102,6 +102,7 @@ export async function loadSession(req: Request, res: Response, next: NextFunctio
         lastName: user.lastName,
         locale: user.locale,
         mfaEnabled: Boolean(user.mfaEnabledAt),
+        emailVerified: Boolean(user.emailVerifiedAt),
       },
       requiresMfa: user.roles.some((r) => r.role.requiresMfa),
       roles: user.roles.map((r) => r.role.key),
@@ -134,6 +135,14 @@ export function csrfProtection(req: Request, _res: Response, next: NextFunction)
 
 export function requireAuth(req: Request, _res: Response, next: NextFunction) {
   if (!req.auth) return next(new AppError(401, "UNAUTHENTICATED", "Please sign in"));
+  next();
+}
+
+/** Customer portal routes: a signed-in customer with a verified e-mail address. */
+export function requireCustomer(req: Request, _res: Response, next: NextFunction) {
+  if (!req.auth) return next(new AppError(401, "UNAUTHENTICATED", "Please sign in"));
+  if (req.auth.user.type !== "CUSTOMER") return next(new AppError(403, "NOT_A_CUSTOMER", "The portal is for customer accounts. Staff use the admin panel."));
+  if (!req.auth.user.emailVerified) return next(new AppError(403, "EMAIL_UNVERIFIED", "Confirm your e-mail address first"));
   next();
 }
 

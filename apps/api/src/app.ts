@@ -4,7 +4,7 @@ import cookieParser from "cookie-parser";
 import { prisma } from "./core/db.js";
 import { env, isProd } from "./core/env.js";
 import { ah, AppError, errorHandler } from "./core/errors.js";
-import { csrfProtection, loadSession, requireStaff } from "./core/session.js";
+import { csrfProtection, loadSession, requireCustomer, requireStaff } from "./core/session.js";
 import { revalidateOnChange } from "./core/revalidate.js";
 import { publicDir, verifySignedUrl } from "./core/storage.js";
 import { authRouter } from "./modules/auth/routes.js";
@@ -25,6 +25,12 @@ import { adminInventoryRouter } from "./modules/catalogue/inventory.routes.js";
 import { publicCatalogueRouter } from "./modules/catalogue/public.routes.js";
 import { adminInquiriesRouter, publicInquiriesRouter } from "./modules/crm/routes.js";
 import { adminPartnersRouter, publicPartnersRouter } from "./modules/partners/routes.js";
+import { accountsRouter } from "./modules/portal/accounts.js";
+import { portalRouter } from "./modules/portal/routes.js";
+import { adminDevicesRouter } from "./modules/devices/admin.routes.js";
+import { publicDevicesRouter } from "./modules/devices/public.routes.js";
+import { adminCustomersRouter, adminOrganizationsRouter } from "./modules/customers/admin.routes.js";
+import { adminEmailLogsRouter } from "./modules/email/routes.js";
 
 export function createApp() {
   const app = express();
@@ -57,6 +63,7 @@ export function createApp() {
   });
 
   api.use("/auth", authRouter);
+  api.use("/auth", accountsRouter);
   api.use("/public", (req, res, next) => {
     res.removeHeader("Cache-Control");
     next();
@@ -64,6 +71,11 @@ export function createApp() {
   api.use("/public/catalogue", publicCatalogueRouter);
   api.use("/public/inquiries", publicInquiriesRouter);
   api.use("/public/partners", publicPartnersRouter);
+  api.use("/public/devices", publicDevicesRouter);
+  api.use("/portal", requireCustomer, (_req, res, next) => {
+    res.set("X-Robots-Tag", "noindex, nofollow");
+    next();
+  }, portalRouter);
 
   // Private files: short-lived signed URLs only.
   api.get("/files/:key", (req, res, next) => {
@@ -99,6 +111,10 @@ export function createApp() {
   admin.use("/inventory", adminInventoryRouter);
   admin.use("/inquiries", adminInquiriesRouter);
   admin.use("/partners", adminPartnersRouter);
+  admin.use("/devices", adminDevicesRouter);
+  admin.use("/customers", adminCustomersRouter);
+  admin.use("/organizations", adminOrganizationsRouter);
+  admin.use("/email-logs", adminEmailLogsRouter);
   api.use("/admin", admin);
 
   api.use((_req, _res, next) => next(new AppError(404, "NOT_FOUND", "Endpoint not found")));

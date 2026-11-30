@@ -1,0 +1,120 @@
+// Default e-mail templates (NL + EN). An admin-edited version in email_template_translations
+// takes precedence. Placeholders: {{name}}. Paragraphs are separated by a blank line.
+// `action` is the button label; the button links to {{actionUrl}}.
+
+export interface TemplateText { subject: string; body: string; action?: string }
+export interface TemplateDef { variables: string[]; nl: TemplateText; en: TemplateText }
+
+export const EMAIL_TEMPLATES: Record<string, TemplateDef> = {
+  "auth.verify_email": {
+    variables: ["firstName", "actionUrl"],
+    nl: {
+      subject: "Bevestig uw e-mailadres",
+      body: "Beste {{firstName}},\n\nBedankt voor het aanmaken van een account bij Fermeditech. Bevestig uw e-mailadres om uw account te activeren.\n\nDeze link is 48 uur geldig. Heeft u geen account aangemaakt? Dan kunt u deze e-mail negeren.",
+      action: "E-mailadres bevestigen",
+    },
+    en: {
+      subject: "Confirm your e-mail address",
+      body: "Dear {{firstName}},\n\nThank you for creating a Fermeditech account. Please confirm your e-mail address to activate your account.\n\nThis link is valid for 48 hours. If you did not create an account, you can ignore this e-mail.",
+      action: "Confirm e-mail address",
+    },
+  },
+  "auth.password_reset": {
+    variables: ["firstName", "actionUrl"],
+    nl: {
+      subject: "Wachtwoord opnieuw instellen",
+      body: "Beste {{firstName}},\n\nWe hebben een verzoek ontvangen om het wachtwoord van uw account opnieuw in te stellen.\n\nDeze link is 1 uur geldig en kan één keer worden gebruikt. Heeft u dit niet aangevraagd? Dan kunt u deze e-mail negeren; uw wachtwoord blijft ongewijzigd.",
+      action: "Nieuw wachtwoord instellen",
+    },
+    en: {
+      subject: "Reset your password",
+      body: "Dear {{firstName}},\n\nWe received a request to reset the password of your account.\n\nThis link is valid for 1 hour and can be used once. If you did not request this, you can ignore this e-mail; your password stays the same.",
+      action: "Set a new password",
+    },
+  },
+  "org.invite": {
+    variables: ["inviterName", "organizationName", "actionUrl"],
+    nl: {
+      subject: "Uitnodiging voor {{organizationName}} op het Fermeditech-portaal",
+      body: "Hallo,\n\n{{inviterName}} heeft u uitgenodigd voor het Fermeditech-klantportaal van {{organizationName}}. In het portaal ziet u de geregistreerde apparatuur, onderhoudsdata en meldingen.\n\nDeze uitnodiging is 7 dagen geldig.",
+      action: "Uitnodiging accepteren",
+    },
+    en: {
+      subject: "Invitation to {{organizationName}} on the Fermeditech portal",
+      body: "Hello,\n\n{{inviterName}} has invited you to the Fermeditech customer portal of {{organizationName}}. In the portal you can see registered equipment, maintenance dates and notifications.\n\nThis invitation is valid for 7 days.",
+      action: "Accept invitation",
+    },
+  },
+  "device.approved": {
+    variables: ["firstName", "deviceName", "serialNumber", "reference", "actionUrl"],
+    nl: {
+      subject: "Uw apparaat is geregistreerd ({{reference}})",
+      body: "Beste {{firstName}},\n\nUw {{deviceName}} met serienummer {{serialNumber}} is gecontroleerd en geregistreerd. U vindt het apparaat, de QR-code en de onderhoudsplanning in het portaal.",
+      action: "Bekijk apparaat",
+    },
+    en: {
+      subject: "Your device has been registered ({{reference}})",
+      body: "Dear {{firstName}},\n\nYour {{deviceName}} with serial number {{serialNumber}} has been checked and registered. You can find the device, its QR code and the maintenance schedule in the portal.",
+      action: "View device",
+    },
+  },
+  "device.correction_requested": {
+    variables: ["firstName", "deviceName", "serialNumber", "note", "actionUrl"],
+    nl: {
+      subject: "Aanvulling nodig voor uw apparaatregistratie",
+      body: "Beste {{firstName}},\n\nWe hebben aanvullende of gecorrigeerde gegevens nodig voor uw {{deviceName}} ({{serialNumber}}):\n\n{{note}}\n\nPas de registratie aan in het portaal; daarna controleren we hem opnieuw.",
+      action: "Registratie aanpassen",
+    },
+    en: {
+      subject: "More information needed for your device registration",
+      body: "Dear {{firstName}},\n\nWe need additional or corrected information for your {{deviceName}} ({{serialNumber}}):\n\n{{note}}\n\nPlease update the registration in the portal; we will then check it again.",
+      action: "Update registration",
+    },
+  },
+  "device.rejected": {
+    variables: ["firstName", "deviceName", "serialNumber", "note", "actionUrl"],
+    nl: {
+      subject: "Apparaatregistratie niet goedgekeurd",
+      body: "Beste {{firstName}},\n\nWe kunnen de registratie van uw {{deviceName}} ({{serialNumber}}) helaas niet goedkeuren.\n\n{{note}}\n\nHeeft u vragen? Neem dan contact op met onze klantenservice.",
+      action: "Naar het portaal",
+    },
+    en: {
+      subject: "Device registration not approved",
+      body: "Dear {{firstName}},\n\nUnfortunately we cannot approve the registration of your {{deviceName}} ({{serialNumber}}).\n\n{{note}}\n\nIf you have questions, please contact our customer service.",
+      action: "Go to the portal",
+    },
+  },
+  "device.reminder": {
+    variables: ["firstName", "deviceName", "serialNumber", "kindLabel", "dueDate", "actionUrl"],
+    nl: {
+      subject: "Herinnering: {{kindLabel}} {{deviceName}} op {{dueDate}}",
+      body: "Beste {{firstName}},\n\nVoor uw {{deviceName}} (serienummer {{serialNumber}}) staat {{kindLabel}} gepland op {{dueDate}}.\n\nPlan tijdig een afspraak, zodat uw apparaat veilig en betrouwbaar blijft werken.",
+      action: "Bekijk apparaat",
+    },
+    en: {
+      subject: "Reminder: {{kindLabel}} {{deviceName}} on {{dueDate}}",
+      body: "Dear {{firstName}},\n\nYour {{deviceName}} (serial number {{serialNumber}}) is due for {{kindLabel}} on {{dueDate}}.\n\nPlease plan an appointment in time so your device keeps working safely and reliably.",
+      action: "View device",
+    },
+  },
+  "device.transferred": {
+    variables: ["firstName", "deviceName", "serialNumber", "actionUrl"],
+    nl: {
+      subject: "Apparaat toegevoegd aan uw account",
+      body: "Beste {{firstName}},\n\nDe {{deviceName}} met serienummer {{serialNumber}} is aan uw account overgedragen. U vindt hem nu in het portaal.",
+      action: "Bekijk apparaat",
+    },
+    en: {
+      subject: "Device added to your account",
+      body: "Dear {{firstName}},\n\nThe {{deviceName}} with serial number {{serialNumber}} has been transferred to your account. You can now find it in the portal.",
+      action: "View device",
+    },
+  },
+};
+
+export const REMINDER_KIND_LABEL: Record<string, { nl: string; en: string }> = {
+  MAINTENANCE: { nl: "onderhoud", en: "maintenance" },
+  INSPECTION: { nl: "keuring", en: "inspection" },
+  WARRANTY_EXPIRY: { nl: "het einde van de garantie", en: "the end of the warranty" },
+  DOCUMENT_EXPIRY: { nl: "het verlopen van een document", en: "a document expiry" },
+};

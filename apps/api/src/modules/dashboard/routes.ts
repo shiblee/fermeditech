@@ -51,6 +51,26 @@ adminDashboardRouter.get(
       ]);
       widgets.inquiries = { open, new: fresh };
     }
+    if (can(req, "devices.view")) {
+      const [pending, corrections, due, active] = await Promise.all([
+        prisma.device.count({ where: { archivedAt: null, registrationStatus: { in: ["SUBMITTED", "VERIFICATION_PENDING"] } } }),
+        prisma.device.count({ where: { archivedAt: null, registrationStatus: "CORRECTION_REQUESTED" } }),
+        prisma.device.count({ where: { archivedAt: null, registrationStatus: "APPROVED", maintenanceStatus: "MAINTENANCE_DUE" } }),
+        prisma.device.count({ where: { archivedAt: null, operationalStatus: "ACTIVE" } }),
+      ]);
+      widgets.devices = { pendingRegistrations: pending, awaitingCustomer: corrections, maintenanceDue: due, active };
+    }
+    if (can(req, "customers.view")) {
+      const [customers, portalAccounts, organizations] = await Promise.all([
+        prisma.customer.count({ where: { anonymizedAt: null } }),
+        prisma.user.count({ where: { type: "CUSTOMER", deletedAt: null, emailVerifiedAt: { not: null } } }),
+        prisma.organization.count({ where: { deletedAt: null } }),
+      ]);
+      widgets.customers = { customers, portalAccounts, organizations };
+    }
+    if (can(req, "email_logs.view")) {
+      widgets.email = { failed: await prisma.emailLog.count({ where: { status: "FAILED", createdAt: { gte: new Date(Date.now() - 7 * 86_400_000) } } }) };
+    }
     if (can(req, "media.view")) widgets.media = { files: await prisma.media.count({ where: { deletedAt: null } }) };
     if (can(req, "users.view")) {
       const staff = await prisma.user.findMany({ where: { type: "STAFF", deletedAt: null }, select: { mfaEnabledAt: true, isActive: true } });

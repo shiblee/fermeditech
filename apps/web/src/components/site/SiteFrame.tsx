@@ -52,7 +52,13 @@ export function SiteFrame({ site, alternates, children, hasPartnersSection }: { 
               </li>
             ) : null}
           </ul>
-          {switcher}
+          <div className="utility-end">
+            <a className="utility-portal" href="/portal">
+              <Icon name="user" />
+              <span>{locale === "en" ? "Customer portal" : "Klantportaal"}</span>
+            </a>
+            {switcher}
+          </div>
         </div>
       </div>
 

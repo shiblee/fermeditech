@@ -10,6 +10,9 @@ interface Dash {
     content?: { pages: number; awaitingReview: number; byLocale: Record<string, { live: number; drafts: number; missing: number; completeness: number }> };
     uiStrings?: Record<string, number>;
     media?: { files: number };
+    devices?: { pendingRegistrations: number; awaitingCustomer: number; maintenanceDue: number; active: number };
+    customers?: { customers: number; portalAccounts: number; organizations: number };
+    email?: { failed: number };
     users?: { staff: number; active: number; withoutMfa: number };
     recentActivity?: { id: number; action: string; entityType: string; entityId: string; createdAt: string; actor: { firstName: string; lastName: string } | null }[];
   };
@@ -30,7 +33,7 @@ export default function DashboardPage() {
       <div className="page-header">
         <div>
           <h1>Welcome, {me.user!.firstName}</h1>
-          <p>Overview of website content and administration.</p>
+          <p>Overview of customers, devices, website content and administration.</p>
         </div>
       </div>
       {!w ? <SkeletonRows rows={6} /> : (
@@ -40,11 +43,20 @@ export default function DashboardPage() {
               {w.content.awaitingReview} language version(s) are waiting for review. <a href="/admin/pages?status=IN_REVIEW">Open review queue</a>
             </Alert>
           ) : null}
+          {w.devices && w.devices.pendingRegistrations > 0 ? (
+            <Alert tone="info">{w.devices.pendingRegistrations} device registration{w.devices.pendingRegistrations === 1 ? "" : "s"} waiting for verification. <a href="/admin/devices?registration=SUBMITTED">Open queue</a></Alert>
+          ) : null}
+          {w.email && w.email.failed > 0 ? (
+            <Alert tone="danger">{w.email.failed} e-mail{w.email.failed === 1 ? "" : "s"} failed in the last 7 days. <a href="/admin/email-logs?status=FAILED">Check the e-mail log</a></Alert>
+          ) : null}
           {w.inquiries && w.inquiries.new > 0 ? (
             <Alert tone="info">{w.inquiries.new} new inquir{w.inquiries.new === 1 ? "y" : "ies"} from the website. <a href="/admin/inquiries?status=NEW">Open inbox</a></Alert>
           ) : null}
           <div className="grid grid-4" style={{ marginBottom: 16 }}>
             {w.inquiries ? <a href="/admin/inquiries" className="card kpi" style={{ textDecoration: "none" }}><span className="value">{w.inquiries.open}</span><span className="label">Open inquiries ({w.inquiries.new} new)</span></a> : null}
+            {w.devices ? <a href="/admin/devices?operational=ACTIVE" className="card kpi" style={{ textDecoration: "none" }}><span className="value">{w.devices.active}</span><span className="label">Active customer devices</span></a> : null}
+            {w.devices ? <a href="/admin/devices?maintenance=MAINTENANCE_DUE" className="card kpi" style={{ textDecoration: "none" }}><span className="value">{w.devices.maintenanceDue}</span><span className="label">Devices due for maintenance</span></a> : null}
+            {w.customers ? <a href="/admin/customers?account=yes" className="card kpi" style={{ textDecoration: "none" }}><span className="value">{w.customers.portalAccounts}</span><span className="label">Portal accounts · {w.customers.organizations} organizations</span></a> : null}
             {w.content ? <div className="card kpi"><span className="value">{w.content.pages}</span><span className="label">Pages</span></div> : null}
             {w.content ? <div className="card kpi"><span className="value">{w.content.awaitingReview}</span><span className="label">Awaiting review</span></div> : null}
             {w.media ? <div className="card kpi"><span className="value">{w.media.files}</span><span className="label">Media files</span></div> : null}

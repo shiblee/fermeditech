@@ -15,3 +15,4 @@ Phase 1 (Discovery & Architecture) deliverables, per spec §42, and phase status
 | 09 | [Decisions & open questions](09-decisions-and-open-questions.md) | Decision log, assumptions, **14 questions for the client**, risks |
 | 10 | [Phase 2 status](10-phase-2-status.md) | What is built, how it was verified, known limitations |
 | 11 | [Phase 3 status](11-phase-3-status.md) | Catalogue, documents, inventory; verification and fixes |
+| 12 | [Phase 4 status](12-phase-4-status.md) | Customer portal, devices, QR codes, reminders, e-mail |

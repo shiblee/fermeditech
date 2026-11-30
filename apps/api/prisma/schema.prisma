@@ -972,6 +972,10 @@ model Device {
   maintenanceStatus DeviceMaintenanceStatus @default(OK) @map("maintenance_status")
   condition         String?
   qrToken           String?                 @unique @map("qr_token") // random, issued on approval
+  qrIssuedAt        DateTime?               @map("qr_issued_at")
+  reference         String?                 @unique // DEV-2026-000012
+  customerNotes     String?                 @map("customer_notes")
+  maintenanceIntervalMonths Int?            @map("maintenance_interval_months")
   assignedTechnicianId String?              @map("assigned_technician_id") @db.Uuid
   createdAt         DateTime                @default(now()) @map("created_at")
   updatedAt         DateTime                @updatedAt @map("updated_at")
@@ -1534,10 +1538,14 @@ model EmailLog {
   providerMessageId String?     @map("provider_message_id")
   failureReason     String?     @map("failure_reason")
   retryCount        Int         @default(0) @map("retry_count")
+  subject           String?
+  payload           Json?       // template variables; cleared once delivered or given up
+  nextAttemptAt     DateTime?   @map("next_attempt_at")
   sentAt            DateTime?   @map("sent_at")
   createdAt         DateTime    @default(now()) @map("created_at")
 
   @@index([status, createdAt])
+  @@index([status, nextAttemptAt])
   @@map("email_logs")
 }
 

@@ -1,9 +1,16 @@
 import { createApp } from "./app.js";
 import { env } from "./core/env.js";
 import { prisma } from "./core/db.js";
+import { registerJob, startJobs, stopJobs } from "./core/jobs.js";
+import { processEmailQueue } from "./core/mail.js";
+import { runReminders } from "./modules/devices/service.js";
+
+registerJob("email-queue", 30_000, () => processEmailQueue(50));
+registerJob("device-reminders", 60 * 60_000, () => runReminders());
 
 const server = createApp().listen(env.PORT, "127.0.0.1", () => {
   console.log(`[api] listening on http://127.0.0.1:${env.PORT}`);
+  startJobs();
 });
 
 server.on("error", (err: NodeJS.ErrnoException) => {
@@ -13,6 +20,7 @@ server.on("error", (err: NodeJS.ErrnoException) => {
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.on(signal, () => {
+    stopJobs();
     server.close(() => void prisma.$disconnect().finally(() => process.exit(0)));
   });
 }

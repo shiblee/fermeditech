@@ -82,6 +82,18 @@ export const WORKFLOWS = {
     },
     permission: { APPROVED: "approve", REJECTED: "approve" },
   },
+  /** Operational lifecycle of an approved customer device (registration has its own workflow). */
+  deviceOperational: {
+    initial: "REGISTERED",
+    transitions: {
+      REGISTERED: ["ACTIVE", "ARCHIVED"],
+      ACTIVE: ["UNAVAILABLE", "RETIRED"],
+      UNAVAILABLE: ["ACTIVE", "RETIRED"],
+      RETIRED: ["ARCHIVED", "ACTIVE"],
+      ARCHIVED: [],
+    },
+    permission: { ARCHIVED: "archive" },
+  },
   rental: {
     initial: "REQUESTED",
     transitions: {
@@ -134,4 +146,9 @@ export function canTransition(name: WorkflowName, from: string, to: string): boo
 export function transitionPermission(name: WorkflowName, to: string): string {
   const wf: Workflow = WORKFLOWS[name];
   return wf.permission?.[to] ?? "transition";
+}
+
+/** Serial numbers are compared case-insensitively and without spaces, dashes, dots or slashes. */
+export function normalizeSerial(serial: string): string {
+  return serial.toUpperCase().replace(/[\s\-./]/g, "");
 }

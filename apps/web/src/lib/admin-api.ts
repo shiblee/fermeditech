@@ -13,6 +13,8 @@ function csrfToken(): string {
   return m ? decodeURIComponent(m[1]!) : "";
 }
 
+const PORTAL_PUBLIC = ["/portal/login", "/portal/register", "/portal/verify", "/portal/forgot-password", "/portal/reset-password", "/portal/invite"];
+
 export async function api<T = any>(path: string, init: { method?: string; body?: unknown; form?: FormData } = {}): Promise<T> {
   const method = init.method ?? (init.body !== undefined || init.form ? "POST" : "GET");
   const headers: Record<string, string> = {};
@@ -29,8 +31,11 @@ export async function api<T = any>(path: string, init: { method?: string; body?:
   if (!res.ok) {
     const e = data.error ?? {};
     const err = new ApiError(res.status, e.code ?? "ERROR", e.message ?? `Request failed (${res.status})`, e.details);
-    if (typeof window !== "undefined" && (err.code === "UNAUTHENTICATED" || err.code === "MFA_REQUIRED" || err.code === "MFA_SETUP_REQUIRED")) {
-      if (!location.pathname.startsWith("/admin/login")) location.href = `/admin/login?next=${encodeURIComponent(location.pathname)}`;
+    if (typeof window !== "undefined" && location.pathname.startsWith("/portal")) {
+      // Portal pages handle EMAIL_UNVERIFIED themselves; an expired session goes back to the portal login.
+      if (err.code === "UNAUTHENTICATED" && !PORTAL_PUBLIC.some((p) => location.pathname.startsWith(p))) location.href = `/portal/login?next=${encodeURIComponent(location.pathname)}`;
+    } else if (typeof window !== "undefined" && (err.code === "UNAUTHENTICATED" || err.code === "MFA_REQUIRED" || err.code === "MFA_SETUP_REQUIRED")) {
+      if (!location.pathname.startsWith("/admin/login") && !location.pathname.startsWith("/admin/reset-password")) location.href = `/admin/login?next=${encodeURIComponent(location.pathname)}`;
     }
     throw err;
   }
@@ -47,7 +52,7 @@ export function errorText(e: unknown): string {
 }
 
 export interface Me {
-  user: { id: string; email: string; type: string; firstName: string; lastName: string } | null;
+  user: { id: string; email: string; type: string; firstName: string; lastName: string; locale: string; emailVerified: boolean } | null;
   roles: string[];
   permissions: string[];
   mfa: { required: boolean; enabled: boolean; passed: boolean };

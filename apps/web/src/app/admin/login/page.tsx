@@ -84,6 +84,7 @@ function LoginInner() {
             <TextField label="Email address" type="email" value={email} onChange={setEmail} required />
             <TextField label="Password" type="password" value={password} onChange={setPassword} required />
             <button className="btn btn-primary" disabled={busy || !email || !password}>{busy ? "Signing in…" : "Sign in"}</button>
+            <p className="small" style={{ marginTop: 16, textAlign: "center" }}><a href="/admin/reset-password">Forgot your password?</a></p>
           </form>
         ) : null}
 

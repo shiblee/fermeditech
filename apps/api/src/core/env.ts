@@ -15,6 +15,11 @@ const schema = z.object({
   /** Web app address reachable from the API, and the shared secret for cache revalidation (optional). */
   WEB_INTERNAL_URL: z.string().url().default("http://127.0.0.1:3100"),
   REVALIDATE_SECRET: z.string().min(32).optional(),
+  /** SMTP connection, e.g. smtps://user:pass@smtp.example.com:465. Empty: e-mails are written to STORAGE_DIR/mail-outbox (development). */
+  SMTP_URL: z.string().optional().default(""),
+  MAIL_FROM: z.string().default("Fermeditech <no-reply@fermeditech.nl>"),
+  /** Background jobs (e-mail queue, reminders). Off in tests, which call the job functions directly. */
+  JOBS_ENABLED: z.enum(["true", "false"]).optional(),
 });
 
 const parsed = schema.safeParse(process.env);
