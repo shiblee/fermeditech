@@ -41,6 +41,7 @@ import { adminTrainingRouter, portalTrainingRouter, publicTrainingRouter } from 
 import { adminBlogRouter, publicBlogRouter } from "./modules/blog/routes.js";
 import { adminRedirectsRouter, publicRedirectsRouter } from "./modules/redirects/routes.js";
 import { adminReportsRouter, publicAnalyticsRouter } from "./modules/analytics/routes.js";
+import { adminPrivacyRouter, portalPrivacyRouter, publicPrivacyRouter } from "./modules/privacy/routes.js";
 
 export function createApp() {
   const app = express();
@@ -94,6 +95,8 @@ export function createApp() {
   api.use("/public/blog", publicBlogRouter);
   api.use("/public/redirects", publicRedirectsRouter);
   api.use("/public/analytics", publicAnalyticsRouter);
+  api.use("/public/privacy-requests", publicPrivacyRouter);
+  api.use("/portal/privacy", requireCustomer, portalPrivacyRouter);
   api.use("/portal/training", requireCustomer, portalTrainingRouter);
   api.use("/portal", requireCustomer, (_req, res, next) => {
     res.set("X-Robots-Tag", "noindex, nofollow");
@@ -149,6 +152,7 @@ export function createApp() {
   admin.use("/blog", adminBlogRouter);
   admin.use("/redirects", adminRedirectsRouter);
   admin.use("/reports", adminReportsRouter);
+  admin.use("/privacy", adminPrivacyRouter);
   api.use("/admin", admin);
 
   api.use((_req, _res, next) => next(new AppError(404, "NOT_FOUND", "Endpoint not found")));

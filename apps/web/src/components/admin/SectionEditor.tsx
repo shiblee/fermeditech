@@ -113,6 +113,10 @@ const FIELDS: Record<BlockType, FieldDef[]> = {
       { value: "RENTAL", label: "Rental" }, { value: "MAINTENANCE", label: "Maintenance" }, { value: "TRAINING", label: "Training" }, { value: "CONSULTATION", label: "Consultation / advice" },
     ] },
   ],
+  privacyRequestForm: [
+    { key: "title", label: "Heading", kind: "text", max: 120 },
+    { key: "intro", label: "Introduction", kind: "textarea", max: 600 },
+  ],
   trainingCatalogue: [
     { key: "title", label: "Heading", kind: "text", max: 120 },
     { key: "intro", label: "Introduction", kind: "textarea", max: 600 },

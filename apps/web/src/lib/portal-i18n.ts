@@ -239,7 +239,11 @@ const D = {
   "profile.password": ["Wachtwoord wijzigen", "Change password"],
   "profile.passwordChanged": ["Uw wachtwoord is gewijzigd. Andere sessies zijn uitgelogd.", "Your password has been changed. Other sessions have been signed out."],
   "profile.privacy": ["Privacy", "Privacy"],
-  "profile.privacyText": ["U kunt een kopie van uw gegevens of verwijdering van uw account aanvragen via de klantenservice.", "You can request a copy of your data or deletion of your account through customer service."],
+  "profile.downloadData": ["Download mijn gegevens", "Download my data"],
+  "profile.requestDelete": ["Verwijdering van mijn gegevens aanvragen", "Request deletion of my data"],
+  "profile.confirmDelete": ["Weet u het zeker? Na verwijdering kunt u niet meer inloggen. Gegevens die wij wettelijk moeten bewaren (zoals offertes) bewaren wij zonder uw naam.", "Are you sure? After deletion you can no longer sign in. Data we must keep by law (such as quotations) is kept without your name."],
+  "profile.deleteRequested": ["Uw verzoek {ref} is ontvangen. Wij behandelen het binnen een maand.", "Your request {ref} has been received. We will handle it within one month."],
+  "profile.privacyText": ["Download direct een kopie van al uw gegevens, of vraag verwijdering aan.", "Download a copy of all your data straight away, or request deletion."],
 
   // Service requests
   "nav.service": ["Service en storingen", "Service and breakdowns"],

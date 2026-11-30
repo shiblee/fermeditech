@@ -48,3 +48,10 @@ export async function seedBlogNavigation() {
     await prisma.menuItem.create({ data: { menuId: resources.id, linkType: "ROUTE", routeKey: "blog", sortOrder: 1, translations: { create: [{ locale: "nl", label: "Kennisbank" }, { locale: "en", label: "Knowledge centre" }] } } });
   }
 }
+
+export async function seedPrivacyForm() {
+  await addSection({ nlSlug: "privacybeleid" }, "privacyRequestForm", "richText", {
+    nl: { title: "Uw rechten uitoefenen", intro: "U kunt ons vragen om inzage, correctie, verwijdering of overdracht van uw gegevens, of bezwaar maken. Wij reageren binnen een maand." },
+    en: { title: "Exercise your rights", intro: "You can ask us for access, correction, erasure or transfer of your data, or object to processing. We respond within one month." },
+  });
+}

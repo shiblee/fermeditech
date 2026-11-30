@@ -84,7 +84,17 @@ export default function ProfilePage() {
             <TextField label={t("auth.currentPassword")} type="password" value={mail.password} onChange={(password) => setMail({ ...mail, password })} />
             <button className="btn btn-secondary" disabled={!mail.newEmail || !mail.password}>{t("profile.changeEmail")}</button>
           </form>
-          <section className="card"><h2>{t("profile.privacy")}</h2><p className="small">{t("profile.privacyText")}</p></section>
+          <section className="card">
+            <h2>{t("profile.privacy")}</h2>
+            <p className="small">{t("profile.privacyText")}</p>
+            <div style={{ display: "grid", gap: 8 }}>
+              <a className="btn btn-secondary" href="/api/portal/privacy/export" download>{t("profile.downloadData")}</a>
+              <button type="button" className="btn btn-ghost" onClick={async () => {
+                if (!confirm(t("profile.confirmDelete"))) return;
+                try { const r = await api<{ reference: string }>("/portal/privacy/requests", { body: { type: "ERASURE" } }); toast(t("profile.deleteRequested").replace("{ref}", r.reference)); } catch (e) { toast(errorText(e), true); }
+              }}>{t("profile.requestDelete")}</button>
+            </div>
+          </section>
         </aside>
       </div>
     </>

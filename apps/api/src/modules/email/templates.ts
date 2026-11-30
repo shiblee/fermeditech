@@ -264,6 +264,30 @@ export const EMAIL_TEMPLATES: Record<string, TemplateDef> = {
       body: "Dear {{firstName}},\n\nThe e-mail address of your Fermeditech account has been changed to {{newEmail}}. From now on you will receive messages at that address.\n\nIf you did not do this yourself, contact our customer service immediately: {{supportPhone}}.",
     },
   },
+  "privacy.verify": {
+    variables: ["reference", "typeLabel", "actionUrl"],
+    nl: {
+      subject: "Bevestig uw privacyverzoek {{reference}}",
+      body: "Beste heer, mevrouw,\n\nWe hebben een verzoek ontvangen ({{typeLabel}}) voor dit e-mailadres. Om uw gegevens te beschermen behandelen we het pas nadat u heeft bevestigd dat het van u komt.\n\nDeze link is 7 dagen geldig. Heeft u geen verzoek gedaan? Dan kunt u deze e-mail negeren.",
+      action: "Verzoek bevestigen",
+    },
+    en: {
+      subject: "Confirm your privacy request {{reference}}",
+      body: "Dear Sir or Madam,\n\nWe have received a request ({{typeLabel}}) for this e-mail address. To protect your data, we only handle it after you confirm that it comes from you.\n\nThis link is valid for 7 days. If you did not make a request, you can ignore this e-mail.",
+      action: "Confirm request",
+    },
+  },
+  "privacy.update": {
+    variables: ["reference", "typeLabel", "statusLabel", "resolution", "actionUrl"],
+    nl: {
+      subject: "Uw privacyverzoek {{reference}}: {{statusLabel}}",
+      body: "Beste heer, mevrouw,\n\nUw verzoek {{reference}} ({{typeLabel}}) heeft de status: {{statusLabel}}.\n\n{{resolution}}\n\nHeeft u vragen of bent u het niet eens met de afhandeling? Neem dan contact met ons op. U kunt ook een klacht indienen bij de Autoriteit Persoonsgegevens.",
+    },
+    en: {
+      subject: "Your privacy request {{reference}}: {{statusLabel}}",
+      body: "Dear Sir or Madam,\n\nYour request {{reference}} ({{typeLabel}}) has the status: {{statusLabel}}.\n\n{{resolution}}\n\nIf you have questions or disagree with how it was handled, please contact us. You may also lodge a complaint with the Dutch Data Protection Authority (Autoriteit Persoonsgegevens).",
+    },
+  },
 };
 
 export const REMINDER_KIND_LABEL: Record<string, { nl: string; en: string }> = {

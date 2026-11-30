@@ -1688,9 +1688,19 @@ model PrivacyRequest {
   status      String             // RECEIVED → IDENTITY_VERIFIED → IN_PROGRESS → COMPLETED | REJECTED
   dueAt       DateTime           @map("due_at") // statutory deadline (1 month)
   resolution  String?
+  name        String?
+  details     String?
+  locale      String             @default("nl")
+  source      String             @default("website") // website | portal | staff
+  verifyTokenHash String?        @unique @map("verify_token_hash")
+  verifiedAt  DateTime?          @map("verified_at")
+  exportKey   String?            @map("export_key") // private JSON export
+  handledBy   String?            @map("handled_by") @db.Uuid
+  completedAt DateTime?          @map("completed_at")
   createdAt   DateTime           @default(now()) @map("created_at")
   updatedAt   DateTime           @updatedAt @map("updated_at")
 
+  @@index([status, dueAt])
   @@map("privacy_requests")
 }
 
