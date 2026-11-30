@@ -15,7 +15,8 @@
     "assets:import": "tsx --env-file=.env prisma/seed/reference-assets.ts",
     "demo:catalogue": "tsx --env-file=.env prisma/seed/demo-catalogue.ts",
     "media": "tsx --env-file=.env src/scripts/media.ts",
-    "retention": "tsx --env-file=.env src/scripts/retention.ts"
+    "retention": "tsx --env-file=.env src/scripts/retention.ts",
+    "migrate:site": "tsx --env-file=.env src/scripts/migrate-site.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
