@@ -97,7 +97,7 @@ const FIELDS: Record<BlockType, FieldDef[]> = {
   featuredProducts: [
     { key: "title", label: "Heading", kind: "text", max: 120 },
     { key: "intro", label: "Introduction", kind: "textarea", max: 400 },
-    { key: "productIds", label: "Products (leave empty to show products marked \"featured\")", kind: "products" },
+    { key: "productIds", label: "Products (leave empty: products marked \"featured\", otherwise the first catalogue products)", kind: "products" },
     { key: "limit", label: "Maximum number of products", kind: "number", min: 1, max: 12 },
     { key: "showAllLink", label: "Show \"All products\" button", kind: "bool" },
   ],

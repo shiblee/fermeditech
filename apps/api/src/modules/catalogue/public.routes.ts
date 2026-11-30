@@ -271,8 +271,10 @@ publicCatalogueRouter.get(
     const locale = await localeOf(req.query.locale);
     const ids = String(req.query.ids ?? "").split(",").filter((x) => z.uuid().safeParse(x).success).slice(0, 12);
     const limit = z.coerce.number().int().min(1).max(12).default(6).parse(req.query.limit ?? 6);
-    const rows = await loadProducts({ ...liveProductWhere(locale), ...(ids.length ? { id: { in: ids } } : { isFeatured: true }) }, ids.length ? undefined : limit);
-    const ordered = ids.length ? ids.flatMap((id) => rows.filter((r) => r.id === id)) : rows.sort((a, b) => a.sortOrder - b.sortOrder);
+    let rows = await loadProducts({ ...liveProductWhere(locale), ...(ids.length ? { id: { in: ids } } : { isFeatured: true }) }, ids.length ? undefined : limit);
+    // No products chosen and none marked "featured": show the first live catalogue products instead.
+    if (!ids.length && rows.length === 0) rows = await loadProducts(liveProductWhere(locale), limit);
+    const ordered = ids.length ? ids.flatMap((id) => rows.filter((r) => r.id === id)) : rows.sort((a, b) => Number(b.isFeatured) - Number(a.isFeatured) || a.sortOrder - b.sortOrder);
     cache(res);
     res.json({ items: await cards(ordered, locale) });
   }),

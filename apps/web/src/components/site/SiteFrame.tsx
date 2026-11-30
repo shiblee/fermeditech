@@ -66,6 +66,7 @@ export function SiteFrame({ site, alternates, children }: { site: SiteData; alte
               <a className="btn btn-danger btn-sm btn-emergency" href={telHref(contact.emergencyPhone)}>
                 <Icon name="phone" />
                 <span className="label-long">{t("header.emergency")}</span>
+                <span className="label-short" aria-hidden="true">24/7</span>
                 <span className="visually-hidden">: {contact.emergencyPhone}</span>
               </a>
             ) : null}

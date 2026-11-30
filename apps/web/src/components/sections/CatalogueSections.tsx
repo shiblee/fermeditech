@@ -18,7 +18,7 @@ export async function FeaturedProducts({ data, site }: { data: { title: string; 
           </div>
           {data.showAllLink ? <a className="btn btn-secondary" href={`/${site.locale}/${listingSegment(site.locale)}`}>{t("catalogue.allProducts")}</a> : null}
         </div>
-        <ul className="product-grid product-grid-grid">
+        <ul className="product-grid product-grid-featured">
           {items.map((p) => <li key={p.id}><ProductCard p={p} t={t} /></li>)}
         </ul>
       </div>
