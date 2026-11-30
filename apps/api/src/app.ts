@@ -30,7 +30,7 @@ import { portalRouter } from "./modules/portal/routes.js";
 import { adminDevicesRouter } from "./modules/devices/admin.routes.js";
 import { publicDevicesRouter } from "./modules/devices/public.routes.js";
 import { adminCustomersRouter, adminOrganizationsRouter } from "./modules/customers/admin.routes.js";
-import { adminEmailLogsRouter } from "./modules/email/routes.js";
+import { adminEmailLogsRouter, adminEmailTemplatesRouter } from "./modules/email/routes.js";
 import { publicServiceRouter } from "./modules/services/public.routes.js";
 import { portalServiceRouter } from "./modules/services/portal.routes.js";
 import { adminServiceRouter, adminTechniciansRouter } from "./modules/services/admin.routes.js";
@@ -136,6 +136,7 @@ export function createApp() {
   admin.use("/customers", adminCustomersRouter);
   admin.use("/organizations", adminOrganizationsRouter);
   admin.use("/email-logs", adminEmailLogsRouter);
+  admin.use("/email-templates", adminEmailTemplatesRouter);
   admin.use("/service-requests", adminServiceRouter);
   admin.use("/technicians", adminTechniciansRouter);
   admin.use("/quotations", adminQuotationsRouter);

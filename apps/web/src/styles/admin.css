@@ -230,3 +230,5 @@ dialog::backdrop { background: rgb(10 37 64 / .5); }
 .planner-bar { position: absolute; top: 5px; bottom: 5px; border-radius: 6px; background: var(--color-primary); color: #fff; font-size: .75rem; font-weight: 600; padding: 4px 6px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-decoration: none; }
 .planner-bar.is-service { background: var(--color-danger); }
 .planner-bar:hover, .planner-bar:focus-visible { filter: brightness(1.1); z-index: 2; }
+
+.email-preview { border: 1px solid var(--color-border); border-radius: var(--radius-md); overflow: auto; max-height: 640px; background: #f3f6f8; }

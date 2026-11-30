@@ -13,7 +13,7 @@ function csrfToken(): string {
   return m ? decodeURIComponent(m[1]!) : "";
 }
 
-const PORTAL_PUBLIC = ["/portal/login", "/portal/register", "/portal/verify", "/portal/forgot-password", "/portal/reset-password", "/portal/invite"];
+const PORTAL_PUBLIC = ["/portal/login", "/portal/register", "/portal/verify", "/portal/forgot-password", "/portal/reset-password", "/portal/invite", "/portal/confirm-email"];
 
 export async function api<T = any>(path: string, init: { method?: string; body?: unknown; form?: FormData } = {}): Promise<T> {
   const method = init.method ?? (init.body !== undefined || init.form ? "POST" : "GET");
@@ -35,7 +35,7 @@ export async function api<T = any>(path: string, init: { method?: string; body?:
       // Portal pages handle EMAIL_UNVERIFIED themselves; an expired session goes back to the portal login.
       if (err.code === "UNAUTHENTICATED" && !PORTAL_PUBLIC.some((p) => location.pathname.startsWith(p))) location.href = `/portal/login?next=${encodeURIComponent(location.pathname)}`;
     } else if (typeof window !== "undefined" && (err.code === "UNAUTHENTICATED" || err.code === "MFA_REQUIRED" || err.code === "MFA_SETUP_REQUIRED")) {
-      if (!location.pathname.startsWith("/admin/login") && !location.pathname.startsWith("/admin/reset-password")) location.href = `/admin/login?next=${encodeURIComponent(location.pathname)}`;
+      if (!location.pathname.startsWith("/admin/login") && !location.pathname.startsWith("/admin/reset-password") && !location.pathname.startsWith("/admin/confirm-email")) location.href = `/admin/login?next=${encodeURIComponent(location.pathname)}`;
     }
     throw err;
   }

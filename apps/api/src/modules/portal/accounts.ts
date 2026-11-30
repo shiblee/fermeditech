@@ -18,21 +18,21 @@ import { passwordPolicy } from "../auth/routes.js";
 export const accountsRouter = Router();
 
 const HOUR = 3600_000;
-export const TOKEN_TTL = { EMAIL_VERIFY: 48 * HOUR, PASSWORD_RESET: 1 * HOUR, ORG_INVITE: 7 * 24 * HOUR } as const;
+export const TOKEN_TTL = { EMAIL_VERIFY: 48 * HOUR, PASSWORD_RESET: 1 * HOUR, ORG_INVITE: 7 * 24 * HOUR, EMAIL_CHANGE: 24 * HOUR } as const;
 type Purpose = keyof typeof TOKEN_TTL;
 
 const limiter = (limit: number) => rateLimit({ windowMs: 15 * 60_000, limit, standardHeaders: "draft-8", legacyHeaders: false, message: { error: { code: "RATE_LIMITED", message: "Too many attempts. Please try again later." } } });
 
 /** Issues a single-use token (only its hash is stored); earlier unused tokens for the same purpose are revoked. */
-export async function issueToken(db: Tx | typeof prisma, userId: string, purpose: Purpose) {
+export async function issueToken(db: Tx | typeof prisma, userId: string, purpose: Purpose, payload?: Record<string, string>) {
   const raw = randomToken();
   await db.authToken.updateMany({ where: { userId, purpose, usedAt: null }, data: { usedAt: new Date() } });
-  await db.authToken.create({ data: { userId, purpose, tokenHash: sha256(raw), expiresAt: new Date(Date.now() + TOKEN_TTL[purpose]) } });
+  await db.authToken.create({ data: { userId, purpose, tokenHash: sha256(raw), expiresAt: new Date(Date.now() + TOKEN_TTL[purpose]), payload: payload ?? undefined } });
   return raw;
 }
 
 /** Atomically consumes a token. Throws a uniform error for unknown, used or expired tokens. */
-async function consumeToken(tx: Tx, raw: string, purpose: Purpose) {
+export async function consumeToken(tx: Tx, raw: string, purpose: Purpose) {
   const t = await tx.authToken.findUnique({ where: { tokenHash: sha256(raw) } });
   const invalid = new AppError(400, "TOKEN_INVALID", "This link is invalid or has expired. Request a new one.");
   if (!t || t.purpose !== purpose || t.usedAt || t.expiresAt < new Date()) throw invalid;
@@ -205,5 +205,57 @@ accountsRouter.post(
     const { csrf } = await createSession(req, res, user.id, "CUSTOMER");
     await audit(req, "user.invite_accepted", "user", user.id);
     res.json({ ok: true, csrf });
+  }),
+);
+
+/* ───── E-mail address change: confirmed from the new address; the old address is warned ───── */
+
+accountsRouter.post(
+  "/email/change",
+  requireAuth,
+  limiter(5),
+  ah(async (req, res) => {
+    const { newEmail, password } = parseBody(z.object({ newEmail: z.email("Enter a valid e-mail address").max(200), password: z.string().min(1).max(200) }), req);
+    const email = newEmail.toLowerCase();
+    const user = await prisma.user.findUniqueOrThrow({ where: { id: req.auth!.user.id } });
+    if (!(await argon2.verify(user.passwordHash, password))) throw new AppError(401, "INVALID_CREDENTIALS", "Your password is incorrect");
+    if (email === user.email) throw new AppError(400, "BAD_REQUEST", "This is already your e-mail address");
+    // Do not reveal whether the address is in use: the confirmation simply fails later.
+    if (!(await prisma.user.findUnique({ where: { email } }))) {
+      const token = await issueToken(prisma, user.id, "EMAIL_CHANGE", { newEmail: email });
+      const base = user.type === "STAFF" ? `${env.WEB_ORIGIN}/admin/confirm-email` : portalLink("/confirm-email");
+      await queueEmail({ to: email, templateKey: "auth.email_change", locale: user.locale, relatedType: "user", relatedId: user.id, vars: { firstName: user.firstName, newEmail: email, actionUrl: `${base}?token=${token}` } });
+    }
+    await audit(req, "user.email_change_requested", "user", user.id);
+    res.json({ ok: true });
+  }),
+);
+
+accountsRouter.post(
+  "/email/confirm",
+  limiter(10),
+  ah(async (req, res) => {
+    const { token } = parseBody(z.object({ token: z.string().min(20).max(100) }), req);
+    const t = await prisma.authToken.findUnique({ where: { tokenHash: sha256(token) } });
+    const newEmail = (t?.payload as { newEmail?: string } | null)?.newEmail;
+    if (!t || !newEmail) throw new AppError(400, "TOKEN_INVALID", "This link is invalid or has expired. Request a new one.");
+    const result = await prisma.$transaction(async (tx) => {
+      const userId = await consumeToken(tx, token, "EMAIL_CHANGE");
+      if (await tx.user.findUnique({ where: { email: newEmail } })) throw new AppError(409, "EMAIL_TAKEN", "This e-mail address is already used by another account. Please contact customer service.");
+      const before = await tx.user.findUniqueOrThrow({ where: { id: userId }, include: { customer: true } });
+      await tx.user.update({ where: { id: userId }, data: { email: newEmail, emailVerifiedAt: new Date() } });
+      if (before.customer) {
+        const other = await tx.customer.findUnique({ where: { email: newEmail } });
+        if (other && other.id !== before.customer.id) throw new AppError(409, "EMAIL_TAKEN", "This e-mail address belongs to another customer record. Please contact customer service to merge them.");
+        await tx.customer.update({ where: { id: before.customer.id }, data: { email: newEmail } });
+      }
+      await tx.session.deleteMany({ where: { userId } }); // sign in again with the new address
+      return before;
+    });
+    const phone = (await getSettingsMap(["business.contact"]))["business.contact"]?.customerServicePhone ?? "";
+    await queueEmail({ to: result.email, templateKey: "auth.email_changed", locale: result.locale, relatedType: "user", relatedId: result.id, vars: { firstName: result.firstName, newEmail, supportPhone: phone } });
+    if (req.auth?.user.id === result.id) await destroySession(req, res);
+    await audit(req, "user.email_changed", "user", result.id, { from: result.email, to: newEmail });
+    res.json({ ok: true });
   }),
 );

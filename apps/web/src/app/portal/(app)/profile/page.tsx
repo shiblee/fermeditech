@@ -14,6 +14,7 @@ export default function ProfilePage() {
   const [pw, setPw] = useState({ currentPassword: "", newPassword: "" });
   const [error, setError] = useState("");
   const [pwError, setPwError] = useState("");
+  const [mail, setMail] = useState({ newEmail: "", password: "", sent: false, error: "" });
   useEffect(() => {
     api<Profile>("/portal/profile").then((r) => {
       setP(r);
@@ -42,7 +43,7 @@ export default function ProfilePage() {
               <TextField label={t("auth.lastName")} value={f.lastName} onChange={(lastName) => set({ lastName })} required />
               <TextField label={t("auth.phone")} type="tel" value={f.phone} onChange={(phone) => set({ phone })} />
             </div>
-            <p className="small muted">{t("profile.emailNote")}</p>
+
           </section>
           <section className="form-section">
             <h2>{t("profile.address")}</h2>
@@ -70,6 +71,18 @@ export default function ProfilePage() {
             <TextField label={t("auth.currentPassword")} type="password" value={pw.currentPassword} onChange={(currentPassword) => setPw({ ...pw, currentPassword })} />
             <TextField label={t("auth.newPassword")} type="password" value={pw.newPassword} onChange={(newPassword) => setPw({ ...pw, newPassword })} hint={t("auth.passwordHint")} />
             <button className="btn btn-secondary" disabled={!pw.currentPassword || pw.newPassword.length < 12}>{t("profile.password")}</button>
+          </form>
+          <form className="card" onSubmit={async (e) => {
+            e.preventDefault();
+            try { await api("/auth/email/change", { body: { newEmail: mail.newEmail, password: mail.password } }); setMail({ newEmail: mail.newEmail, password: "", sent: true, error: "" }); }
+            catch (err) { setMail({ ...mail, error: errorText(err) }); }
+          }}>
+            <h2>{t("profile.changeEmail")}</h2>
+            {mail.sent ? <Alert tone="success">{t("profile.changeEmailSent", { email: mail.newEmail })}</Alert> : null}
+            {mail.error ? <Alert tone="danger">{mail.error}</Alert> : null}
+            <TextField label={t("profile.newEmail")} type="email" value={mail.newEmail} onChange={(newEmail) => setMail({ ...mail, newEmail, sent: false })} />
+            <TextField label={t("auth.currentPassword")} type="password" value={mail.password} onChange={(password) => setMail({ ...mail, password })} />
+            <button className="btn btn-secondary" disabled={!mail.newEmail || !mail.password}>{t("profile.changeEmail")}</button>
           </form>
           <section className="card"><h2>{t("profile.privacy")}</h2><p className="small">{t("profile.privacyText")}</p></section>
         </aside>

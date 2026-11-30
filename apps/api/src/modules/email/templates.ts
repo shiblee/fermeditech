@@ -240,6 +240,30 @@ export const EMAIL_TEMPLATES: Record<string, TemplateDef> = {
       action: "View your trainings",
     },
   },
+  "auth.email_change": {
+    variables: ["firstName", "newEmail", "actionUrl"],
+    nl: {
+      subject: "Bevestig uw nieuwe e-mailadres",
+      body: "Beste {{firstName}},\n\nU heeft gevraagd om {{newEmail}} te gebruiken voor uw Fermeditech-account. Bevestig dit adres om de wijziging door te voeren.\n\nDeze link is 24 uur geldig. Heeft u dit niet gevraagd? Dan kunt u deze e-mail negeren.",
+      action: "E-mailadres bevestigen",
+    },
+    en: {
+      subject: "Confirm your new e-mail address",
+      body: "Dear {{firstName}},\n\nYou asked to use {{newEmail}} for your Fermeditech account. Confirm this address to complete the change.\n\nThis link is valid for 24 hours. If you did not ask for this, you can ignore this e-mail.",
+      action: "Confirm e-mail address",
+    },
+  },
+  "auth.email_changed": {
+    variables: ["firstName", "newEmail", "supportPhone"],
+    nl: {
+      subject: "Het e-mailadres van uw account is gewijzigd",
+      body: "Beste {{firstName}},\n\nHet e-mailadres van uw Fermeditech-account is gewijzigd in {{newEmail}}. Vanaf nu ontvangt u berichten op dat adres.\n\nHeeft u dit niet zelf gedaan? Neem dan direct contact op met onze klantenservice: {{supportPhone}}.",
+    },
+    en: {
+      subject: "The e-mail address of your account has changed",
+      body: "Dear {{firstName}},\n\nThe e-mail address of your Fermeditech account has been changed to {{newEmail}}. From now on you will receive messages at that address.\n\nIf you did not do this yourself, contact our customer service immediately: {{supportPhone}}.",
+    },
+  },
 };
 
 export const REMINDER_KIND_LABEL: Record<string, { nl: string; en: string }> = {

@@ -45,11 +45,12 @@ const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", 
 const fill = (tpl: string, vars: Record<string, string>, esc: (s: string) => string) =>
   tpl.replace(/\{\{\s*(\w+)\s*\}\}/g, (_, k: string) => esc(vars[k] ?? ""));
 
-export async function renderEmail(templateKey: string, locale: string, vars: Record<string, string>): Promise<RenderedEmail> {
+/** Renders a template. `draft` renders unsaved editor content (preview) instead of the stored version. */
+export async function renderEmail(templateKey: string, locale: string, vars: Record<string, string>, draft?: { subject: string; bodyText: string }): Promise<RenderedEmail> {
   const def = EMAIL_TEMPLATES[templateKey];
   if (!def) throw new Error(`Unknown e-mail template ${templateKey}`);
   const lang = locale === "en" ? "en" : "nl";
-  const override = await prisma.emailTemplateTranslation.findFirst({ where: { locale: lang, template: { key: templateKey } } });
+  const override = draft ? { ...draft, bodyHtml: "" } : await prisma.emailTemplateTranslation.findFirst({ where: { locale: lang, template: { key: templateKey } } });
   const settings = await getSettingsMap(["general.company", "business.contact", "general.address", "branding.colors"]);
   const company = settings["general.company"]?.name ?? "Fermeditech";
   const contact = settings["business.contact"] ?? {};
@@ -65,7 +66,8 @@ export async function renderEmail(templateKey: string, locale: string, vars: Rec
     : `${company} · Customer service ${contact.customerServicePhone ?? ""} · 24/7 breakdown service ${contact.emergencyPhone ?? ""}`;
   const text = [fill(bodyText, vars, (s) => s), action ? `${action.label}: ${action.url}` : "", `—\n${footer}`].filter(Boolean).join("\n\n");
 
-  const paragraphs = fill(bodyText, vars, escapeHtml).split(/\n{2,}/).map((p) => `<p style="margin:0 0 16px">${p.replace(/\n/g, "<br>")}</p>`).join("");
+  // Template text is escaped as well as the variables: templates are editable by staff.
+  const paragraphs = fill(escapeHtml(bodyText), vars, escapeHtml).split(/\n{2,}/).map((p) => `<p style="margin:0 0 16px">${p.replace(/\n/g, "<br>")}</p>`).join("");
   const button = action
     ? `<p style="margin:24px 0"><a href="${escapeHtml(action.url)}" style="background:${primary};color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:600;display:inline-block">${escapeHtml(action.label)}</a></p><p style="margin:0 0 16px;font-size:13px;color:#4b5563">${lang === "nl" ? "Werkt de knop niet? Kopieer deze link:" : "Button not working? Copy this link:"}<br><span style="word-break:break-all">${escapeHtml(action.url)}</span></p>`
     : "";
