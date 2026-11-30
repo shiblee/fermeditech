@@ -78,3 +78,12 @@ describe("slugs", () => {
     expect(SLUG_PATTERN.test("../etc")).toBe(false);
   });
 });
+
+import { computeTotals as quoteTotals } from "./quotes";
+describe("quotation totals", () => {
+  it("rounds discount and VAT per line", () => {
+    const t = quoteTotals([{ quantity: 3, unitPriceCents: 333, vatRateBp: 2100, discountBp: 1250 }]);
+    expect(t.subtotalCents).toBe(999 - 125);
+    expect(t.vatCents).toBe(Math.round(874 * 0.21));
+  });
+});

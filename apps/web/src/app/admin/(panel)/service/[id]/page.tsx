@@ -5,6 +5,8 @@ import { Alert, Checkbox, Dialog, fmtDate, SelectField, SkeletonRows, TextField,
 import { eur, PRIORITY_TONE, SERVICE_ACTION, SERVICE_STATUS_LABEL, SERVICE_STATUS_TONE, SERVICE_TYPE_LABEL } from "@/components/admin/service-labels";
 import { MNT_LABEL, TONE } from "@/components/admin/device-labels";
 import { Icon } from "@/components/Icon";
+import { useCan } from "@/components/admin/AdminShell";
+import { NewQuotationDialog } from "@/components/admin/NewQuotationDialog";
 
 interface Check { item: string; done: boolean; note: string }
 interface Part { name: string; quantity: number; partNumber: string }
@@ -46,6 +48,8 @@ export default function ServiceDetail({ params }: { params: Promise<{ id: string
   const [replacement, setReplacement] = useState<{ units: { id: string; serialNumber: string; product: string; warehouse: string | null; sameModel: boolean }[]; unitId: string; until: string }>({ units: [], unitId: "", until: "" });
   const [appt, setAppt] = useState<{ open: boolean; start: string; duration: string; notes: string; notify: boolean }>({ open: false, start: "", duration: "120", notes: "", notify: true });
   const [message, setMessage] = useState({ text: "", notify: false });
+  const [quoting, setQuoting] = useState(false);
+  const can = useCan();
 
   const load = useCallback(async () => {
     const r = await api<Detail>(`/admin/service-requests/${id}`);
@@ -206,6 +210,13 @@ export default function ServiceDetail({ params }: { params: Promise<{ id: string
             </section>
           ) : null}
 
+          {can("quotations.create") && !["COMPLETED", "CLOSED", "CANCELLED", "RESOLVED"].includes(d.status) ? (
+            <section className="card">
+              <h2>Quotation</h2>
+              <p className="small muted">Prepare a price for the customer. The request moves to “Quotation” and, once sent, to “Customer approval”.</p>
+              <div className="btn-row"><button className="btn btn-secondary btn-sm" onClick={() => setQuoting(true)}>Create quotation</button><a className="btn btn-ghost btn-sm" href={`/admin/quotations?q=${encodeURIComponent(d.customer.email)}`}>Customer’s quotations</a></div>
+            </section>
+          ) : null}
           <section className="card">
             <h2>Customer</h2>
             <p style={{ margin: 0 }}><a href={`/admin/customers/${d.customer.id}`}><strong>{d.customer.name}</strong></a>{d.device?.organization ? <><br /><a href={`/admin/organizations/${d.device.organization.id}`}>{d.device.organization.name}</a></> : null}</p>
@@ -285,6 +296,8 @@ export default function ServiceDetail({ params }: { params: Promise<{ id: string
         <TextField label={["CANCELLED", "ESCALATED", "REOPENED"].includes(action ?? "") ? "Reason (required)" : "Note"} value={note} onChange={setNote} multiline rows={3} max={2000} />
         <Checkbox label={`Inform the customer by e-mail${d.customer.userId ? " and in the portal" : ""}`} checked={notify} onChange={setNotify} hint="The note is included in the message." />
       </Dialog>
+
+      {quoting ? <NewQuotationDialog open onClose={() => setQuoting(false)} preset={{ customerId: d.customer.id, customerName: d.customer.name, sourceType: "SERVICE", sourceId: d.id }} /> : null}
 
       <Dialog open={appt.open} onClose={() => setAppt({ ...appt, open: false })} title={openAppts.length ? "Reschedule appointment" : "Plan appointment"}
         footer={<><button className="btn btn-secondary" onClick={() => setAppt({ ...appt, open: false })}>Cancel</button><button className="btn btn-primary" onClick={async () => {

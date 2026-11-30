@@ -116,6 +116,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
     { href: "/portal", label: t("nav.overview"), icon: "home" },
     { href: "/portal/devices", label: t("nav.devices"), icon: "device" },
     { href: "/portal/service", label: t("nav.service"), icon: "wrench" },
+    { href: "/portal/quotations", label: t("nav.quotations"), icon: "clipboard" },
     ...orgs.map((o) => ({ href: `/portal/organizations/${o.id}`, label: orgs.length > 1 ? o.name : t("nav.organizations"), icon: "building" })),
     { href: "/portal/notifications", label: t("nav.notifications"), icon: "bell", count: info.unreadNotifications },
     { href: "/portal/profile", label: t("nav.profile"), icon: "user" },

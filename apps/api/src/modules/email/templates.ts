@@ -149,6 +149,32 @@ export const EMAIL_TEMPLATES: Record<string, TemplateDef> = {
       action: "View the request",
     },
   },
+  "quotation.sent": {
+    variables: ["firstName", "reference", "title", "total", "validUntil", "actionUrl"],
+    nl: {
+      subject: "Offerte {{reference}}: {{title}}",
+      body: "Beste {{firstName}},\n\nHierbij ontvangt u onze offerte {{reference}} ({{title}}) voor een totaalbedrag van {{total}} inclusief btw. De offerte is geldig tot {{validUntil}}.\n\nU kunt de offerte online bekijken, downloaden als pdf en direct akkoord geven. Heeft u vragen? Neem gerust contact met ons op.",
+      action: "Offerte bekijken",
+    },
+    en: {
+      subject: "Quotation {{reference}}: {{title}}",
+      body: "Dear {{firstName}},\n\nPlease find our quotation {{reference}} ({{title}}) for a total of {{total}} including VAT. The quotation is valid until {{validUntil}}.\n\nYou can view it online, download it as a PDF and accept it right away. If you have any questions, please contact us.",
+      action: "View quotation",
+    },
+  },
+  "quotation.decided": {
+    variables: ["firstName", "reference", "customerName", "decision", "note", "actionUrl"],
+    nl: {
+      subject: "Offerte {{reference}} {{decision}} door {{customerName}}",
+      body: "Hallo {{firstName}},\n\n{{customerName}} heeft offerte {{reference}} {{decision}}.\n\n{{note}}",
+      action: "Open de offerte",
+    },
+    en: {
+      subject: "Quotation {{reference}} {{decision}} by {{customerName}}",
+      body: "Hello {{firstName}},\n\n{{customerName}} has {{decision}} quotation {{reference}}.\n\n{{note}}",
+      action: "Open the quotation",
+    },
+  },
 };
 
 export const REMINDER_KIND_LABEL: Record<string, { nl: string; en: string }> = {

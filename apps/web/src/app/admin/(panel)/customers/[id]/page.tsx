@@ -4,6 +4,7 @@ import { api, errorText } from "@/lib/admin-api";
 import { useCan } from "@/components/admin/AdminShell";
 import { Alert, fmtDate, SelectField, SkeletonRows, TextField, useToast } from "@/components/admin/ui";
 import { MNT_LABEL, REG_LABEL, TONE } from "@/components/admin/device-labels";
+import { NewQuotationDialog } from "@/components/admin/NewQuotationDialog";
 
 interface C {
   id: string; name: string; email: string; phone: string | null; street: string | null; postalCode: string | null; city: string | null; country: string | null; preferredLocale: string; notes: string | null; createdAt: string;
@@ -19,6 +20,7 @@ export default function CustomerDetail({ params }: { params: Promise<{ id: strin
   const [c, setC] = useState<C | null>(null);
   const [f, setF] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
+  const [quoting, setQuoting] = useState(false);
   const load = useCallback(async () => {
     const r = await api<C>(`/admin/customers/${id}`);
     setC(r);
@@ -33,7 +35,13 @@ export default function CustomerDetail({ params }: { params: Promise<{ id: strin
     <>
       <div className="page-header">
         <div><p className="small"><a href="/admin/customers">← All customers</a></p><h1>{c.name}</h1><p><a href={`mailto:${c.email}`}>{c.email}</a> · customer since {fmtDate(c.createdAt)}</p></div>
+        <div className="btn-row">
+          {can("service_requests.create") ? <a className="btn btn-secondary" href="/admin/service/new">New service request</a> : null}
+          {can("quotations.create") ? <button className="btn btn-secondary" onClick={() => setQuoting(true)}>New quotation</button> : null}
+          {can("quotations.view") ? <a className="btn btn-ghost" href={`/admin/quotations?q=${encodeURIComponent(c.email)}`}>Quotations</a> : null}
+        </div>
       </div>
+      {quoting ? <NewQuotationDialog open onClose={() => setQuoting(false)} preset={{ customerId: c.id, customerName: c.name }} /> : null}
       {error ? <Alert tone="danger">{error}</Alert> : null}
       <div className="split">
         <div>

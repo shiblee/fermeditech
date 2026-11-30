@@ -18,9 +18,9 @@ export default function Notifications() {
   const text = (n: N) => {
     const key = `notif.${n.kind}` as PortalKey;
     const status = n.payload.status ? t(`svc.status.${n.payload.status}` as PortalKey) : "";
-    return t(key, { device: n.payload.deviceName ?? "", note: n.payload.note ?? "", date: n.payload.dueDate ?? n.payload.dueAt ?? "", org: n.payload.organizationName ?? "", ref: n.payload.reference ?? "", status, when: n.payload.when ?? "" }).replace(/\.\s*$/, ".");
+    return t(key, { device: n.payload.deviceName ?? "", note: n.payload.note ?? "", date: n.payload.dueDate ?? n.payload.dueAt ?? "", org: n.payload.organizationName ?? "", ref: n.payload.reference ?? "", status, when: n.payload.when ?? "", title: n.payload.title ?? "" }).replace(/\.\s*$/, ".");
   };
-  const href = (n: N) => (n.payload.serviceRequestId ? `/portal/service/${n.payload.serviceRequestId}` : n.payload.deviceId ? `/portal/devices/${n.payload.deviceId}` : n.payload.organizationId ? `/portal/organizations/${n.payload.organizationId}` : undefined);
+  const href = (n: N) => (n.payload.quotationId ? `/portal/quotations/${n.payload.quotationId}` : n.payload.serviceRequestId ? `/portal/service/${n.payload.serviceRequestId}` : n.payload.deviceId ? `/portal/devices/${n.payload.deviceId}` : n.payload.organizationId ? `/portal/organizations/${n.payload.organizationId}` : undefined);
   return (
     <>
       <div className="page-header">

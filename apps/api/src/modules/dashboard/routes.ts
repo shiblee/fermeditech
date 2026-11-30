@@ -70,6 +70,15 @@ adminDashboardRouter.get(
       ]);
       widgets.service = { openBreakdowns: breakdowns, openRequests: service, unassigned, appointmentsToday: today };
     }
+    if (can(req, "quotations.view")) {
+      const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+      const [awaitingApproval, sent, accepted] = await Promise.all([
+        prisma.quotation.count({ where: { status: "PENDING_APPROVAL" } }),
+        prisma.quotation.count({ where: { status: "SENT" } }),
+        prisma.quotation.aggregate({ where: { status: "ACCEPTED", decidedAt: { gte: monthStart } }, _sum: { totalCents: true }, _count: true }),
+      ]);
+      widgets.quotations = { awaitingApproval, sent, acceptedThisMonth: accepted._count, acceptedThisMonthCents: accepted._sum.totalCents ?? 0 };
+    }
     if (can(req, "customers.view")) {
       const [customers, portalAccounts, organizations] = await Promise.all([
         prisma.customer.count({ where: { anonymizedAt: null } }),

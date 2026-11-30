@@ -13,6 +13,7 @@ interface Dash {
     devices?: { pendingRegistrations: number; awaitingCustomer: number; maintenanceDue: number; active: number };
     customers?: { customers: number; portalAccounts: number; organizations: number };
     email?: { failed: number };
+    quotations?: { awaitingApproval: number; sent: number; acceptedThisMonth: number; acceptedThisMonthCents: number };
     service?: { openBreakdowns: number; openRequests: number; unassigned: number; appointmentsToday: number };
     users?: { staff: number; active: number; withoutMfa: number };
     recentActivity?: { id: number; action: string; entityType: string; entityId: string; createdAt: string; actor: { firstName: string; lastName: string } | null }[];
@@ -50,6 +51,9 @@ export default function DashboardPage() {
           {w.service && w.service.unassigned > 0 ? (
             <Alert tone="warning">{w.service.unassigned} new request{w.service.unassigned === 1 ? "" : "s"} without a technician. <a href="/admin/service?technician=none">Assign</a></Alert>
           ) : null}
+          {w.quotations && w.quotations.awaitingApproval > 0 && me.permissions.includes("quotations.approve") ? (
+            <Alert tone="warning">{w.quotations.awaitingApproval} quotation{w.quotations.awaitingApproval === 1 ? "" : "s"} waiting for your approval. <a href="/admin/quotations?status=PENDING_APPROVAL">Review</a></Alert>
+          ) : null}
           {w.devices && w.devices.pendingRegistrations > 0 ? (
             <Alert tone="info">{w.devices.pendingRegistrations} device registration{w.devices.pendingRegistrations === 1 ? "" : "s"} waiting for verification. <a href="/admin/devices?registration=SUBMITTED">Open queue</a></Alert>
           ) : null}
@@ -62,6 +66,7 @@ export default function DashboardPage() {
           <div className="grid grid-4" style={{ marginBottom: 16 }}>
             {w.inquiries ? <a href="/admin/inquiries" className="card kpi" style={{ textDecoration: "none" }}><span className="value">{w.inquiries.open}</span><span className="label">Open inquiries ({w.inquiries.new} new)</span></a> : null}
             {w.service ? <a href="/admin/service" className="card kpi" style={{ textDecoration: "none" }}><span className="value">{w.service.openRequests + w.service.openBreakdowns}</span><span className="label">Open service requests · {w.service.appointmentsToday} appointment{w.service.appointmentsToday === 1 ? "" : "s"} today</span></a> : null}
+            {w.quotations ? <a href="/admin/quotations?status=SENT" className="card kpi" style={{ textDecoration: "none" }}><span className="value">{w.quotations.sent}</span><span className="label">Quotations awaiting the customer · {w.quotations.acceptedThisMonth} accepted this month ({new Intl.NumberFormat("nl-NL", { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(w.quotations.acceptedThisMonthCents / 100)})</span></a> : null}
             {w.devices ? <a href="/admin/devices?operational=ACTIVE" className="card kpi" style={{ textDecoration: "none" }}><span className="value">{w.devices.active}</span><span className="label">Active customer devices</span></a> : null}
             {w.devices ? <a href="/admin/devices?maintenance=MAINTENANCE_DUE" className="card kpi" style={{ textDecoration: "none" }}><span className="value">{w.devices.maintenanceDue}</span><span className="label">Devices due for maintenance</span></a> : null}
             {w.customers ? <a href="/admin/customers?account=yes" className="card kpi" style={{ textDecoration: "none" }}><span className="value">{w.customers.portalAccounts}</span><span className="label">Portal accounts · {w.customers.organizations} organizations</span></a> : null}

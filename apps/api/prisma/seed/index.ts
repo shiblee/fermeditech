@@ -76,6 +76,13 @@ async function seedSettings() {
       trainingBookings: false, blog: false, onlinePayments: false, aiAssistance: false, newsletter: false, analytics: false,
     },
     social: { facebook: "", twitter: "", youtube: "", linkedin: "", instagram: "" },
+    "business.quotations": {
+      validityDays: 30,
+      vatRates: [{ label: "21 %", bp: 2100 }, { label: "9 %", bp: 900 }, { label: "0 % / vrijgesteld", bp: 0 }],
+      defaultVatBp: 2100,
+      termsNl: "Op deze offerte zijn onze algemene voorwaarden van toepassing. Prijzen zijn in euro's.",
+      termsEn: "Our general terms and conditions apply to this quotation. Prices are in euros.",
+    },
   };
   for (const [key, value] of Object.entries(values)) {
     await prisma.setting.upsert({ where: { key }, create: { key, group: key.split(".")[0]!, value: value as object, isPublic: true }, update: {} });

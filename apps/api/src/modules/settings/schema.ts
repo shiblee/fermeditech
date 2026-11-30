@@ -56,6 +56,15 @@ export const SETTING_SCHEMAS = {
     newsletter: z.boolean(),
     analytics: z.boolean(),
   }),
+  "business.quotations": z.object({
+    /** Days a quotation stays valid (open question Q8 — confirm with the client). */
+    validityDays: z.number().int().min(1).max(365),
+    /** VAT rates offered on quotation lines, in basis points (2100 = 21 %). Confirm medical-aid rates with the accountant (D4). */
+    vatRates: z.array(z.object({ label: z.string().trim().min(1).max(40), bp: z.number().int().min(0).max(10_000) })).min(1).max(8),
+    defaultVatBp: z.number().int().min(0).max(10_000),
+    termsNl: z.string().trim().max(2000),
+    termsEn: z.string().trim().max(2000),
+  }),
   "general.location": z.object({
     lat: z.number().min(-90).max(90),
     lng: z.number().min(-180).max(180),

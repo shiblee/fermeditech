@@ -1167,11 +1167,26 @@ model Quotation {
   totalCents  Int             @map("total_cents")
   approvedBy  String?         @map("approved_by") @db.Uuid
   pdfMediaId  String?         @map("pdf_media_id") @db.Uuid
+  pdfKey      String?         @map("pdf_key") // private storage key of the PDF frozen when sent
+  version     Int             @default(1)
+  parentId    String?         @map("parent_id") @db.Uuid // previous version when revised
+  title       String          @default("")
+  introText   String?         @map("intro_text")
+  internalNote String?        @map("internal_note")
+  publicToken String?         @unique @map("public_token") // link for customers without a portal account
+  createdBy   String?         @map("created_by") @db.Uuid
+  sentAt      DateTime?       @map("sent_at")
+  decidedAt   DateTime?       @map("decided_at")
+  decisionName String?        @map("decision_name") // who accepted/declined (typed name)
+  decisionNote String?        @map("decision_note")
   locale      String          @default("nl")
   createdAt   DateTime        @default(now()) @map("created_at")
   updatedAt   DateTime        @updatedAt @map("updated_at")
   items       QuotationItem[]
 
+  @@index([customerId])
+  @@index([status, validUntil])
+  @@index([sourceType, sourceId])
   @@map("quotations")
 }
 
@@ -1184,6 +1199,8 @@ model QuotationItem {
   quantity      Int
   unitPriceCents Int      @map("unit_price_cents")
   vatRateBp     Int       @map("vat_rate_bp") // basis points, e.g. 2100 = 21 %
+  unit          String    @default("PIECE") // PIECE | HOUR | DAY | WEEK | MONTH
+  discountBp    Int       @default(0) @map("discount_bp")
   sortOrder     Int       @default(0) @map("sort_order")
 
   @@map("quotation_items")

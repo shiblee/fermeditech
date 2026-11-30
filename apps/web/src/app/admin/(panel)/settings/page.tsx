@@ -9,8 +9,8 @@ type Values = Record<string, any>;
 
 const FEATURES: { key: string; label: string; hint: string; available: boolean }[] = [
   { key: "comingSoon", label: "Coming Soon mode", hint: "Visitors see a holding page with emergency contact details. Signed-in staff still see the full site.", available: true },
-  { key: "customerRegistration", label: "Customer registration", hint: "Customer portal (phase 4).", available: false },
-  { key: "deviceRegistration", label: "Device registration", hint: "Phase 4.", available: false },
+  { key: "customerRegistration", label: "Customer registration", hint: "Anyone can create a customer portal account (with e-mail verification). Off: only invited customers get access.", available: true },
+  { key: "deviceRegistration", label: "Device registration", hint: "Portal customers can register their own devices for verification.", available: true },
   { key: "rentalInquiries", label: "Rental inquiries", hint: "Phase 5.", available: false },
   { key: "holidayDelivery", label: "Holiday delivery requests", hint: "Online request form (phase 5).", available: false },
   { key: "trainingBookings", label: "Training bookings", hint: "Phase 5.", available: false },
@@ -82,7 +82,7 @@ export default function SettingsPage() {
       </div>
       <Tabs label="Settings groups" active={tab} onChange={setTab} tabs={[
         { id: "company", label: "Company" }, { id: "contact", label: "Contact" }, { id: "texts", label: "Texts (per language)" },
-        { id: "branding", label: "Branding" }, { id: "features", label: "Features" }, { id: "social", label: "Social media" },
+        { id: "branding", label: "Branding" }, { id: "features", label: "Features" }, { id: "quotations", label: "Quotations" }, { id: "social", label: "Social media" },
       ]} />
       {error ? <Alert tone="danger">{error}</Alert> : null}
 
@@ -211,6 +211,35 @@ export default function SettingsPage() {
             </fieldset>
           </section>
         ) : null}
+
+        {tab === "quotations" ? (() => {
+          const qv = values["business.quotations"] ?? { validityDays: 30, vatRates: [{ label: "21 %", bp: 2100 }], defaultVatBp: 2100, termsNl: "", termsEn: "" };
+          const rates = qv.vatRates as { label: string; bp: number }[];
+          const setQ = (patch: Record<string, unknown>) => setValues({ ...values, "business.quotations": { ...qv, ...patch } });
+          return (
+            <section className="card">
+              <div className="card-head"><h2>Quotations</h2><SaveBtn k="business.quotations" /></div>
+              <Alert tone="info">Confirm the VAT treatment of medical aids with the accountant (decision D4) and the standard validity period (open question Q8).</Alert>
+              <div className="grid grid-2">
+                <TextField label="Valid for (days)" type="number" value={String(qv.validityDays)} onChange={(v) => setQ({ validityDays: Math.max(1, Number(v) || 1) })} />
+                <div className="field"><label htmlFor="dvat">Default VAT rate</label><select id="dvat" value={qv.defaultVatBp} onChange={(e) => setQ({ defaultVatBp: Number(e.target.value) })}>{rates.map((r) => <option key={r.bp} value={r.bp}>{r.label}</option>)}</select></div>
+              </div>
+              <h3>VAT rates offered on quotation lines</h3>
+              {rates.map((r, i) => (
+                <div key={i} className="grid" style={{ gridTemplateColumns: "1fr 160px auto", gap: 8, marginBottom: 6 }}>
+                  <input type="text" aria-label="Label" value={r.label} onChange={(e) => setQ({ vatRates: rates.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)) })} />
+                  <input type="number" aria-label="Percentage" step="0.01" min={0} max={100} value={r.bp / 100} onChange={(e) => setQ({ vatRates: rates.map((x, j) => (j === i ? { ...x, bp: Math.round(Number(e.target.value) * 100) } : x)) })} />
+                  <button type="button" className="btn btn-ghost btn-sm" disabled={rates.length <= 1} onClick={() => setQ({ vatRates: rates.filter((_, j) => j !== i) })}>Remove</button>
+                </div>
+              ))}
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setQ({ vatRates: [...rates, { label: "New rate", bp: 0 }] })}>Add rate</button>
+              <div className="grid grid-2" style={{ marginTop: 16 }}>
+                <TextField label="Terms on the quotation (Dutch)" value={qv.termsNl} onChange={(termsNl) => setQ({ termsNl })} multiline rows={4} max={2000} />
+                <TextField label="Terms on the quotation (English)" value={qv.termsEn} onChange={(termsEn) => setQ({ termsEn })} multiline rows={4} max={2000} />
+              </div>
+            </section>
+          );
+        })() : null}
 
         {tab === "social" ? (
           <section className="card">
