@@ -1,6 +1,7 @@
 import type { SiteData } from "@/lib/types";
 import { getPartners } from "@/lib/server-api";
 import { telHref, tr } from "@/lib/format";
+import { ServiceRequestForm } from "./ServiceRequestForm";
 import { ContactForm } from "./ContactForm";
 import { MapEmbed } from "./MapEmbed";
 import { PartnerLogos } from "./Partners";
@@ -18,6 +19,27 @@ export function ContactFormSection({ data, site }: { data: { title: string; intr
           labels={pick(site.strings, ["form."])}
           locale={site.locale}
           inquiryType={data.inquiryType}
+          privacyHref={site.systemPaths.privacy}
+          emergencyPhone={phone || undefined}
+          emergencyHref={phone ? telHref(phone) : undefined}
+          title={data.title}
+          intro={data.intro}
+        />
+      </div>
+    </section>
+  );
+}
+
+export function ServiceRequestSection({ data, site }: { data: { title: string; intro: string; defaultType: string; showTypeChoice: boolean }; site: SiteData }) {
+  const phone = site.settings.contact.emergencyPhone;
+  return (
+    <section className="section-tight" id="service-aanvragen">
+      <div className="container">
+        <ServiceRequestForm
+          labels={pick(site.strings, ["form.", "svc."])}
+          locale={site.locale}
+          defaultType={data.defaultType}
+          showTypeChoice={data.showTypeChoice}
           privacyHref={site.systemPaths.privacy}
           emergencyPhone={phone || undefined}
           emergencyHref={phone ? telHref(phone) : undefined}

@@ -56,3 +56,9 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
     error: { code: "INTERNAL", message: "An unexpected error occurred", ...(isProd ? {} : { debug: String(err) }) },
   });
 };
+
+/** True when PostgreSQL rejected an equipment reservation because it overlaps another (exclusion constraint). */
+export function isReservationOverlap(e: unknown): boolean {
+  const text = `${(e as { message?: string })?.message ?? ""} ${JSON.stringify((e as { meta?: unknown })?.meta ?? {})} ${String((e as { cause?: unknown })?.cause ?? "")}`;
+  return text.includes("equipment_reservations_no_overlap") || text.includes("23P01");
+}

@@ -54,6 +54,7 @@ export default function DeviceDetail({ params }: { params: Promise<{ id: string 
         </div>
         <div className="btn-row">
           {d.canEdit ? <a className="btn btn-primary" href={`/portal/devices/${id}/edit`}><Icon name="edit" />{t("common.edit")}</a> : null}
+          {d.registrationStatus === "APPROVED" ? <a className="btn btn-secondary" href={`/portal/service/new?deviceId=${id}`}><Icon name="wrench" />{t("svc.new")}</a> : null}
           {info.contact.emergencyPhone && d.registrationStatus === "APPROVED" ? <a className="btn btn-danger" href={tel(info.contact.emergencyPhone)}><Icon name="phone" />{t("devices.reportProblem")}</a> : null}
         </div>
       </div>

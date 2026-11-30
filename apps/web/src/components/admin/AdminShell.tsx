@@ -27,6 +27,13 @@ const NAV: { group: string; items: { href: string; label: string; icon: string; 
     ],
   },
   {
+    group: "Service",
+    items: [
+      { href: "/admin/service", label: "Service & breakdowns", icon: "wrench", perm: "service_requests.view" },
+      { href: "/admin/technicians", label: "Technicians", icon: "users", perm: "technicians.view" },
+    ],
+  },
+  {
     group: "Customers",
     items: [
       { href: "/admin/inquiries", label: "Inquiries", icon: "mail", perm: "inquiries.view" },

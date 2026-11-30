@@ -113,6 +113,15 @@ const FIELDS: Record<BlockType, FieldDef[]> = {
       { value: "RENTAL", label: "Rental" }, { value: "MAINTENANCE", label: "Maintenance" }, { value: "TRAINING", label: "Training" }, { value: "CONSULTATION", label: "Consultation / advice" },
     ] },
   ],
+  serviceRequestForm: [
+    { key: "title", label: "Heading", kind: "text", max: 120 },
+    { key: "intro", label: "Introduction", kind: "textarea", max: 600 },
+    { key: "defaultType", label: "Pre-selected request type", kind: "select", options: [
+      { value: "MAINTENANCE", label: "Maintenance" }, { value: "REPAIR", label: "Repair" }, { value: "BREAKDOWN", label: "Breakdown (24/7)" },
+      { value: "INSPECTION", label: "Inspection" }, { value: "INSTALLATION", label: "Installation" },
+    ] },
+    { key: "showTypeChoice", label: "Let the visitor choose the request type", kind: "bool" },
+  ],
   map: [
     { key: "title", label: "Heading", kind: "text", max: 120 },
     { key: "intro", label: "Introduction", kind: "textarea", max: 400 },

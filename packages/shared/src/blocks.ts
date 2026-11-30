@@ -87,6 +87,12 @@ export const blockSchemas = {
     intro: text(600).default(""),
     inquiryType: z.enum(["CONTACT", "PRODUCT_INFO", "SALES_QUOTE", "RENTAL", "MAINTENANCE", "TRAINING", "CONSULTATION"]).default("CONTACT"),
   }),
+  serviceRequestForm: z.object({
+    title: text(120).default(""),
+    intro: text(600).default(""),
+    defaultType: z.enum(["MAINTENANCE", "REPAIR", "BREAKDOWN", "INSTALLATION", "INSPECTION"]).default("MAINTENANCE"),
+    showTypeChoice: z.boolean().default(true),
+  }),
   map: z.object({ title: text(120).default(""), intro: text(400).default(""), showAddress: z.boolean().default(true) }),
   partners: z.object({
     title: text(120).default(""),
@@ -112,6 +118,7 @@ export const BLOCK_LABELS: Record<BlockType, string> = {
   featuredProducts: "Featured products",
   supportedEquipment: "Supported equipment (repair)",
   contactForm: "Inquiry form",
+  serviceRequestForm: "Service / breakdown request form",
   map: "Location map",
   partners: "Partner logos",
 };
@@ -140,6 +147,7 @@ export const BLOCK_DEFAULTS: Record<BlockType, unknown> = {
   featuredProducts: { title: "", intro: "", productIds: [], limit: 6, showAllLink: true },
   supportedEquipment: { title: "", intro: "" },
   contactForm: { title: "", intro: "", inquiryType: "CONTACT" },
+  serviceRequestForm: { title: "", intro: "", defaultType: "MAINTENANCE", showTypeChoice: true },
   map: { title: "", intro: "", showAddress: true },
   partners: { title: "", intro: "", style: "marquee" },
 };

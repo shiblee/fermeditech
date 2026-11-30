@@ -178,3 +178,27 @@ export async function runReminders(now = new Date()) {
   }
   return { flagged: dueSoon.length, sent };
 }
+
+/** Records completed maintenance on an approved device: status OK, last/next date, closes due schedules. */
+export async function completeMaintenance(
+  db: Db,
+  device: { id: string; maintenanceStatus: string; maintenanceIntervalMonths: number | null },
+  done: Date,
+  next: Date | null | undefined,
+  actorId: string | null,
+  note: string,
+) {
+  const nextDate = next ?? (device.maintenanceIntervalMonths ? addMonths(done, device.maintenanceIntervalMonths) : null);
+  await db.maintenanceSchedule.updateMany({ where: { deviceId: device.id, kind: { in: ["MAINTENANCE", "INSPECTION"] }, completedAt: null, dueAt: { lte: new Date(done.getTime() + 60 * DAY) } }, data: { completedAt: done } });
+  const u = await db.device.update({ where: { id: device.id }, data: { maintenanceStatus: "OK", lastMaintenanceAt: done, nextMaintenanceAt: nextDate } });
+  await recordStatus(db, device.id, "maintenance", device.maintenanceStatus, "OK", actorId, note);
+  await syncSchedules(db, u);
+  return u;
+}
+
+/** Sets the device maintenance status (with history) unless it already has that value. */
+export async function setMaintenanceStatus(db: Db, device: { id: string; maintenanceStatus: string }, to: "OK" | "MAINTENANCE_DUE" | "UNDER_MAINTENANCE" | "UNDER_REPAIR", actorId: string | null, note: string) {
+  if (device.maintenanceStatus === to) return;
+  await db.device.update({ where: { id: device.id }, data: { maintenanceStatus: to } });
+  await recordStatus(db, device.id, "maintenance", device.maintenanceStatus, to, actorId, note);
+}

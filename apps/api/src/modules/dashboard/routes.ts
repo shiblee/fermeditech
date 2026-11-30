@@ -60,6 +60,16 @@ adminDashboardRouter.get(
       ]);
       widgets.devices = { pendingRegistrations: pending, awaitingCustomer: corrections, maintenanceDue: due, active };
     }
+    if (can(req, "service_requests.view") || can(req, "breakdowns.view")) {
+      const open = { notIn: ["COMPLETED", "CLOSED", "CANCELLED", "RESOLVED"] };
+      const [breakdowns, service, unassigned, today] = await Promise.all([
+        can(req, "breakdowns.view") ? prisma.serviceRequest.count({ where: { type: "BREAKDOWN", status: open } }) : 0,
+        can(req, "service_requests.view") ? prisma.serviceRequest.count({ where: { type: { not: "BREAKDOWN" }, status: open } }) : 0,
+        prisma.serviceRequest.count({ where: { status: { in: ["SUBMITTED", "UNDER_REVIEW", "ASSESSED"] }, assignments: { none: { unassignedAt: null } } } }),
+        prisma.appointment.count({ where: { status: { in: ["PLANNED", "CONFIRMED"] }, startsAt: { gte: new Date(new Date().setHours(0, 0, 0, 0)), lt: new Date(new Date().setHours(24, 0, 0, 0)) } } }),
+      ]);
+      widgets.service = { openBreakdowns: breakdowns, openRequests: service, unassigned, appointmentsToday: today };
+    }
     if (can(req, "customers.view")) {
       const [customers, portalAccounts, organizations] = await Promise.all([
         prisma.customer.count({ where: { anonymizedAt: null } }),

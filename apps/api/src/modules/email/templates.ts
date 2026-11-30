@@ -110,6 +110,45 @@ export const EMAIL_TEMPLATES: Record<string, TemplateDef> = {
       action: "View device",
     },
   },
+  "service.received": {
+    variables: ["firstName", "reference", "typeLabel", "deviceName", "emergencyPhone", "actionUrl"],
+    nl: {
+      subject: "Uw aanvraag {{reference}} is ontvangen",
+      body: "Beste {{firstName}},\n\nWe hebben uw aanvraag voor {{typeLabel}} ontvangen onder referentie {{reference}}.\n\nApparaat: {{deviceName}}\n\nWe nemen zo snel mogelijk contact met u op om een afspraak te plannen. Bij een storing die niet kan wachten belt u onze 24/7 storingsdienst: {{emergencyPhone}}.",
+      action: "Bekijk de status",
+    },
+    en: {
+      subject: "Your request {{reference}} has been received",
+      body: "Dear {{firstName}},\n\nWe have received your request for {{typeLabel}} under reference {{reference}}.\n\nDevice: {{deviceName}}\n\nWe will contact you as soon as possible to plan an appointment. For a breakdown that cannot wait, call our 24/7 breakdown service: {{emergencyPhone}}.",
+      action: "View status",
+    },
+  },
+  "service.update": {
+    variables: ["firstName", "reference", "statusLabel", "note", "actionUrl"],
+    nl: {
+      subject: "Update over uw aanvraag {{reference}}: {{statusLabel}}",
+      body: "Beste {{firstName}},\n\nDe status van uw aanvraag {{reference}} is gewijzigd naar: {{statusLabel}}.\n\n{{note}}",
+      action: "Bekijk de aanvraag",
+    },
+    en: {
+      subject: "Update on your request {{reference}}: {{statusLabel}}",
+      body: "Dear {{firstName}},\n\nThe status of your request {{reference}} has changed to: {{statusLabel}}.\n\n{{note}}",
+      action: "View the request",
+    },
+  },
+  "service.appointment": {
+    variables: ["firstName", "reference", "when", "address", "note", "actionUrl"],
+    nl: {
+      subject: "Afspraak gepland voor {{reference}}: {{when}}",
+      body: "Beste {{firstName}},\n\nVoor uw aanvraag {{reference}} hebben we een afspraak gepland op {{when}}.\n\nAdres: {{address}}\n\n{{note}}\n\nKomt dit moment niet uit? Neem dan zo snel mogelijk contact met ons op.",
+      action: "Bekijk de aanvraag",
+    },
+    en: {
+      subject: "Appointment planned for {{reference}}: {{when}}",
+      body: "Dear {{firstName}},\n\nFor your request {{reference}} we have planned an appointment on {{when}}.\n\nAddress: {{address}}\n\n{{note}}\n\nIf this time does not suit you, please contact us as soon as possible.",
+      action: "View the request",
+    },
+  },
 };
 
 export const REMINDER_KIND_LABEL: Record<string, { nl: string; en: string }> = {

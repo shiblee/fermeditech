@@ -1,0 +1,13 @@
+// Phase 5: service request forms on the maintenance and breakdown pages (added once; editors can move or remove them).
+import { addSection } from "./catalogue.js";
+
+export async function seedServiceForms() {
+  await addSection({ nlSlug: "diensten/onderhoud-en-reparatie" }, "serviceRequestForm", "supportedEquipment", {
+    nl: { title: "Onderhoud of reparatie aanvragen", intro: "Vul het formulier in. Wij nemen contact met u op om een afspraak te plannen, bij u thuis of op locatie.", defaultType: "MAINTENANCE", showTypeChoice: true },
+    en: { title: "Request maintenance or repair", intro: "Fill in the form and we will contact you to plan an appointment, at your home or on site.", defaultType: "MAINTENANCE", showTypeChoice: true },
+  });
+  await addSection({ nlSlug: "diensten/storingsdienst" }, "serviceRequestForm", "emergency", {
+    nl: { title: "Storing melden", intro: "Geen direct gevaar, maar werkt uw apparaat niet goed? Meld de storing hier; wij nemen dezelfde dag contact met u op.", defaultType: "BREAKDOWN", showTypeChoice: false },
+    en: { title: "Report a breakdown", intro: "No immediate danger, but your device is not working properly? Report it here and we will contact you the same day.", defaultType: "BREAKDOWN", showTypeChoice: false },
+  });
+}

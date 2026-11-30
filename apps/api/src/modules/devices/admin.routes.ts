@@ -10,7 +10,7 @@ import { assertCan, requirePermission } from "../../core/rbac.js";
 import { audit } from "../../core/audit.js";
 import { randomToken } from "../../core/crypto.js";
 import { nextReference } from "../../core/reference.js";
-import { addMonths, notifyDevice, recordStatus, syncSchedules } from "./service.js";
+import { addMonths, completeMaintenance, notifyDevice, recordStatus, syncSchedules } from "./service.js";
 import { qrUrl } from "../portal/routes.js";
 
 export const adminDevicesRouter = Router();
@@ -286,12 +286,7 @@ adminDevicesRouter.post(
       if (done.getTime() > Date.now() + 86_400_000) throw badRequest("The completion date cannot be in the future");
       const next = b.nextMaintenanceAt ? new Date(b.nextMaintenanceAt) : d.maintenanceIntervalMonths ? addMonths(done, d.maintenanceIntervalMonths) : null;
       if (next && next <= done) throw badRequest("The next maintenance date must be after the completion date");
-      await prisma.$transaction(async (tx) => {
-        await tx.maintenanceSchedule.updateMany({ where: { deviceId: id, kind: { in: ["MAINTENANCE", "INSPECTION"] }, completedAt: null, dueAt: { lte: new Date(done.getTime() + 60 * 86_400_000) } }, data: { completedAt: done } });
-        const u = await tx.device.update({ where: { id }, data: { maintenanceStatus: "OK", lastMaintenanceAt: done, nextMaintenanceAt: next } });
-        await recordStatus(tx, id, "maintenance", d.maintenanceStatus, "OK", actor, b.note || `Maintenance completed on ${b.date ?? done.toISOString().slice(0, 10)}`);
-        await syncSchedules(tx, u);
-      });
+      await prisma.$transaction((tx) => completeMaintenance(tx, d, done, next, actor, b.note || `Maintenance completed on ${b.date ?? done.toISOString().slice(0, 10)}`));
     }
     await audit(req, "device.maintenance", "device", id, { action: b.action });
     res.json({ ok: true });
