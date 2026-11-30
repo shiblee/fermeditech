@@ -2,6 +2,7 @@ import type { SiteData } from "@/lib/types";
 import { getPartners } from "@/lib/server-api";
 import { telHref, tr } from "@/lib/format";
 import { ServiceRequestForm } from "./ServiceRequestForm";
+import { HolidayRequestForm } from "./HolidayRequestForm";
 import { ContactForm } from "./ContactForm";
 import { MapEmbed } from "./MapEmbed";
 import { PartnerLogos } from "./Partners";
@@ -46,6 +47,18 @@ export function ServiceRequestSection({ data, site }: { data: { title: string; i
           title={data.title}
           intro={data.intro}
         />
+      </div>
+    </section>
+  );
+}
+
+export function HolidayRequestSection({ data, site }: { data: { title: string; intro: string }; site: SiteData }) {
+  if (!site.settings.features?.holidayDelivery) return null; // switched off: the page shows its phone details instead
+  return (
+    <section className="section-tight" id="aanvragen">
+      <div className="container">
+        <HolidayRequestForm labels={pick(site.strings, ["form.", "svc.", "hol."])} locale={site.locale} privacyHref={site.systemPaths.privacy}
+          holidayPhone={site.settings.contact.holidayPhone || site.settings.contact.emergencyPhone || undefined} title={data.title} intro={data.intro} />
       </div>
     </section>
   );

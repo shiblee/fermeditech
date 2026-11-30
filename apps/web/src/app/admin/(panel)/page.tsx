@@ -13,6 +13,7 @@ interface Dash {
     devices?: { pendingRegistrations: number; awaitingCustomer: number; maintenanceDue: number; active: number };
     customers?: { customers: number; portalAccounts: number; organizations: number };
     email?: { failed: number };
+    holiday?: { toReview: number; departingNotReady: number };
     rentals?: { requests: number; goingOut: number; overdue: number; out: number };
     quotations?: { awaitingApproval: number; sent: number; acceptedThisMonth: number; acceptedThisMonthCents: number };
     service?: { openBreakdowns: number; openRequests: number; unassigned: number; appointmentsToday: number };
@@ -54,6 +55,9 @@ export default function DashboardPage() {
           ) : null}
           {w.quotations && w.quotations.awaitingApproval > 0 && me.permissions.includes("quotations.approve") ? (
             <Alert tone="warning">{w.quotations.awaitingApproval} quotation{w.quotations.awaitingApproval === 1 ? "" : "s"} waiting for your approval. <a href="/admin/quotations?status=PENDING_APPROVAL">Review</a></Alert>
+          ) : null}
+          {w.holiday && w.holiday.departingNotReady > 0 ? (
+            <Alert tone="warning">{w.holiday.departingNotReady} holiday trip{w.holiday.departingNotReady === 1 ? "" : "s"} depart within 14 days without a scheduled delivery. <a href="/admin/holiday?view=departing">Holiday oxygen</a></Alert>
           ) : null}
           {w.rentals && w.rentals.overdue > 0 ? (
             <Alert tone="danger">{w.rentals.overdue} rental{w.rentals.overdue === 1 ? " is" : "s are"} past the return date. <a href="/admin/rentals?view=returnsDue">Returns</a></Alert>

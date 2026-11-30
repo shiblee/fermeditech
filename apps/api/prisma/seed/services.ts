@@ -11,3 +11,10 @@ export async function seedServiceForms() {
     en: { title: "Report a breakdown", intro: "No immediate danger, but your device is not working properly? Report it here and we will contact you the same day.", defaultType: "BREAKDOWN", showTypeChoice: false },
   });
 }
+
+export async function seedHolidayForm() {
+  await addSection({ nlSlug: "vakantielevering" }, "holidayRequestForm", "richText", {
+    nl: { title: "Vakantielevering aanvragen", intro: "Vraag in vijf korte stappen zuurstof aan op uw vakantieadres. U ontvangt direct een bevestiging en daarna een offerte." },
+    en: { title: "Request holiday delivery", intro: "Request oxygen at your holiday address in five short steps. You receive a confirmation straight away and then a quotation." },
+  });
+}

@@ -9,6 +9,7 @@ import { env } from "../../core/env.js";
 import { randomToken } from "../../core/crypto.js";
 import { privateDir, putObject } from "../../core/storage.js";
 import { getSettingsMap } from "../settings/service.js";
+import { syncHoliday } from "../holiday/service.js";
 
 export interface LineInput { productId: string | null; description: string; quantity: number; unitPriceCents: number; vatRateBp: number; discountBp: number; unit: string }
 export { computeTotals, lineNet };
@@ -35,6 +36,7 @@ export const isExpired = (q: { validUntil: Date }) => new Date(q.validUntil.getT
 /** Keeps a linked service request in step with its quotation (customer-visible history). */
 export async function syncServiceRequest(tx: Tx, q: { sourceType: string; sourceId: string | null; reference: string }, event: "SENT" | "ACCEPTED" | "DECLINED", actorId: string | null) {
   if (q.sourceType === "RENTAL" && q.sourceId) return syncRental(tx, q.sourceId, q.reference, event, actorId);
+  if (q.sourceType === "HOLIDAY" && q.sourceId) return syncHoliday(tx, q.sourceId, q.reference, event, actorId);
   if (q.sourceType !== "SERVICE" || !q.sourceId) return;
   const sr = await tx.serviceRequest.findUnique({ where: { id: q.sourceId } });
   if (!sr) return;

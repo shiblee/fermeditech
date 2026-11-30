@@ -201,6 +201,32 @@ export const EMAIL_TEMPLATES: Record<string, TemplateDef> = {
       action: "View the rental",
     },
   },
+  "holiday.received": {
+    variables: ["firstName", "reference", "destination", "period", "holidayPhone", "actionUrl"],
+    nl: {
+      subject: "Uw aanvraag vakantielevering {{reference}} is ontvangen",
+      body: "Beste {{firstName}},\n\nWe hebben uw aanvraag voor zuurstof op vakantie ontvangen onder referentie {{reference}}.\n\nBestemming: {{destination}}\nPeriode: {{period}}\n\nWe controleren of levering op uw bestemming mogelijk is en nemen contact met u op. Heeft u vragen? Bel ons op {{holidayPhone}}.",
+      action: "Bekijk uw aanvraag",
+    },
+    en: {
+      subject: "Your holiday oxygen request {{reference}} has been received",
+      body: "Dear {{firstName}},\n\nWe have received your request for oxygen on holiday under reference {{reference}}.\n\nDestination: {{destination}}\nPeriod: {{period}}\n\nWe will check whether delivery to your destination is possible and contact you. Questions? Call us on {{holidayPhone}}.",
+      action: "View your request",
+    },
+  },
+  "holiday.update": {
+    variables: ["firstName", "reference", "destination", "period", "statusLabel", "note", "holidayPhone", "actionUrl"],
+    nl: {
+      subject: "Vakantielevering {{reference}}: {{statusLabel}}",
+      body: "Beste {{firstName}},\n\nDe status van uw vakantielevering {{reference}} ({{destination}}, {{period}}) is: {{statusLabel}}.\n\n{{note}}\n\nVragen? Bel ons op {{holidayPhone}}.",
+      action: "Bekijk de aanvraag",
+    },
+    en: {
+      subject: "Holiday delivery {{reference}}: {{statusLabel}}",
+      body: "Dear {{firstName}},\n\nThe status of your holiday delivery {{reference}} ({{destination}}, {{period}}) is: {{statusLabel}}.\n\n{{note}}\n\nQuestions? Call us on {{holidayPhone}}.",
+      action: "View the request",
+    },
+  },
 };
 
 export const REMINDER_KIND_LABEL: Record<string, { nl: string; en: string }> = {

@@ -90,6 +90,14 @@ adminDashboardRouter.get(
       ]);
       widgets.rentals = { requests, goingOut, overdue, out };
     }
+    if (can(req, "holiday.view")) {
+      const soon = new Date(Date.now() + 14 * 86_400_000);
+      const [open, departing] = await Promise.all([
+        prisma.holidayRequest.count({ where: { status: { in: ["SUBMITTED", "REQUIREMENTS_REVIEW"] } } }),
+        prisma.holidayRequest.count({ where: { travelFrom: { lte: soon, gte: new Date() }, status: { in: ["SUBMITTED", "REQUIREMENTS_REVIEW", "AVAILABILITY_CONFIRMED", "QUOTATION", "ACCEPTED", "EQUIPMENT_RESERVED"] } } }),
+      ]);
+      widgets.holiday = { toReview: open, departingNotReady: departing };
+    }
     if (can(req, "customers.view")) {
       const [customers, portalAccounts, organizations] = await Promise.all([
         prisma.customer.count({ where: { anonymizedAt: null } }),

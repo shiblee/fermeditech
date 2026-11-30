@@ -93,6 +93,7 @@ export const blockSchemas = {
     defaultType: z.enum(["MAINTENANCE", "REPAIR", "BREAKDOWN", "INSTALLATION", "INSPECTION"]).default("MAINTENANCE"),
     showTypeChoice: z.boolean().default(true),
   }),
+  holidayRequestForm: z.object({ title: text(120).default(""), intro: text(600).default("") }),
   map: z.object({ title: text(120).default(""), intro: text(400).default(""), showAddress: z.boolean().default(true) }),
   partners: z.object({
     title: text(120).default(""),
@@ -119,6 +120,7 @@ export const BLOCK_LABELS: Record<BlockType, string> = {
   supportedEquipment: "Supported equipment (repair)",
   contactForm: "Inquiry form",
   serviceRequestForm: "Service / breakdown request form",
+  holidayRequestForm: "Holiday oxygen request (5 steps)",
   map: "Location map",
   partners: "Partner logos",
 };
@@ -148,6 +150,7 @@ export const BLOCK_DEFAULTS: Record<BlockType, unknown> = {
   supportedEquipment: { title: "", intro: "" },
   contactForm: { title: "", intro: "", inquiryType: "CONTACT" },
   serviceRequestForm: { title: "", intro: "", defaultType: "MAINTENANCE", showTypeChoice: true },
+  holidayRequestForm: { title: "", intro: "" },
   map: { title: "", intro: "", showAddress: true },
   partners: { title: "", intro: "", style: "marquee" },
 };

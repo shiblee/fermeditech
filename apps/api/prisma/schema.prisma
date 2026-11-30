@@ -1311,14 +1311,35 @@ model HolidayRequest {
   hcpConfirmed     Boolean   @map("hcp_confirmed") // requirements confirmed by healthcare professional
   notes            String?
   healthDataConsentAt DateTime? @map("health_data_consent_at") // explicit consent for special-category data
+  privacyAckAt     DateTime? @map("privacy_ack_at")
+  internalNotes    String?   @map("internal_notes")
+  source           String    @default("website")
   retentionUntil   DateTime? @map("retention_until")
   locale           String    @default("nl")
   createdAt        DateTime  @default(now()) @map("created_at")
   updatedAt        DateTime  @updatedAt @map("updated_at")
   schedules        DeliverySchedule[]
   documents        TravelDocument[]
+  history          HolidayStatusHistory[]
 
+  @@index([status, travelFrom])
+  @@index([customerId])
   @@map("holiday_requests")
+}
+
+model HolidayStatusHistory {
+  id         String         @id @default(uuid(7)) @db.Uuid
+  requestId  String         @map("request_id") @db.Uuid
+  request    HolidayRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  fromStatus String?        @map("from_status")
+  toStatus   String         @map("to_status")
+  note       String?
+  isInternal Boolean        @default(true) @map("is_internal")
+  actorId    String?        @map("actor_id") @db.Uuid
+  createdAt  DateTime       @default(now()) @map("created_at")
+
+  @@index([requestId, createdAt])
+  @@map("holiday_status_history")
 }
 
 model DeliverySchedule {
@@ -1339,8 +1360,11 @@ model TravelDocument {
   requestId String         @map("request_id") @db.Uuid
   request   HolidayRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
   kind      String         // FIT_TO_FLY | CUSTOMS_DECLARATION | EQUIPMENT_ID | OTHER
-  mediaId   String         @map("media_id") @db.Uuid // always PRIVATE
+  mediaId   String?        @map("media_id") @db.Uuid // uploaded file (always PRIVATE)
+  fileKey   String?        @map("file_key") // generated file in private storage
+  locale    String         @default("en")
   generated Boolean        @default(false) // true = generated customs doc from verified device data
+  createdBy String?        @map("created_by") @db.Uuid
   createdAt DateTime       @default(now()) @map("created_at")
 
   @@map("travel_documents")

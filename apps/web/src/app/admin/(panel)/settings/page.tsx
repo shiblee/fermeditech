@@ -12,7 +12,7 @@ const FEATURES: { key: string; label: string; hint: string; available: boolean }
   { key: "customerRegistration", label: "Customer registration", hint: "Anyone can create a customer portal account (with e-mail verification). Off: only invited customers get access.", available: true },
   { key: "deviceRegistration", label: "Device registration", hint: "Portal customers can register their own devices for verification.", available: true },
   { key: "rentalInquiries", label: "Online rental requests", hint: "Rental form with live availability on product pages that allow rental, and in the customer portal.", available: true },
-  { key: "holidayDelivery", label: "Holiday delivery requests", hint: "Online request form (phase 5).", available: false },
+  { key: "holidayDelivery", label: "Holiday delivery requests", hint: "Five-step online request on the holiday delivery page, and in the customer portal.", available: true },
   { key: "trainingBookings", label: "Training bookings", hint: "Phase 5.", available: false },
   { key: "blog", label: "Blog / knowledge centre", hint: "Phase 6.", available: false },
   { key: "onlinePayments", label: "Online payments", hint: "Optional module; requires business and legal approval.", available: false },

@@ -543,6 +543,28 @@ main { display: block; }
 .availability-note svg { width: 18px; height: 18px; }
 .availability-note.is-yes { background: var(--color-success-bg); color: var(--color-success); }
 .availability-note.is-no { background: var(--color-warning-bg); color: var(--color-warning-text); }
+/* Multi-step form */
+.stepper { display: flex; gap: var(--space-2); list-style: none; margin: var(--space-4) 0 var(--space-3); padding: 0; counter-reset: s; }
+.stepper li { flex: 1; display: flex; flex-direction: column; gap: 6px; font-size: .8125rem; color: var(--color-text-muted); }
+.stepper li > span:first-child { display: grid; place-items: center; height: 6px; border-radius: 3px; background: var(--color-border); font-size: 0; }
+.stepper li.is-done > span:first-child { background: var(--color-primary); }
+.stepper li.is-current > span:first-child { background: var(--color-accent); }
+.stepper li.is-current { color: var(--color-navy); font-weight: 700; }
+@media (max-width: 640px) { .stepper .stepper-label { display: none; } }
+.step-heading { margin: var(--space-3) 0 var(--space-2); font-size: 1.125rem; }
+.step-heading:focus { outline: none; }
+.step-actions { display: flex; justify-content: space-between; gap: var(--space-3); margin-top: var(--space-6); }
+.step-actions .btn-submit { margin-top: 0; }
+.equipment-list { display: grid; gap: var(--space-2); margin-top: var(--space-3); }
+.equipment-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-2) var(--space-4); border: 1px solid var(--color-border-strong); border-radius: var(--radius-sm); }
+.equipment-row.is-selected { border-color: var(--color-primary); background: var(--color-light); }
+.equipment-row .qty { display: inline-flex; align-items: center; gap: var(--space-2); font-weight: 600; }
+.equipment-row .qty input { width: 72px; }
+.review-list { display: grid; gap: var(--space-3); margin: var(--space-4) 0 0; }
+.review-list > div { padding: var(--space-3) var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-sm); }
+.review-list dt { font-weight: 700; color: var(--color-navy); }
+.review-list dd { margin: 4px 0 0; }
+.link-button { border: 0; background: none; padding: 0; color: var(--color-primary); text-decoration: underline; cursor: pointer; font: inherit; margin-left: var(--space-2); }
 .choice:focus-within { outline: 3px solid var(--color-primary); outline-offset: 2px; }
 
 /* ───── Map ───── */

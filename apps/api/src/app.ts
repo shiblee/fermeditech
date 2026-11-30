@@ -36,6 +36,7 @@ import { portalServiceRouter } from "./modules/services/portal.routes.js";
 import { adminServiceRouter, adminTechniciansRouter } from "./modules/services/admin.routes.js";
 import { adminQuotationsRouter, portalQuotationsRouter, publicQuotationsRouter } from "./modules/quotations/routes.js";
 import { adminRentalsRouter, portalRentalsRouter, publicRentalsRouter } from "./modules/rentals/routes.js";
+import { adminDestinationsRouter, adminHolidayRouter, portalHolidayRouter, publicHolidayRouter } from "./modules/holiday/routes.js";
 
 export function createApp() {
   const app = express();
@@ -83,6 +84,8 @@ export function createApp() {
   api.use("/public/quotations", publicQuotationsRouter);
   api.use("/public/rentals", publicRentalsRouter);
   api.use("/portal/rentals", requireCustomer, portalRentalsRouter);
+  api.use("/public/holiday", publicHolidayRouter);
+  api.use("/portal/holiday", requireCustomer, portalHolidayRouter);
   api.use("/portal", requireCustomer, (_req, res, next) => {
     res.set("X-Robots-Tag", "noindex, nofollow");
     next();
@@ -130,6 +133,8 @@ export function createApp() {
   admin.use("/technicians", adminTechniciansRouter);
   admin.use("/quotations", adminQuotationsRouter);
   admin.use("/rentals", adminRentalsRouter);
+  admin.use("/holiday", adminHolidayRouter);
+  admin.use("/destinations", adminDestinationsRouter);
   api.use("/admin", admin);
 
   api.use((_req, _res, next) => next(new AppError(404, "NOT_FOUND", "Endpoint not found")));
