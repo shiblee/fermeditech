@@ -81,6 +81,7 @@ export function HolidayRequestForm({ labels, locale, privacyHref, holidayPhone, 
       if (!res.ok) throw new Error(String(res.status));
       setReference((await res.json()).reference);
       setState("done");
+      window.dispatchEvent(new CustomEvent("ft:track", { detail: { type: "form_submit", label: "holiday" } }));
     } catch {
       setState("error");
     }

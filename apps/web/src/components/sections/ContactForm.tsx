@@ -78,6 +78,7 @@ export function ContactForm({ labels, locale, inquiryType, privacyHref, emergenc
       const data = await res.json();
       setReference(data.reference);
       setState("done");
+      window.dispatchEvent(new CustomEvent("ft:track", { detail: { type: "form_submit", label: "contact" } }));
       setValues({});
       setPrivacy(false);
     } catch {

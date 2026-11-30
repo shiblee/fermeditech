@@ -15,7 +15,10 @@ export const useCan = () => {
 
 // Only modules that are built are listed; later phases add theirs (no dead links).
 const NAV: { group: string; items: { href: string; label: string; icon: string; perm: string }[] }[] = [
-  { group: "", items: [{ href: "/admin", label: "Dashboard", icon: "pulse", perm: "dashboard.view" }] },
+  { group: "", items: [
+    { href: "/admin", label: "Dashboard", icon: "pulse", perm: "dashboard.view" },
+    { href: "/admin/reports", label: "Reports", icon: "pulse", perm: "reports.view" },
+  ] },
   {
     group: "Website",
     items: [

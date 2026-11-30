@@ -6,6 +6,7 @@ import { Brand } from "./Brand";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 import { MainNav } from "./MainNav";
 import { PartnersSection } from "../sections/SiteSections";
+import { Consent, ConsentLink } from "./Consent";
 
 /** Header + announcements + main + footer. Rendered by each page so the language switcher knows its alternates. */
 /** `hasPartnersSection`: the page shows its own partner block, so the site-wide strip is skipped. */
@@ -145,9 +146,11 @@ export function SiteFrame({ site, alternates, children, hasPartnersSection }: { 
               {company.vatNumber ? ` · BTW ${company.vatNumber}` : ""}
             </span>
             {texts.footerNote ? <span>{texts.footerNote}</span> : null}
+            {site.settings.features?.analytics ? <ConsentLink label={t("consent.settings")} /> : null}
           </div>
         </div>
       </footer>
+      {site.settings.features?.analytics ? <Consent labels={Object.fromEntries(Object.entries(site.strings).filter(([k]) => k.startsWith("consent.")))} privacyHref={site.systemPaths.privacy} /> : null}
 
       {contact.emergencyPhone ? (
         <div className="mobile-callbar">

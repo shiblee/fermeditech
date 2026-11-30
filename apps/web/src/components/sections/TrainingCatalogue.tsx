@@ -99,6 +99,7 @@ function BookingForm({ course, sessionId, sessions, t, locale, privacyHref, when
     setBusy(false);
     if (!res || !res.ok) { setError((await res?.json().catch(() => null))?.error?.message ?? t("form.errorGeneric")); return; }
     setResult(await res.json());
+    window.dispatchEvent(new CustomEvent("ft:track", { detail: { type: "form_submit", label: "training" } }));
   };
   const f = (name: string, label: string, type = "text", required = true, auto?: string) => (
     <div className="form-field"><label htmlFor={`tb-${course.id}-${name}`}>{label} <span className="form-req">({required ? t("form.required") : t("form.optional")})</span></label>

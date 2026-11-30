@@ -65,6 +65,7 @@ export function ServiceRequestForm({ labels, locale, defaultType, showTypeChoice
       if (!res.ok) throw new Error(String(res.status));
       setReference((await res.json()).reference);
       setState("done");
+      window.dispatchEvent(new CustomEvent("ft:track", { detail: { type: "form_submit", label: "service" } }));
       setValues({});
       setPrivacy(false);
     } catch {

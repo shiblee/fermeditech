@@ -18,7 +18,7 @@ const FEATURES: { key: string; label: string; hint: string; available: boolean }
   { key: "onlinePayments", label: "Online payments", hint: "Optional module; requires business and legal approval.", available: false },
   { key: "aiAssistance", label: "AI assistance", hint: "Optional; off by default. Phase 6.", available: false },
   { key: "newsletter", label: "Newsletter", hint: "Optional.", available: false },
-  { key: "analytics", label: "Website analytics", hint: "Consent-based, first-party (phase 6).", available: false },
+  { key: "analytics", label: "Website analytics", hint: "First-party and anonymous; only after the visitor accepts in the cookie banner. Shows the banner and the footer “Cookie settings” link.", available: true },
 ];
 
 export default function SettingsPage() {

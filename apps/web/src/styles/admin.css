@@ -232,3 +232,31 @@ dialog::backdrop { background: rgb(10 37 64 / .5); }
 .planner-bar:hover, .planner-bar:focus-visible { filter: brightness(1.1); z-index: 2; }
 
 .email-preview { border: 1px solid var(--color-border); border-radius: var(--radius-md); overflow: auto; max-height: 640px; background: #f3f6f8; }
+
+/* Charts (single series; brand primary carries the data, text stays in text colours) */
+.chart { margin: 0; }
+.chart-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-2); }
+.chart figcaption { font-weight: 700; color: var(--color-navy); }
+.chart-plot { position: relative; }
+.chart-plot svg { width: 100%; height: auto; display: block; overflow: visible; }
+.chart-grid { stroke: #e8edf2; stroke-width: 1; }
+.chart-baseline { stroke: #cbd5e1; stroke-width: 1; }
+.chart-axis { fill: var(--color-text-muted); font-size: 11px; }
+.chart-bar { fill: var(--color-primary); transition: opacity .12s; }
+.chart-bar.is-hover { fill: color-mix(in srgb, var(--color-primary) 75%, white); }
+.chart-plot rect:focus-visible { outline: none; stroke: var(--color-navy); stroke-width: 1.5; }
+.chart-tip { position: absolute; transform: translate(-50%, calc(-100% - 10px)); background: #fff; border: 1px solid var(--color-border); border-radius: 8px; box-shadow: var(--shadow-2); padding: 6px 10px; font-size: .8125rem; pointer-events: none; white-space: nowrap; }
+.chart-tip strong { font-size: .9375rem; color: var(--color-text); }
+.barlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.barlist li { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto; gap: 10px; align-items: center; font-size: .875rem; }
+.barlist-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.barlist-track { height: 10px; }
+.barlist-bar { display: block; height: 10px; border-radius: 0 4px 4px 0; background: var(--color-primary); }
+.barlist-value { font-variant-numeric: tabular-nums; color: var(--color-text); min-width: 3ch; text-align: right; }
+.stat-tile { display: flex; flex-direction: column; gap: 4px; }
+.stat-tile .stat-label { color: var(--color-text-muted); font-size: .875rem; font-weight: 500; }
+.stat-tile .stat-value { font: 650 1.75rem/1.15 var(--font-heading); color: var(--color-navy); font-variant-numeric: tabular-nums; }
+.stat-delta { font-size: .8125rem; font-weight: 600; }
+.stat-delta.is-good { color: var(--color-success); }
+.stat-delta.is-bad { color: var(--color-danger); }
+.stat-delta.is-neutral { color: var(--color-text-muted); }

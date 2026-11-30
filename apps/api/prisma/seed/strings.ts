@@ -292,4 +292,10 @@ export const UI_STRINGS: Record<string, { nl: string; en: string }> = {
   "blog.sources": { nl: "Bronnen", en: "Sources" },
   "blog.related": { nl: "Meer over dit onderwerp", en: "More on this topic" },
   "blog.disclaimer": { nl: "Dit artikel is algemene informatie en vervangt geen advies van uw arts of zorgverlener. Bij direct medisch gevaar: bel 112.", en: "This article is general information and does not replace advice from your doctor or healthcare provider. In immediate medical danger: call 112." },
+  "consent.title": { nl: "Mogen wij meten hoe onze website wordt gebruikt?", en: "May we measure how our website is used?" },
+  "consent.text": { nl: "Met uw toestemming tellen wij anoniem welke pagina's worden bezocht, zodat we de website kunnen verbeteren. We gebruiken geen advertentiecookies en delen niets met derden.", en: "With your consent we anonymously count which pages are visited, so we can improve the website. We do not use advertising cookies and share nothing with third parties." },
+  "consent.accept": { nl: "Akkoord", en: "Accept" },
+  "consent.decline": { nl: "Niet akkoord", en: "Decline" },
+  "consent.more": { nl: "Meer over privacy", en: "More about privacy" },
+  "consent.settings": { nl: "Cookie-instellingen", en: "Cookie settings" },
 };
