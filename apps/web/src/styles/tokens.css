@@ -46,7 +46,8 @@
   --shadow-1: 0 1px 2px rgb(10 37 64 / 0.06);
   --shadow-2: 0 8px 24px rgb(10 37 64 / 0.08);
 
-  --container: 1200px;
+  /* One content width for header, body and footer so every edge lines up. */
+  --container: 1360px;
   --container-wide: 1360px;
   --header-h: 76px;
   --focus-ring: 0 0 0 3px var(--color-surface), 0 0 0 6px var(--color-primary);
