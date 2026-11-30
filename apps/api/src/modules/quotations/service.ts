@@ -1,13 +1,11 @@
 // Quotations (spec §12): EUR, per-line VAT and discount, approval, PDF, customer acceptance.
 // All amounts are integer cents; VAT is rounded per line (half up), as on most Dutch invoices.
-import { readFile } from "node:fs/promises";
-import path from "node:path";
 import PDFDocument from "pdfkit";
 import { computeTotals, lineNet } from "@fermeditech/shared";
 import { prisma, type Tx } from "../../core/db.js";
 import { env } from "../../core/env.js";
 import { randomToken } from "../../core/crypto.js";
-import { privateDir, putObject } from "../../core/storage.js";
+import { putObject, requireObject } from "../../core/storage.js";
 import { getSettingsMap } from "../settings/service.js";
 import { syncHoliday } from "../holiday/service.js";
 
@@ -190,6 +188,6 @@ export async function freezePdf(id: string, reference: string, version: number) 
 
 /** The PDF to hand out: the frozen copy when sent, otherwise a fresh (draft) rendering. */
 export async function quotationPdf(q: { id: string; pdfKey: string | null }) {
-  if (q.pdfKey) return readFile(path.join(privateDir, q.pdfKey));
+  if (q.pdfKey) return requireObject("PRIVATE", q.pdfKey);
   return renderQuotationPdf(q.id);
 }

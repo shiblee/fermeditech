@@ -1,8 +1,6 @@
 // Data subject requests (spec §32): public intake with e-mail verification, portal self-service,
 // admin queue with statutory due dates, export and erasure.
 import { Router } from "express";
-import { readFile } from "node:fs/promises";
-import path from "node:path";
 import rateLimit from "express-rate-limit";
 import { z } from "zod";
 import { prisma } from "../../core/db.js";
@@ -14,7 +12,7 @@ import { audit } from "../../core/audit.js";
 import { randomToken, sha256 } from "../../core/crypto.js";
 import { queueEmail } from "../../core/mail.js";
 import { nextReference } from "../../core/reference.js";
-import { privateDir } from "../../core/storage.js";
+import { requireObject } from "../../core/storage.js";
 import { anonymiseCustomer, buildExport, storeExport } from "./service.js";
 
 export const publicPrivacyRouter = Router();
@@ -147,7 +145,7 @@ adminPrivacyRouter.get(
     await audit(req, "privacy.export_download", "privacy_request", r.id);
     res.set("Content-Type", "application/json; charset=utf-8");
     res.set("Content-Disposition", `attachment; filename="${r.reference}-export.json"`);
-    res.send(await readFile(path.join(privateDir, r.exportKey)));
+    res.send(await requireObject("PRIVATE", r.exportKey));
   }),
 );
 

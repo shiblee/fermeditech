@@ -1,6 +1,7 @@
 import type { ProductCardData } from "@/lib/catalogue";
 import { Icon } from "../Icon";
 import { CompareToggle } from "./CompareToggle";
+import { Picture } from "@/components/Picture";
 
 const AVAIL_ICON: Record<string, string> = {
   IN_STOCK: "check", LIMITED_STOCK: "clock", OUT_OF_STOCK: "close", ON_REQUEST: "mail", RENTAL_ONLY: "truck", COMING_SOON: "clock", DISCONTINUED: "close",
@@ -24,7 +25,7 @@ export function ProductCard({ p, t, view = "grid", compareLabels, infoHref }: {
     <article className={`product-card product-card-${view}`}>
       <a href={p.path} className="product-media" tabIndex={-1} aria-hidden="true">
         {p.image ? (
-          <img src={p.image.small} srcSet={p.image.srcSet || undefined} sizes={view === "list" ? "200px" : "(max-width: 700px) 90vw, 360px"} alt="" loading="lazy" decoding="async" width={p.image.width ?? 640} height={p.image.height ?? 480} />
+          <Picture avifSrcSet={p.image.avifSrcSet} src={p.image.small} srcSet={p.image.srcSet || undefined} sizes={view === "list" ? "200px" : "(max-width: 700px) 90vw, 360px"} alt="" loading="lazy" decoding="async" width={p.image.width ?? 640} height={p.image.height ?? 480} />
         ) : (
           <span className="product-media-empty"><Icon name="pulse" /></span>
         )}

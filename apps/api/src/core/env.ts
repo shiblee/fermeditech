@@ -20,6 +20,25 @@ const schema = z.object({
   MAIL_FROM: z.string().default("Fermeditech <no-reply@fermeditech.nl>"),
   /** Background jobs (e-mail queue, reminders). Off in tests, which call the job functions directly. */
   JOBS_ENABLED: z.enum(["true", "false"]).optional(),
+  /** File storage: "local" (STORAGE_DIR on this server) or "s3" (any S3-compatible service). */
+  STORAGE_DRIVER: z.enum(["local", "s3"]).default("local"),
+  S3_ENDPOINT: z.string().optional().default(""),
+  S3_REGION: z.string().default("eu-central-1"),
+  S3_BUCKET_PUBLIC: z.string().optional().default(""),
+  S3_BUCKET_PRIVATE: z.string().optional().default(""),
+  S3_ACCESS_KEY_ID: z.string().optional().default(""),
+  S3_SECRET_ACCESS_KEY: z.string().optional().default(""),
+  S3_FORCE_PATH_STYLE: z.enum(["true", "false"]).optional(),
+  /** Public base address of the public bucket (CDN), e.g. https://cdn.fermeditech.nl */
+  S3_PUBLIC_URL: z.string().optional().default(""),
+  /** ClamAV daemon (clamd) for scanning uploads. Empty: uploads are not scanned (development only). */
+  CLAMAV_HOST: z.string().optional().default(""),
+  CLAMAV_PORT: z.coerce.number().int().default(3310),
+}).superRefine((e, ctx) => {
+  if (e.STORAGE_DRIVER === "s3") {
+    for (const k of ["S3_BUCKET_PUBLIC", "S3_BUCKET_PRIVATE", "S3_PUBLIC_URL"] as const) if (!e[k]) ctx.addIssue({ code: "custom", path: [k], message: "required when STORAGE_DRIVER=s3" });
+  }
+  if (e.NODE_ENV === "production" && !e.CLAMAV_HOST) console.warn("Warning: CLAMAV_HOST is not set; uploaded files are not scanned for malware.");
 });
 
 const parsed = schema.safeParse(process.env);

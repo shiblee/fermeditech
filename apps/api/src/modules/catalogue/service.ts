@@ -2,7 +2,7 @@ import { z } from "zod";
 import { SLUG_PATTERN } from "@fermeditech/shared";
 import { prisma, type Tx } from "../../core/db.js";
 import { sanitizeRichText } from "../../core/sanitize.js";
-import { publicUrl, signedUrl } from "../../core/storage.js";
+import { publicUrl, signedUrl, variantUrls } from "../../core/storage.js";
 import { isLive } from "../pages/service.js";
 
 export const AVAILABILITY = ["IN_STOCK", "LIMITED_STOCK", "OUT_OF_STOCK", "ON_REQUEST", "RENTAL_ONLY", "COMING_SOON", "DISCONTINUED"] as const;
@@ -71,11 +71,14 @@ export const productPath = (locale: string, slug: string) => `/${locale}/${local
 export const categoryPath = (locale: string, slug: string) => `/${locale}/${locale === "nl" ? "producten" : "products"}/c/${slug}`;
 
 export function mediaUrls(m: { storageKey: string; visibility: string; variants: unknown; width: number | null; height: number | null; altText: unknown }, locale: string) {
-  const variants = (m.variants ?? {}) as Record<string, string>;
+  const variants = variantUrls(m.visibility, m.variants);
   const url = m.visibility === "PUBLIC" ? publicUrl(m.storageKey) : signedUrl(m.storageKey);
+  const set = (prefix: string) => Object.entries(variants).filter(([k]) => (prefix ? k.startsWith(prefix) : /^\d+$/.test(k))).map(([k, u]) => `${u} ${k.slice(prefix.length)}w`).join(", ");
   return {
     url,
-    srcSet: Object.entries(variants).map(([w, u]) => `${u} ${w}w`).join(", "),
+    srcSet: set(""),
+    /** Same widths as AVIF; empty for files uploaded before AVIF variants existed. */
+    avifSrcSet: set("avif-"),
     small: variants["480"] ?? url,
     large: variants["1600"] ?? variants["960"] ?? url,
     width: m.width,

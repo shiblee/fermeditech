@@ -13,10 +13,13 @@
     "db:generate": "prisma generate",
     "db:seed": "tsx --env-file=.env prisma/seed/index.ts",
     "assets:import": "tsx --env-file=.env prisma/seed/reference-assets.ts",
-    "demo:catalogue": "tsx --env-file=.env prisma/seed/demo-catalogue.ts"
+    "demo:catalogue": "tsx --env-file=.env prisma/seed/demo-catalogue.ts",
+    "media": "tsx --env-file=.env src/scripts/media.ts",
+    "retention": "tsx --env-file=.env src/scripts/retention.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
+    "@aws-sdk/client-s3": "^3.1181.0",
     "@fermeditech/shared": "^0.1.0",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",

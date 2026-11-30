@@ -9,7 +9,9 @@ import { paged, pagination, parseBody, parseQuery, uuidParam } from "../../core/
 import { requirePermission } from "../../core/rbac.js";
 import { audit } from "../../core/audit.js";
 import { randomToken } from "../../core/crypto.js";
-import { deleteObject, publicUrl, putObject, signedUrl } from "../../core/storage.js";
+import { deleteObject, publicUrl, putObject, signedUrl, variantUrls } from "../../core/storage.js";
+import { scanBuffer } from "../../core/scan.js";
+import { AppError } from "../../core/errors.js";
 
 export const adminMediaRouter = Router();
 
@@ -19,6 +21,11 @@ const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX
 
 const IMAGE_TYPES: Record<string, string> = { jpeg: "jpg", png: "png", webp: "webp", avif: "avif", gif: "gif" };
 const WIDTHS = [480, 960, 1600];
+/** Widths to generate: the standard sizes below the original (never upscaled); small images get one at their own width. */
+export function variantWidths(width: number | null | undefined) {
+  const ws = WIDTHS.filter((w) => !width || w < width);
+  return ws.length ? ws : width ? [width] : [];
+}
 
 /** Identifies the file by its content (magic bytes), never by the client-supplied type or name. */
 async function sniff(buf: Buffer): Promise<{ kind: "image" | "pdf"; ext: string; mime: string; width?: number; height?: number } | null> {
@@ -37,6 +44,12 @@ export async function storeFile(buf: Buffer, originalName: string, visibility: "
   const info = await sniff(buf);
   if (!info) throw badRequest("Only JPEG, PNG, WebP, AVIF, GIF images and PDF documents are allowed");
   if (info.kind === "image" && buf.length > MAX_IMAGE_BYTES) throw badRequest("Images can be at most 15 MB");
+  // Scan the file as uploaded, before anything is stored or decoded further.
+  const scan = await scanBuffer(buf);
+  if (scan.status === "INFECTED") {
+    console.warn(`[scan] Refused upload "${originalName.slice(0, 100)}": ${scan.signature}`);
+    throw new AppError(422, "FILE_INFECTED", "This file contains malware and was not uploaded.");
+  }
   const base = randomToken(18);
   let stored = buf;
   const variants: Record<string, string> = {};
@@ -44,10 +57,16 @@ export async function storeFile(buf: Buffer, originalName: string, visibility: "
     // Re-encode: strips EXIF/GPS metadata and any trailing payload.
     stored = await sharp(buf).rotate().toBuffer();
     if (info.ext !== "gif") {
-      for (const w of WIDTHS.filter((w) => !info.width || w < info.width)) {
-        const key = `${base}-${w}.webp`;
-        await putObject(visibility, key, await sharp(buf).rotate().resize({ width: w }).webp({ quality: 78 }).toBuffer());
-        variants[w] = visibility === "PUBLIC" ? publicUrl(key) : key;
+      // Variants store storage keys; addresses are worked out when shown (local /media or the CDN).
+      // WebP for every browser, plus smaller AVIF files for browsers that support it.
+      for (const w of variantWidths(info.width)) {
+        const resized = sharp(buf).rotate().resize({ width: w });
+        const webp = `${base}-${w}.webp`;
+        await putObject(visibility, webp, await resized.clone().webp({ quality: 78 }).toBuffer());
+        variants[String(w)] = webp;
+        const avif = `${base}-${w}.avif`;
+        await putObject(visibility, avif, await resized.clone().avif({ quality: 55, effort: 4 }).toBuffer());
+        variants[`avif-${w}`] = avif;
       }
     }
   }
@@ -64,8 +83,7 @@ export async function storeFile(buf: Buffer, originalName: string, visibility: "
       height: info.height ?? null,
       variants,
       checksum: createHash("sha256").update(buf).digest("hex"),
-      // No malware scanner is configured in development; production wires ClamAV here (docs/09).
-      scanStatus: "SKIPPED",
+      scanStatus: scan.status,
       altText: extra.altText ?? {},
       sourceUrl: extra.sourceUrl ?? null,
       uploadedBy,
@@ -76,6 +94,7 @@ export async function storeFile(buf: Buffer, originalName: string, visibility: "
 const present = (m: { id: string; storageKey: string; visibility: string; variants: unknown } & Record<string, unknown>) => ({
   ...m,
   url: m.visibility === "PUBLIC" ? publicUrl(m.storageKey) : signedUrl(m.storageKey),
+  variants: variantUrls(m.visibility, m.variants),
 });
 
 adminMediaRouter.get(
@@ -149,7 +168,7 @@ adminMediaRouter.delete(
     await prisma.media.update({ where: { id }, data: { deletedAt: new Date() } });
     await deleteObject(media.visibility, media.storageKey);
     for (const v of Object.values((media.variants ?? {}) as Record<string, string>)) {
-      await deleteObject(media.visibility, v.replace(/^\/media\//, ""));
+      await deleteObject(media.visibility, v.replace(/^\/media\//, "").replace(/^https?:\/\/[^/]+\//, ""));
     }
     await audit(req, "media.delete", "media", id, { name: media.originalName });
     res.status(204).end();

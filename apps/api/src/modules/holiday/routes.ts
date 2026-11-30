@@ -1,7 +1,5 @@
 // Holiday oxygen (spec §13–14): public 5-step request, portal view, admin coordination.
 import { Router, type Request, type Response } from "express";
-import { readFile } from "node:fs/promises";
-import path from "node:path";
 import rateLimit from "express-rate-limit";
 import { z } from "zod";
 import { canTransition, WORKFLOWS } from "@fermeditech/shared";
@@ -11,7 +9,7 @@ import { paged, pagination, parseBody, parseQuery, uuidParam } from "../../core/
 import { assertCan, can, requirePermission } from "../../core/rbac.js";
 import { audit } from "../../core/audit.js";
 import { nextReference } from "../../core/reference.js";
-import { privateDir } from "../../core/storage.js";
+import { requireObject } from "../../core/storage.js";
 import { enabledLocales } from "../languages/service.js";
 import { getSettingsMap } from "../settings/service.js";
 import { portalScope } from "../devices/service.js";
@@ -159,7 +157,7 @@ portalHolidayRouter.get(
 
 async function sendDocument(res: Response, d: { fileKey: string | null; kind: string }, reference: string) {
   if (!d.fileKey) throw notFound("Document");
-  const pdf = await readFile(path.join(privateDir, d.fileKey));
+  const pdf = await requireObject("PRIVATE", d.fileKey);
   res.set("Content-Type", "application/pdf");
   res.set("Content-Disposition", `inline; filename="${reference}-${d.kind.toLowerCase()}.pdf"`);
   res.set("Cache-Control", "private, no-store");

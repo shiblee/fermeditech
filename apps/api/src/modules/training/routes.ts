@@ -1,7 +1,5 @@
 // Training (spec §15): public catalogue and booking, portal, admin courses/sessions/attendance/certificates.
 import { Router, type Request } from "express";
-import { readFile } from "node:fs/promises";
-import path from "node:path";
 import rateLimit from "express-rate-limit";
 import { z } from "zod";
 import { canTransition, slugify } from "@fermeditech/shared";
@@ -11,7 +9,7 @@ import { paged, pagination, parseBody, parseQuery, uuidParam } from "../../core/
 import { requirePermission } from "../../core/rbac.js";
 import { audit } from "../../core/audit.js";
 import { nextReference } from "../../core/reference.js";
-import { privateDir } from "../../core/storage.js";
+import { requireObject } from "../../core/storage.js";
 import { enabledLocales } from "../languages/service.js";
 import { getSettingsMap } from "../settings/service.js";
 import { portalScope } from "../devices/service.js";
@@ -162,7 +160,7 @@ portalTrainingRouter.get(
     res.set("Content-Type", "application/pdf");
     res.set("Content-Disposition", `inline; filename="${c.number}.pdf"`);
     res.set("Cache-Control", "private, no-store");
-    res.send(await readFile(path.join(privateDir, key)));
+    res.send(await requireObject("PRIVATE", key));
   }),
 );
 
@@ -432,6 +430,6 @@ adminTrainingRouter.get(
     const key = c.fileKey ?? (await renderCertificatePdf(c.id));
     res.set("Content-Type", "application/pdf");
     res.set("Content-Disposition", `inline; filename="${c.number}.pdf"`);
-    res.send(await readFile(path.join(privateDir, key)));
+    res.send(await requireObject("PRIVATE", key));
   }),
 );

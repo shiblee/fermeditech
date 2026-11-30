@@ -16,6 +16,13 @@ function schedule() {
   }, 300);
 }
 
+/** Immediate, awaited variant for command-line scripts that exit straight after. */
+export async function revalidateNow() {
+  if (!env.REVALIDATE_SECRET) return false;
+  const r = await fetch(`${env.WEB_INTERNAL_URL}/revalidate`, { method: "POST", headers: { "x-revalidate-secret": env.REVALIDATE_SECRET }, signal: AbortSignal.timeout(5000) }).catch(() => null);
+  return Boolean(r?.ok);
+}
+
 /** Asks the web app to refresh its cached public data (debounced). */
 export const triggerRevalidate = () => schedule();
 

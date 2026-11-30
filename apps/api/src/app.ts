@@ -6,7 +6,7 @@ import { env, isProd } from "./core/env.js";
 import { ah, AppError, errorHandler } from "./core/errors.js";
 import { csrfProtection, loadSession, requireCustomer, requireStaff } from "./core/session.js";
 import { revalidateOnChange } from "./core/revalidate.js";
-import { publicDir, verifySignedUrl } from "./core/storage.js";
+import { getObject, publicDir, publicUrl, storageContentType, storageDriver, verifySignedUrl } from "./core/storage.js";
 import { authRouter } from "./modules/auth/routes.js";
 import { publicRouter } from "./modules/public/routes.js";
 import { adminSettingsRouter } from "./modules/settings/routes.js";
@@ -64,8 +64,10 @@ export function createApp() {
     res.json({ status: "ok" });
   }));
 
-  // Public media: random, non-guessable keys; long-lived cache.
-  app.use("/media", express.static(publicDir, { immutable: true, maxAge: "365d", index: false, dotfiles: "deny" }));
+  // Public media: random, non-guessable keys; long-lived cache. With S3 storage the files are on the CDN;
+  // older /media/<key> addresses saved in content keep working through a permanent redirect.
+  if (storageDriver === "s3") app.get("/media/:key", (req, res) => res.redirect(301, publicUrl(String(req.params.key).replace(/[^A-Za-z0-9_.-]/g, ""))));
+  else app.use("/media", express.static(publicDir, { immutable: true, maxAge: "365d", index: false, dotfiles: "deny" }));
 
   const api = Router();
   api.use(loadSession, csrfProtection);
@@ -105,12 +107,14 @@ export function createApp() {
   }, portalRouter);
 
   // Private files: short-lived signed URLs only.
-  api.get("/files/:key", (req, res, next) => {
-    const file = verifySignedUrl(String(req.params.key), String(req.query.exp ?? ""), String(req.query.sig ?? ""));
-    if (!file) return next(new AppError(403, "LINK_EXPIRED", "This download link is invalid or has expired"));
-    res.set("Cache-Control", "private, no-store");
-    res.sendFile(file, { dotfiles: "deny" });
-  });
+  api.get("/files/:key", ah(async (req, res) => {
+    const key = verifySignedUrl(String(req.params.key), String(req.query.exp ?? ""), String(req.query.sig ?? ""));
+    if (!key) throw new AppError(403, "LINK_EXPIRED", "This download link is invalid or has expired");
+    const data = await getObject("PRIVATE", key);
+    if (!data) throw new AppError(404, "NOT_FOUND", "File not found");
+    res.set({ "Cache-Control": "private, no-store", "Content-Type": storageContentType(key), "X-Content-Type-Options": "nosniff" });
+    res.send(data);
+  }));
 
   const admin = Router();
   admin.use(requireStaff);

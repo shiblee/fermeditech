@@ -6,6 +6,7 @@ import { getSite, siteUrl } from "@/lib/server-api";
 import { tr } from "@/lib/format";
 import { SiteFrame } from "../site/SiteFrame";
 import { Icon } from "../Icon";
+import { Picture } from "@/components/Picture";
 
 const API = process.env.API_INTERNAL_URL ?? "http://127.0.0.1:4000";
 const SEGMENT = { nl: "kennisbank", en: "knowledge" } as const;
@@ -13,7 +14,7 @@ const CATEGORIES = ["NEWS", "KNOWLEDGE", "PRODUCTS", "REGULATION", "TRAVEL", "TI
 type LP = Promise<{ locale: string }>;
 type SP = Promise<{ category?: string; page?: string; q?: string }>;
 
-interface Item { slug: string; path: string; title: string; excerpt: string | null; category: string; isFeatured: boolean; publishedAt: string; readingMinutes: number; image: { url: string; srcset?: string; alt?: string; width?: number | null; height?: number | null } | null }
+interface Item { slug: string; path: string; title: string; excerpt: string | null; category: string; isFeatured: boolean; publishedAt: string; readingMinutes: number; image: { url: string; srcSet?: string; avifSrcSet?: string; alt?: string; width?: number | null; height?: number | null } | null }
 interface Article { title: string; slug: string; excerpt: string | null; body: string; sources: { title: string; url: string }[]; seo: { title?: string; description?: string; robots?: string }; category: string; tags: string[]; publishedAt: string; updatedAt: string; readingMinutes: number; author: string | null; medicalReview: { by: string | null; at: string } | null; image: Item["image"]; alternates: { locale: string; path: string }[]; related: { title: string; path: string; excerpt: string | null }[] }
 
 async function siteFor(locale: string, segment: string) {
@@ -61,7 +62,7 @@ export function blogListRoute(segment: string) {
             <ul className="blog-grid">
               {data.items.map((a, i) => (
                 <li key={a.slug} className={`blog-card${a.isFeatured && page === 1 && i === 0 ? " is-featured" : ""}`}>
-                  {a.image ? <img src={a.image.url} srcSet={a.image.srcset} sizes="(max-width: 700px) 100vw, 33vw" alt="" loading={i > 2 ? "lazy" : undefined} width={a.image.width ?? undefined} height={a.image.height ?? undefined} /> : <div className="blog-card-placeholder" aria-hidden="true"><Icon name="book" /></div>}
+                  {a.image ? <Picture avifSrcSet={a.image.avifSrcSet} src={a.image.url} srcSet={a.image.srcSet || undefined} sizes="(max-width: 700px) 100vw, 33vw" alt="" loading={i > 2 ? "lazy" : undefined} width={a.image.width ?? undefined} height={a.image.height ?? undefined} /> : <div className="blog-card-placeholder" aria-hidden="true"><Icon name="book" /></div>}
                   <div className="blog-card-body">
                     <p className="blog-meta">{t(`blog.cat.${a.category}`)} · {fmt(a.publishedAt, locale)} · {t("blog.minutes").replace("{n}", String(a.readingMinutes))}</p>
                     <h2><a href={a.path}>{a.title}</a></h2>
@@ -128,7 +129,7 @@ export function blogArticleRoute(segment: string) {
             {a.excerpt ? <p className="lead">{a.excerpt}</p> : null}
             {a.medicalReview ? <p className="review-badge"><Icon name="shield" />{t("blog.reviewed").replace("{name}", a.medicalReview.by ?? "").replace("{date}", fmt(a.medicalReview.at, locale))}</p> : null}
           </header>
-          {a.image ? <div className="container article-image"><img src={a.image.url} srcSet={a.image.srcset} sizes="(max-width: 900px) 100vw, 860px" alt={a.image.alt ?? ""} width={a.image.width ?? undefined} height={a.image.height ?? undefined} /></div> : null}
+          {a.image ? <div className="container article-image"><Picture avifSrcSet={a.image.avifSrcSet} src={a.image.url} srcSet={a.image.srcSet || undefined} sizes="(max-width: 900px) 100vw, 860px" alt={a.image.alt ?? ""} width={a.image.width ?? undefined} height={a.image.height ?? undefined} /></div> : null}
           <div className="container prose article-body" dangerouslySetInnerHTML={{ __html: a.body }} />
           <footer className="container article-foot">
             {a.sources.length ? (

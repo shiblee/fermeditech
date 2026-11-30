@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import type { ImageSet } from "@/lib/catalogue";
 import { Icon } from "../Icon";
+import { Picture } from "@/components/Picture";
 
 export function Gallery({ images, name, labels }: { images: ImageSet[]; name: string; labels: { gallery: string; zoom: string; image: string; close: string } }) {
   const [index, setIndex] = useState(0);
@@ -17,7 +18,7 @@ export function Gallery({ images, name, labels }: { images: ImageSet[]; name: st
   return (
     <section aria-label={labels.gallery} className="gallery">
       <button type="button" className="gallery-main" onClick={() => dialog.current?.showModal()} aria-label={`${labels.zoom}: ${alt(current, index)}`}>
-        <img src={current.large} srcSet={current.srcSet || undefined} sizes="(max-width: 900px) 92vw, 560px" alt={alt(current, index)} width={current.width ?? 800} height={current.height ?? 600} fetchPriority="high" />
+        <Picture avifSrcSet={current.avifSrcSet} src={current.large} srcSet={current.srcSet || undefined} sizes="(max-width: 900px) 92vw, 560px" alt={alt(current, index)} width={current.width ?? 800} height={current.height ?? 600} fetchPriority="high" />
         <span className="gallery-zoom" aria-hidden="true"><Icon name="search" /></span>
       </button>
       {images.length > 1 ? (

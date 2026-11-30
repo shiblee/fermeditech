@@ -4,7 +4,7 @@ import type { Alternate } from "./types";
 const API = process.env.API_INTERNAL_URL ?? "http://127.0.0.1:4000";
 const REVALIDATE = Number(process.env.PUBLIC_REVALIDATE_SECONDS ?? 15);
 
-export interface ImageSet { url: string; srcSet: string; small: string; large: string; width: number | null; height: number | null; alt: string }
+export interface ImageSet { url: string; srcSet: string; avifSrcSet?: string; small: string; large: string; width: number | null; height: number | null; alt: string }
 export interface ProductCardData {
   id: string; name: string; slug: string; path: string; shortDescription: string | null; manufacturer: string; modelNumber: string | null;
   availability: string; saleEnabled: boolean; rentalEnabled: boolean; isFeatured: boolean; category: { name: string; slug: string } | null; image: ImageSet | null;
