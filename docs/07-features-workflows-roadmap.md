@@ -43,7 +43,7 @@ Status: ✅ built (phases 2–5) · ✅🔨 designed, to build in the named phas
 | 31 | Security controls (OWASP ASVS L2 target) | — | Yes | sessions, auth_tokens, audit_logs | all | ✅🔨 |
 | 32 | GDPR: consent, DSR workflows, retention, anonymisation | Outdated policy | Yes | consent_records, privacy_requests, retention_policies | 6–7 | ✅🔨 ❓ legal |
 | 33 | WCAG 2.2 AA | Unknown | Yes | — | all | 🔨 |
-| 38 | Migration + 301 redirects | — | Script + redirect table | redirects, media.source_url | 7 | ✅🔨 |
+| 38 | Migration + 301 redirects | — | Script + redirect table | redirects, media.source_url | 7 | ✅ |
 
 ## 2. Workflow definitions
 

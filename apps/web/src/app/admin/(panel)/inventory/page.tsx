@@ -15,7 +15,7 @@ function InventoryInner() {
   const toast = useToast();
   const sp = useSearchParams();
   const [tab, setTab] = useState("units");
-  const [f, setF] = useState({ productId: sp.get("productId") ?? "", condition: "", warehouseId: "", q: "" });
+  const [f, setF] = useState({ productId: sp.get("productId") ?? "", condition: sp.get("condition") ?? "", warehouseId: "", q: "" });
   const [page, setPage] = useState(1);
   const [data, setData] = useState<{ items: Unit[]; total: number; pageCount: number; summary: Record<string, number> } | null>(null);
   const [warehouses, setWarehouses] = useState<WH[]>([]);
@@ -112,7 +112,8 @@ function InventoryInner() {
                         <td className="small muted">{fmtDate(u.updatedAt)}</td>
                         <td className="btn-row">
                           {can("inventory.edit") && u.condition !== "RETIRED" ? <button className="btn btn-secondary btn-sm" onClick={() => { setError(""); setUnitEdit({ id: u.id, productId: u.product.id, warehouseId: u.warehouse?.id ?? "", serialNumber: u.serialNumber, purpose: u.purpose, condition: u.condition, notes: u.notes, reference: "" }); }}>Update</button> : null}
-                          <button className="btn btn-ghost btn-sm" onClick={() => showMoves(u)}>History</button>
+                          <a className="btn btn-secondary btn-sm" href={`/admin/assignments/units/${u.id}`}>{u.condition === "AVAILABLE" && can("inventory.assign") ? "Assign / history" : "History"}</a>
+                          <button className="btn btn-ghost btn-sm" onClick={() => showMoves(u)}>Movements</button>
                         </td>
                       </tr>
                     ))}
@@ -154,7 +155,7 @@ function InventoryInner() {
               </>
             ) : (
               <>
-                <SelectField label="Condition" value={unitEdit.condition} onChange={(condition) => setUnitEdit({ ...unitEdit, condition })} options={Object.entries(CONDITION_LABEL).map(([value, label]) => ({ value, label }))} hint="Retiring a unit is permanent." />
+                <SelectField label="Condition" value={unitEdit.condition} onChange={(condition) => setUnitEdit({ ...unitEdit, condition })} options={Object.entries(CONDITION_LABEL).filter(([value]) => value !== "ASSIGNED" || unitEdit.condition === "ASSIGNED").map(([value, label]) => ({ value, label }))} hint={unitEdit.condition === "ASSIGNED" ? "This unit is with a customer: register the return on its unit page." : "Retiring a unit is permanent."} />
                 <TextField label="Reference (optional)" value={unitEdit.reference} onChange={(reference) => setUnitEdit({ ...unitEdit, reference })} hint="e.g. rental or service reference" />
               </>
             )}

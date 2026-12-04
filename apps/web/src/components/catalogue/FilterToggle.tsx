@@ -1,6 +1,6 @@
 "use client";
-// On small screens the filter panel collapses into a drawer once JavaScript is available.
-// Without JavaScript the filters simply stay visible above the results.
+// On small screens the filter panel is a drawer: collapsed from the first frame when JavaScript is on
+// (the "js" class set by the layout's pre-paint script). Without JavaScript the filters stay visible.
 import { useEffect, useState } from "react";
 import { Icon } from "../Icon";
 
@@ -8,7 +8,6 @@ export function FilterToggle({ label, closeLabel }: { label: string; closeLabel:
   const [open, setOpen] = useState(false);
   useEffect(() => {
     const panel = document.getElementById("catalogue-filters");
-    panel?.classList.add("js-collapsible");
     panel?.setAttribute("data-open", String(open));
   }, [open]);
   return (

@@ -3,9 +3,7 @@
 // Refusing is as easy as accepting; nothing is measured before consent; the choice can be changed any time.
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-
-const COOKIE = "ft_consent";
-const VERSION = "2026-12";
+import { CONSENT_COOKIE as COOKIE, CONSENT_VERSION as VERSION } from "@/lib/consent";
 type Choice = { v: string; analytics: boolean };
 
 const read = (): Choice | null => {
@@ -26,12 +24,14 @@ export function track(type: string, label = "") {
 
 export function Consent({ labels, privacyHref }: { labels: Record<string, string>; privacyHref?: string }) {
   const t = (k: string) => labels[k] ?? k;
-  const [open, setOpen] = useState(false);
+  // Rendered open on the server so the banner paints with the page; the layout's pre-check hides it before
+  // first paint for visitors who already chose, and the effect below settles the real state.
+  const [open, setOpen] = useState(true);
   const pathname = usePathname();
   const last = useRef("");
   useEffect(() => {
     setOpen(!read());
-    const reopen = () => setOpen(true);
+    const reopen = () => { document.documentElement.classList.remove("consented"); setOpen(true); };
     window.addEventListener("ft:consent-open", reopen);
     const onClick = (e: MouseEvent) => {
       const a = (e.target as HTMLElement).closest("a");

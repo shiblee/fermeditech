@@ -14,8 +14,8 @@ registerJob("quotation-expiry", 60 * 60_000, () => expireQuotations());
 registerJob("scheduled-publication", 60_000, () => publishScheduled());
 registerJob("retention", 60 * 60_000, () => runRetention()); // each policy runs at most once a day
 
-const server = createApp().listen(env.PORT, "127.0.0.1", () => {
-  console.log(`[api] listening on http://127.0.0.1:${env.PORT}`);
+const server = createApp().listen(env.PORT, env.HOST, () => {
+  console.log(`[api] listening on http://${env.HOST}:${env.PORT}`);
   startJobs();
 });
 

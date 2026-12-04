@@ -17,17 +17,22 @@ export const ROUTE_SEGMENTS = {
 
 export type RouteKey = keyof typeof ROUTE_SEGMENTS;
 
-/** Normalizes a slug: lower-case, ASCII, hyphen-separated, no leading/trailing hyphen. */
+/**
+ * Makes one address segment from a title: lower-case ASCII words joined by hyphens. A "/" in the title
+ * ("8 L / 10 L") becomes a hyphen too: generated slugs are never nested. Nested page addresses are typed
+ * by hand and checked with SLUG_PATTERN.
+ */
 export function slugify(input: string): string {
   return input
     .normalize("NFKD")
-    .replace(/[̀-ͯ]/g, "")
+    .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
-    .replace(/[^a-z0-9/]+/g, "-")
-    .replace(/-{2,}/g, "-")
-    .replace(/(^-|-$)/g, "")
-    .replace(/\/-|-\//g, "/");
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/(^-|-$)/g, "");
 }
 
 /** Valid page slug: segments of [a-z0-9-] separated by "/", or "" for the locale home. */
 export const SLUG_PATTERN = /^$|^[a-z0-9]+(?:-[a-z0-9]+)*(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)*$/;
+
+/** Valid single-segment slug (products, categories, articles): no "/". */
+export const FLAT_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;

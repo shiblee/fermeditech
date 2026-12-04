@@ -11,14 +11,18 @@ import { loadPermissions } from "./rbac.js";
 export const SESSION_COOKIE = "ft_sid";
 export const CSRF_COOKIE = "ft_csrf";
 
+export type UserKind = "STAFF" | "CUSTOMER" | "MANUFACTURER";
+
 export interface AuthContext {
   sessionId: string;
   csrf: string;
   mfaPassed: boolean;
-  user: { id: string; email: string; type: "STAFF" | "CUSTOMER"; firstName: string; lastName: string; locale: string; mfaEnabled: boolean; emailVerified: boolean };
+  user: { id: string; email: string; type: UserKind; firstName: string; lastName: string; locale: string; mfaEnabled: boolean; emailVerified: boolean };
   requiresMfa: boolean;
   permissions: Set<string>;
   roles: string[];
+  /** MANUFACTURER accounts: the one manufacturer whose data they may see. */
+  manufacturerId: string | null;
 }
 
 declare global {
@@ -32,11 +36,11 @@ declare global {
 
 const cookieBase = { httpOnly: true, secure: isProd, sameSite: "lax" as const, path: "/" };
 
-function sessionLifetimeMs(type: "STAFF" | "CUSTOMER") {
+function sessionLifetimeMs(type: UserKind) {
   return type === "STAFF" ? env.STAFF_SESSION_MAX_HOURS * 3600_000 : env.CUSTOMER_SESSION_DAYS * 86400_000;
 }
 
-export async function createSession(req: Request, res: Response, userId: string, type: "STAFF" | "CUSTOMER") {
+export async function createSession(req: Request, res: Response, userId: string, type: UserKind) {
   const token = randomToken();
   const csrf = randomToken(24);
   const expiresAt = new Date(Date.now() + sessionLifetimeMs(type));
@@ -107,6 +111,7 @@ export async function loadSession(req: Request, res: Response, next: NextFunctio
       requiresMfa: user.roles.some((r) => r.role.requiresMfa),
       roles: user.roles.map((r) => r.role.key),
       permissions: await loadPermissions(user.id),
+      manufacturerId: user.manufacturerId,
     };
     next();
   } catch (e) {
@@ -143,6 +148,13 @@ export function requireCustomer(req: Request, _res: Response, next: NextFunction
   if (!req.auth) return next(new AppError(401, "UNAUTHENTICATED", "Please sign in"));
   if (req.auth.user.type !== "CUSTOMER") return next(new AppError(403, "NOT_A_CUSTOMER", "The portal is for customer accounts. Staff use the admin panel."));
   if (!req.auth.user.emailVerified) return next(new AppError(403, "EMAIL_UNVERIFIED", "Confirm your e-mail address first"));
+  next();
+}
+
+/** Manufacturer portal routes: an active manufacturer account, scoped to its own manufacturer. */
+export function requireManufacturer(req: Request, _res: Response, next: NextFunction) {
+  if (!req.auth) return next(new AppError(401, "UNAUTHENTICATED", "Please sign in"));
+  if (req.auth.user.type !== "MANUFACTURER" || !req.auth.manufacturerId) return next(new AppError(403, "NOT_A_MANUFACTURER", "This area is for manufacturer accounts."));
   next();
 }
 

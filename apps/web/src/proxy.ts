@@ -23,7 +23,7 @@ const normalize = (p: string) => { let x = p.length > 1 ? p.replace(/\/+$/, "") 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  if (pathname !== "/" && !pathname.startsWith("/admin") && !pathname.startsWith("/portal")) {
+  if (pathname !== "/" && !pathname.startsWith("/admin") && !pathname.startsWith("/portal") && !pathname.startsWith("/manufacturer")) {
     const hit = (await redirects())[normalize(pathname)];
     if (hit) {
       void fetch(`${API}/api/public/redirects/hit`, { method: "POST", headers: { "content-type": "application/json", origin: request.nextUrl.origin }, body: JSON.stringify({ path: normalize(pathname) }) }).catch(() => {});
@@ -43,11 +43,13 @@ export async function proxy(request: NextRequest) {
 
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
   const isDev = process.env.NODE_ENV === "development";
+  // With S3 storage, public images come from the CDN (the API's S3_PUBLIC_URL); its origin goes in MEDIA_ORIGIN.
+  const mediaOrigin = mediaOriginFromEnv();
   const csp = [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ""}`,
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' blob: data:",
+    `img-src 'self' blob: data:${mediaOrigin ? ` ${mediaOrigin}` : ""}`,
     "font-src 'self'",
     "connect-src 'self'",
     // Map embed (loaded only after the visitor clicks "Load map").
@@ -77,3 +79,13 @@ export async function proxy(request: NextRequest) {
 export const config = {
   matcher: [{ source: "/((?!api|media|_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml).*)" }],
 };
+
+function mediaOriginFromEnv(): string {
+  const raw = process.env.MEDIA_ORIGIN;
+  if (!raw) return "";
+  try {
+    return new URL(raw).origin;
+  } catch {
+    return "";
+  }
+}

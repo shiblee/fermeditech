@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { z } from "zod";
-import { SLUG_PATTERN, slugify } from "@fermeditech/shared";
+import { FLAT_SLUG_PATTERN, slugify } from "@fermeditech/shared";
 import { prisma } from "../../core/db.js";
 import { ah, badRequest, conflict, notFound } from "../../core/errors.js";
 import { parseBody, uuidParam } from "../../core/http.js";
@@ -24,7 +24,7 @@ const categoryInput = z.object({
     z.string(),
     z.object({
       name: z.string().trim().min(1).max(120),
-      slug: z.string().trim().min(1).max(120).regex(SLUG_PATTERN, "Use lower-case letters, numbers and hyphens"),
+      slug: z.string().trim().min(1).max(120).regex(FLAT_SLUG_PATTERN, "Use lower-case letters, numbers and hyphens"),
       description: z.string().trim().max(1000).default(""),
       seo: z.object({ title: z.string().trim().max(70).default(""), description: z.string().trim().max(170).default("") }).default({ title: "", description: "" }),
     }),
@@ -122,8 +122,11 @@ adminManufacturersRouter.get(
   "/",
   requirePermission("manufacturers.view"),
   ah(async (_req, res) => {
-    const rows = await prisma.manufacturer.findMany({ orderBy: { name: "asc" }, include: { _count: { select: { products: { where: { deletedAt: null } } } } } });
-    res.json({ items: rows.map((m) => ({ id: m.id, name: m.name, slug: m.slug, website: m.website ?? "", description: m.description ?? {}, productCount: m._count.products })) });
+    const rows = await prisma.manufacturer.findMany({ orderBy: { name: "asc" }, include: { _count: { select: { products: { where: { deletedAt: null } }, users: { where: { deletedAt: null } } } } } });
+    res.json({ items: rows.map((m) => ({
+      id: m.id, name: m.name, slug: m.slug, website: m.website ?? "", description: m.description ?? {}, productCount: m._count.products,
+      accountCount: m._count.users, notificationEmail: m.notificationEmail ?? "", notifyLocale: m.notifyLocale, weeklyDigest: m.weeklyDigest,
+    })) });
   }),
 );
 
@@ -157,6 +160,8 @@ adminManufacturersRouter.delete(
     const id = uuidParam(req);
     const n = await prisma.product.count({ where: { manufacturerId: id } });
     if (n) throw conflict(`This manufacturer is used by ${n} product(s).`);
+    const accounts = await prisma.user.count({ where: { manufacturerId: id } });
+    if (accounts) throw conflict(`This manufacturer has ${accounts} portal account(s) and cannot be deleted. Deactivate the accounts instead.`);
     await prisma.manufacturer.delete({ where: { id } });
     await audit(req, "manufacturer.delete", "manufacturer", id);
     res.status(204).end();

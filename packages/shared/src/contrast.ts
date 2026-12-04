@@ -92,5 +92,8 @@ export function checkBrandContrast(c: BrandColors): ContrastIssue[] {
 
 /** Text-safe variant of the tech colour (used for any tech-blue text on white). */
 export function techTextColor(tech: string): string {
-  return contrastRatio(tech, WHITE) >= 4.5 ? tech.toUpperCase() : darkenToContrast(tech, WHITE, 4.5);
+  // Tech-blue text appears on white, on the page background and on light-blue sections: darken against the
+  // darkest of these so it reads on all of them.
+  const hardest = [WHITE, BG, tint(tech, 0.9)].sort((a, b) => luminance(a) - luminance(b))[0]!;
+  return contrastRatio(tech, hardest) >= 4.5 ? tech.toUpperCase() : darkenToContrast(tech, hardest, 4.5);
 }

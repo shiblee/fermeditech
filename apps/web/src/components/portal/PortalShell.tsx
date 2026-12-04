@@ -174,7 +174,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
                   <span className="avatar" aria-hidden="true">{initials}</span>
                   <span className="hide-sm"><strong>{u.firstName} {u.lastName}</strong><br /><span className="muted small">{u.email}</span></span>
                 </div>
-                <button type="button" className="btn btn-secondary btn-sm" onClick={logout}><Icon name="logout" /><span className="hide-sm">{t("nav.signOut")}</span></button>
+                <button type="button" className="btn btn-secondary btn-sm" onClick={logout} aria-label={t("nav.signOut")}><Icon name="logout" /><span className="hide-sm">{t("nav.signOut")}</span></button>
               </header>
               <main className="content" id="main">{children}</main>
             </div>

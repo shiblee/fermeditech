@@ -4,7 +4,7 @@ import cookieParser from "cookie-parser";
 import { prisma } from "./core/db.js";
 import { env, isProd } from "./core/env.js";
 import { ah, AppError, errorHandler } from "./core/errors.js";
-import { csrfProtection, loadSession, requireCustomer, requireStaff } from "./core/session.js";
+import { csrfProtection, loadSession, requireCustomer, requireManufacturer, requireStaff } from "./core/session.js";
 import { revalidateOnChange } from "./core/revalidate.js";
 import { getObject, publicDir, publicUrl, storageContentType, storageDriver, verifySignedUrl } from "./core/storage.js";
 import { authRouter } from "./modules/auth/routes.js";
@@ -43,6 +43,7 @@ import { adminRedirectsRouter, publicRedirectsRouter } from "./modules/redirects
 import { adminReportsRouter, publicAnalyticsRouter } from "./modules/analytics/routes.js";
 import { adminPrivacyRouter, portalPrivacyRouter, publicPrivacyRouter } from "./modules/privacy/routes.js";
 import { adminRetentionRouter } from "./modules/retention/routes.js";
+import { adminAssignmentsRouter, adminManufacturerAccountsRouter, manufacturerPortalRouter } from "./modules/units/routes.js";
 
 export function createApp() {
   const app = express();
@@ -101,6 +102,10 @@ export function createApp() {
   api.use("/public/privacy-requests", publicPrivacyRouter);
   api.use("/portal/privacy", requireCustomer, portalPrivacyRouter);
   api.use("/portal/training", requireCustomer, portalTrainingRouter);
+  api.use("/manufacturer", requireManufacturer, (_req, res, next) => {
+    res.set("X-Robots-Tag", "noindex, nofollow");
+    next();
+  }, manufacturerPortalRouter);
   api.use("/portal", requireCustomer, (_req, res, next) => {
     res.set("X-Robots-Tag", "noindex, nofollow");
     next();
@@ -113,6 +118,7 @@ export function createApp() {
     const data = await getObject("PRIVATE", key);
     if (!data) throw new AppError(404, "NOT_FOUND", "File not found");
     res.set({ "Cache-Control": "private, no-store", "Content-Type": storageContentType(key), "X-Content-Type-Options": "nosniff" });
+    // nosemgrep: direct-response-write -- a stored file sent as-is; types are limited to PDF/images/JSON, with nosniff and the API's default-src 'none' CSP
     res.send(data);
   }));
 
@@ -137,6 +143,8 @@ export function createApp() {
   admin.use("/products", adminProductsRouter);
   admin.use("/categories", adminCategoriesRouter);
   admin.use("/manufacturers", adminManufacturersRouter);
+  admin.use("/manufacturers", adminManufacturerAccountsRouter);
+  admin.use("/assignments", adminAssignmentsRouter);
   admin.use("/attributes", adminAttributesRouter);
   admin.use("/documents", adminDocumentsRouter);
   admin.use("/inventory", adminInventoryRouter);

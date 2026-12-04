@@ -73,7 +73,7 @@ export default function RolesPage() {
         <span className="muted small">{role.description}</span>
       </div>
       {role.key === "super_admin" ? <Alert tone="info">The Super Administrator always has every permission.</Alert> : null}
-      <div className="table-wrap" style={{ maxHeight: "70vh" }}>
+      <div className="table-wrap" style={{ maxHeight: "70vh" }} tabIndex={0} role="region" aria-label="Permissions per role (scrollable)">
         <table className="data matrix">
           <thead>
             <tr>

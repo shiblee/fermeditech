@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ALL_PERMISSIONS, ROLE_SEEDS, permissionsForRole, canTransition, transitionPermission,
-  checkBrandContrast, contrastRatio, DEFAULT_BRAND, techTextColor, parseBlock, slugify, SLUG_PATTERN,
+  checkBrandContrast, contrastRatio, DEFAULT_BRAND, techTextColor, tint, parseBlock, slugify, SLUG_PATTERN, FLAT_SLUG_PATTERN,
 } from "./index";
 
 describe("permissions", () => {
@@ -58,6 +58,12 @@ describe("contrast", () => {
     expect(contrastRatio(techTextColor("#009FD9"), "#FFFFFF")).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio(techTextColor(DEFAULT_BRAND.tech), "#FFFFFF")).toBeGreaterThanOrEqual(4.5);
   });
+  it("keeps tech-blue text readable on the page background and light-blue sections", () => {
+    for (const tech of [DEFAULT_BRAND.tech, "#009FD9", "#3FA9D6"]) {
+      expect(contrastRatio(techTextColor(tech), "#F6F9FC"), tech).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(techTextColor(tech), tint(tech, 0.9)), tech).toBeGreaterThanOrEqual(4.5);
+    }
+  });
 });
 
 describe("blocks", () => {
@@ -74,6 +80,9 @@ describe("slugs", () => {
   it("normalises Dutch text", () => {
     expect(slugify("Onderhoud & Reparatie")).toBe("onderhoud-reparatie");
     expect(slugify("Kröber 4.0")).toBe("krober-4-0");
+    expect(slugify("AirSep Intensity 8 L / 10 L")).toBe("airsep-intensity-8-l-10-l");
+    expect(FLAT_SLUG_PATTERN.test(slugify(" -- Zuurstof / reizen -- "))).toBe(true);
+    expect(FLAT_SLUG_PATTERN.test("a/b")).toBe(false);
     expect(SLUG_PATTERN.test("diensten/onderhoud-en-reparatie")).toBe(true);
     expect(SLUG_PATTERN.test("../etc")).toBe(false);
   });

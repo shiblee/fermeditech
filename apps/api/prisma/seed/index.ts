@@ -55,6 +55,11 @@ async function seedAdmin() {
     },
   });
   if (process.env.SEED_NO_CREDENTIALS_FILE) return; // test runs set their own credentials
+  if (process.env.NODE_ENV === "production") {
+    // Containers have no persistent place for a file: show the password once. Sign-in requires setting up MFA.
+    console.log(`\nCreated super admin ${email}\nOne-time password: ${password}\nSign in, set up two-factor authentication and change this password straight away.\n`);
+    return;
+  }
   const file = new URL("../../.admin-credentials", import.meta.url);
   writeFileSync(file, `Admin login (delete this file after first sign-in)\nemail: ${email}\npassword: ${password}\n`, { mode: 0o600 });
   console.log(`Created super admin ${email}; credentials written to apps/api/.admin-credentials`);

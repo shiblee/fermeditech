@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { SLUG_PATTERN } from "@fermeditech/shared";
+import { FLAT_SLUG_PATTERN } from "@fermeditech/shared";
 import { prisma, type Tx } from "../../core/db.js";
 import { sanitizeRichText } from "../../core/sanitize.js";
 import { publicUrl, signedUrl, variantUrls } from "../../core/storage.js";
@@ -9,7 +9,7 @@ export const AVAILABILITY = ["IN_STOCK", "LIMITED_STOCK", "OUT_OF_STOCK", "ON_RE
 export const DOC_TYPES = ["MANUAL", "DATASHEET", "CERTIFICATE", "BROCHURE", "OTHER"] as const;
 export const RELATION_TYPES = ["RELATED", "ACCESSORY", "SPARE_PART", "COMPATIBLE", "VARIANT"] as const;
 
-const slug = z.string().trim().min(1).max(160).regex(SLUG_PATTERN, "Use lower-case letters, numbers and hyphens");
+const slug = z.string().trim().min(1).max(160).regex(FLAT_SLUG_PATTERN, "Use lower-case letters, numbers and hyphens");
 const seo = z
   .object({ title: z.string().trim().max(70).default(""), description: z.string().trim().max(170).default(""), robots: z.enum(["index,follow", "noindex,follow", "noindex,nofollow"]).default("index,follow") })
   .default({ title: "", description: "", robots: "index,follow" });

@@ -15,19 +15,19 @@ interface Slide {
   isVisible: boolean;
 }
 
-export function Hero({ slides, emergencyPhone, emergencyLabel }: { slides: Slide[]; emergencyPhone: string; emergencyLabel: string }) {
+/** asPageHeading: the hero title is the page's only <h1> (homepage); the level stays the same on every slide. */
+export function Hero({ slides, emergencyPhone, emergencyLabel, asPageHeading = false }: { slides: Slide[]; emergencyPhone: string; emergencyLabel: string; asPageHeading?: boolean }) {
   const visible = slides.filter((s) => s.isVisible);
   const [index, setIndex] = useState(0);
   const slide = visible[index] ?? visible[0];
   if (!slide) return null;
-  const isFirst = index === 0;
 
   return (
     <section className="hero" aria-roledescription={visible.length > 1 ? "carousel" : undefined} aria-label={visible.length > 1 ? slide.title : undefined}>
       <div className="container-wide hero-grid">
         <div aria-live="polite">
           {slide.eyebrow ? <p className="eyebrow">{slide.eyebrow}</p> : null}
-          {isFirst ? <h1>{slide.title}</h1> : <h2 className="h1-like" style={{ color: "#fff", fontSize: "clamp(2.25rem, 1.4rem + 3.2vw, 3.5rem)" }}>{slide.title}</h2>}
+          {asPageHeading ? <h1>{slide.title}</h1> : <h2 className="h1-like" style={{ color: "#fff", fontSize: "clamp(2.25rem, 1.4rem + 3.2vw, 3.5rem)" }}>{slide.title}</h2>}
           {slide.text ? <p className="lead">{slide.text}</p> : null}
           <div className="hero-actions">
             {slide.primaryCta ? <a className="btn btn-white" href={slide.primaryCta.href}>{slide.primaryCta.label}<Icon name="arrowRight" /></a> : null}

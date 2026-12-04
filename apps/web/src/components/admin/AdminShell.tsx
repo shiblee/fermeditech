@@ -65,6 +65,7 @@ const NAV: { group: string; items: { href: string; label: string; icon: string; 
       { href: "/admin/attributes", label: "Specifications", icon: "clipboard", perm: "attributes.view" },
       { href: "/admin/documents", label: "Document library", icon: "book", perm: "documents.view" },
       { href: "/admin/inventory", label: "Inventory", icon: "truck", perm: "inventory.view" },
+      { href: "/admin/assignments", label: "Assignments & history", icon: "pulse", perm: "inventory.view" },
     ],
   },
   {

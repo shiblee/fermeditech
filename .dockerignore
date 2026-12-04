@@ -1,0 +1,14 @@
+**/node_modules
+**/.next
+**/.next-*
+**/.env
+**/.env.local
+**/*.log
+**/*.tsbuildinfo
+apps/api/src/generated
+apps/api/storage
+apps/api/storage-test
+apps/api/.admin-credentials
+.git
+.github
+docs

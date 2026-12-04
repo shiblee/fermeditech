@@ -18,3 +18,6 @@ Phase 1 (Discovery & Architecture) deliverables, per spec §42, and phase status
 | 12 | [Phase 4 status](12-phase-4-status.md) | Customer portal, devices, QR codes, reminders, e-mail |
 | 13 | [Phase 5 status](13-phase-5-status.md) | Service & breakdowns, quotations, rentals, holiday oxygen, training |
 | 14 | [Phase 6 status](14-phase-6-status.md) | Knowledge centre, redirects, e-mail templates, consent & analytics, reports, privacy requests, staged edits, AI drafts |
+| 15 | [Phase 7 status](15-phase-7-status.md) | Retention, S3 storage and virus scanning, migration, deployment, CI, security checklist, open launch tasks |
+| 16 | [Accessibility statement (draft)](16-accessibility-statement-draft.md) | WCAG 2.2 AA statement for the client, with the manual checks still needed before publishing |
+| 17 | [Manufacturer module](17-manufacturer-module.md) | Unit assignments to customers, unit history, manufacturer accounts and portal, activity e-mails, AI insights; sign-up e-mails |

@@ -10,6 +10,7 @@ import { paged, pagination, parseBody, parseQuery, uuidParam } from "../../core/
 import { assertCan, can, requirePermission } from "../../core/rbac.js";
 import { audit } from "../../core/audit.js";
 import { nextReference } from "../../core/reference.js";
+import { notifyEventsSoon, recordEvent } from "../units/service.js";
 import { recomputeAvailability } from "../catalogue/service.js";
 import { enabledLocales } from "../languages/service.js";
 import { getSettingsMap } from "../settings/service.js";
@@ -467,8 +468,10 @@ adminRentalsRouter.post(
         }
         if (body.to === "OUT") {
           for (const unitId of unitIds) {
+            const before = await tx.inventoryUnit.findUniqueOrThrow({ where: { id: unitId }, select: { condition: true } });
             const u = await tx.inventoryUnit.update({ where: { id: unitId }, data: { condition: "RENTED" } });
             await tx.stockMovement.create({ data: { unitId, type: "RENTAL_OUT", reference: b.reference, actorId: actor } });
+            await recordEvent(tx, { unitId, type: "CONDITION_CHANGED", actorId: actor, data: { from: before.condition, to: "RENTED", context: `Rental ${b.reference}` } });
             await recomputeAvailability(u.productId, tx);
           }
         }
@@ -477,6 +480,7 @@ adminRentalsRouter.post(
             // Awaiting inspection: not rentable until checked.
             const u = await tx.inventoryUnit.update({ where: { id: unitId }, data: { condition: "IN_MAINTENANCE" } });
             await tx.stockMovement.create({ data: { unitId, type: "RENTAL_RETURN", reference: b.reference, actorId: actor } });
+            await recordEvent(tx, { unitId, type: "CONDITION_CHANGED", actorId: actor, data: { from: "RENTED", to: "IN_MAINTENANCE", context: `Returned from rental ${b.reference}, awaiting inspection` } });
             await tx.rentalReturn.create({ data: { bookingId: id, unitId, returnedAt: now } });
             await recomputeAvailability(u.productId, tx);
           }
@@ -487,6 +491,7 @@ adminRentalsRouter.post(
             await tx.rentalReturn.updateMany({ where: { bookingId: id, unitId: x.unitId }, data: { inspection: { ok: x.ok, notes: x.notes }, damage: x.ok ? null : x.notes || "Damage", inspectedBy: actor } });
             const u = await tx.inventoryUnit.update({ where: { id: x.unitId }, data: { condition: x.ok ? "AVAILABLE" : "DAMAGED", notes: x.ok ? undefined : x.notes || undefined } });
             await tx.stockMovement.create({ data: { unitId: x.unitId, type: x.ok ? "MAINTENANCE_OUT" : "ADJUSTMENT", reference: b.reference, actorId: actor } });
+            await recordEvent(tx, { unitId: x.unitId, type: "CONDITION_CHANGED", actorId: actor, data: { from: "IN_MAINTENANCE", to: x.ok ? "AVAILABLE" : "DAMAGED", context: `Inspection after rental ${b.reference}${x.ok ? "" : ": damage found"}` } });
             await recomputeAvailability(u.productId, tx);
           }
         }
@@ -496,6 +501,7 @@ adminRentalsRouter.post(
         await tx.rentalBooking.update({ where: { id }, data: { status: body.to, endsAt } });
         await tx.rentalStatusHistory.create({ data: { bookingId: id, fromStatus: b.status, toStatus: body.to, note: body.note || (body.to === "EXTENDED" ? `Extended until ${body.endsAt}` : null), isInternal: !body.notifyCustomer, actorId: actor } });
       });
+      notifyEventsSoon();
     } catch (e) {
       if (isReservationOverlap(e)) throw conflict(body.to === "EXTENDED" ? "A unit is booked by someone else in the extra period. Swap the unit or choose an earlier date." : "A unit was booked by someone else in the meantime. Allocate another unit.");
       throw e;

@@ -78,6 +78,10 @@ export default async function CmsPage({ params }: { params: Params }) {
         ],
       };
 
+  // On the homepage the first hero's title is the page heading; otherwise a hidden heading names the page.
+  const first = page.sections[0];
+  const heroHeading = isHome && first?.type === "hero" && ((first.data.slides as { isVisible: boolean }[] | undefined) ?? []).some((sl) => sl.isVisible);
+
   return (
     <SiteFrame site={site} alternates={page.alternates} hasPartnersSection={page.sections.some((s) => s.type === "partners")}>
       <script type="application/ld+json" nonce={nonce} dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
@@ -95,9 +99,9 @@ export default async function CmsPage({ params }: { params: Params }) {
           </div>
         </div>
       ) : (
-        <h1 className="visually-hidden">{company.name}</h1>
+        heroHeading ? null : <h1 className="visually-hidden">{company.name}</h1>
       )}
-      <Sections sections={page.sections} site={site} />
+      <Sections sections={page.sections} site={site} heroIsPageHeading={heroHeading} />
       {page.reviewedAt && (page.template === "medical" || page.template === "legal") ? (
         <div className="container review-note">
           {t("page.lastReviewed")} {new Date(page.reviewedAt).toLocaleDateString(site.languages.find((l) => l.code === locale)?.locale ?? locale)}

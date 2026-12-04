@@ -1,0 +1,141 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: fermeditech_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ci -d fermeditech_test"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgresql://ci:ci@localhost:5432/fermeditech_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Generate Prisma client
+        working-directory: apps/api
+        run: npx prisma generate --no-hints
+        env:
+          DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
+      - run: npm run typecheck
+      - run: npm test
+      - name: Build website
+        run: npm run build --workspace @fermeditech/web
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+      # Fails on critical advisories. High advisories are reviewed by hand: known, accepted ones are listed
+      # in docs/15-phase-7-status.md (Security checklist).
+      - name: Dependency audit (production dependencies)
+        run: npm audit --omit=dev --audit-level=critical
+
+  # Browser tests (docs/08): every public page in NL/EN, admin and portal screens; axe WCAG 2.2 AA; link crawl.
+  e2e:
+    runs-on: ubuntu-latest
+    needs: test
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: fermeditech_e2e
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ci -d fermeditech_e2e"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/fermeditech_e2e
+      APP_ENCRYPTION_KEY: "0000000000000000000000000000000000000000000000000000000000000000"
+      REVALIDATE_SECRET: ci-revalidate-secret-0123456789abcdef0123456789abcdef
+      WEB_ORIGIN: http://localhost:3100
+      WEB_INTERNAL_URL: http://127.0.0.1:3100
+      API_INTERNAL_URL: http://127.0.0.1:4000
+      SITE_URL: http://localhost:3100
+      SEED_ADMIN_EMAIL: admin@ci.invalid
+      SEED_NO_CREDENTIALS_FILE: "1"
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Database, seed and test accounts
+        working-directory: apps/api
+        run: |
+          npx prisma generate --no-hints
+          npx prisma migrate deploy
+          node --import tsx prisma/seed/index.ts
+          node --import tsx src/scripts/e2e-users.ts ../web/e2e/.users.json
+      - name: Start the API
+        working-directory: apps/api
+        run: |
+          JOBS_ENABLED=false nohup node --import tsx src/server.ts > api.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:4000/health && break; sleep 1; done
+      - name: Build and start the website
+        working-directory: apps/web
+        run: |
+          npm run build
+          nohup npx next start --port 3100 > web.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf -o /dev/null http://127.0.0.1:3100/nl && break; sleep 1; done
+      - run: npx playwright install --with-deps chromium
+        working-directory: apps/web
+      - run: npm run e2e
+        working-directory: apps/web
+        env:
+          E2E_BASE_URL: http://localhost:3100
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-report
+          path: |
+            apps/web/playwright-report
+            apps/web/test-results
+            apps/api/api.log
+            apps/web/web.log
+
+  # Static analysis (docs/08: Semgrep SAST). Rules for TypeScript, React, Express, Next.js, secrets and Docker.
+  semgrep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container: semgrep/semgrep
+    steps:
+      - uses: actions/checkout@v4
+      - run: semgrep scan --error --config p/typescript --config p/react --config p/expressjs --config p/nextjs --config p/secrets --config p/dockerfile --exclude apps/api/src/generated
+
+  images:
+    runs-on: ubuntu-latest
+    needs: test
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build API image
+        uses: docker/build-push-action@v6
+        with: { context: ., file: deploy/api.Dockerfile, push: false, tags: fermeditech-api:ci, cache-from: type=gha, cache-to: "type=gha,mode=max" }
+      - name: Build web image
+        uses: docker/build-push-action@v6
+        with: { context: ., file: deploy/web.Dockerfile, push: false, tags: fermeditech-web:ci, cache-from: type=gha, cache-to: "type=gha,mode=max" }

@@ -3,7 +3,7 @@
 // until a Medical Content Reviewer has approved the latest content.
 import { Router } from "express";
 import { z } from "zod";
-import { canTransition, ROUTE_SEGMENTS, SLUG_PATTERN, slugify, transitionPermission, type PermissionKey } from "@fermeditech/shared";
+import { canTransition, FLAT_SLUG_PATTERN, ROUTE_SEGMENTS, slugify, transitionPermission, type PermissionKey } from "@fermeditech/shared";
 import { prisma } from "../../core/db.js";
 import { ah, AppError, badRequest, conflict, forbidden, notFound } from "../../core/errors.js";
 import { paged, pagination, parseBody, parseQuery, uuidParam } from "../../core/http.js";
@@ -140,7 +140,7 @@ adminBlogRouter.put(
     if (!(await enabledLocales(true)).includes(locale)) throw badRequest("Unknown language");
     const b = parseBody(translationInput, req);
     const slug = slugify(b.slug || b.title);
-    if (!SLUG_PATTERN.test(slug)) throw badRequest("Invalid web address");
+    if (!FLAT_SLUG_PATTERN.test(slug)) throw badRequest("Invalid web address");
     const post = await prisma.blogPost.findFirst({ where: { id, deletedAt: null }, include: { translations: true } });
     if (!post) throw notFound("Article");
     const existing = post.translations.find((t) => t.locale === locale);

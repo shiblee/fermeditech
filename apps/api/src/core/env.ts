@@ -3,6 +3,8 @@ import { z } from "zod";
 const schema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: z.coerce.number().int().default(4000),
+  /** Listen address. 127.0.0.1 on a server behind a local proxy; 0.0.0.0 inside a container. */
+  HOST: z.string().default("127.0.0.1"),
   DATABASE_URL: z.string().min(1),
   /** Public origin of the web app; requests from other origins are rejected for state changes. */
   WEB_ORIGIN: z.string().url().default("http://localhost:3000"),

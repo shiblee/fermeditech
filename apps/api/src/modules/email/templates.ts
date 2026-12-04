@@ -288,6 +288,58 @@ export const EMAIL_TEMPLATES: Record<string, TemplateDef> = {
       body: "Dear Sir or Madam,\n\nYour request {{reference}} ({{typeLabel}}) has the status: {{statusLabel}}.\n\n{{resolution}}\n\nIf you have questions or disagree with how it was handled, please contact us. You may also lodge a complaint with the Dutch Data Protection Authority (Autoriteit Persoonsgegevens).",
     },
   },
+  "auth.welcome": {
+    variables: ["firstName", "actionUrl", "supportPhone"],
+    nl: {
+      subject: "Welkom bij Fermeditech: uw account is actief",
+      body: "Beste {{firstName}},\n\nUw e-mailadres is bevestigd en uw account is nu actief. Welkom bij Fermeditech!\n\nIn het klantportaal kunt u uw apparaten registreren, onderhoud en reparaties aanvragen, offertes en huurovereenkomsten bekijken en zuurstof voor op vakantie aanvragen.\n\nVragen? Bel onze klantenservice op {{supportPhone}}. Bij een storing is onze storingsdienst 24/7 bereikbaar.",
+      action: "Naar het klantportaal",
+    },
+    en: {
+      subject: "Welcome to Fermeditech: your account is active",
+      body: "Dear {{firstName}},\n\nYour e-mail address is confirmed and your account is now active. Welcome to Fermeditech!\n\nIn the customer portal you can register your devices, request maintenance and repairs, view quotations and rental agreements, and request oxygen for your holiday.\n\nQuestions? Call our customer service on {{supportPhone}}. For breakdowns, our service line is available 24/7.",
+      action: "Go to the customer portal",
+    },
+  },
+  "auth.account_invite": {
+    variables: ["firstName", "organization", "actionUrl"],
+    nl: {
+      subject: "Uw toegang tot het Fermeditech-portaal voor {{organization}}",
+      body: "Beste {{firstName}},\n\nFermeditech heeft een account voor u aangemaakt in het portaal voor fabrikanten, voor {{organization}}. Daar ziet u uw producten bij Fermeditech, aan welke klanten (op referentie) ze zijn uitgegeven en de volledige geschiedenis van elk apparaat.\n\nKies een wachtwoord om uw account te activeren. Deze link is 7 dagen geldig.",
+      action: "Wachtwoord kiezen",
+    },
+    en: {
+      subject: "Your access to the Fermeditech portal for {{organization}}",
+      body: "Dear {{firstName}},\n\nFermeditech has created an account for you in its manufacturer portal, for {{organization}}. There you can see your products at Fermeditech, which customers (by reference) they are assigned to, and the full history of every unit.\n\nChoose a password to activate your account. This link is valid for 7 days.",
+      action: "Choose a password",
+    },
+  },
+  "manufacturer.activity": {
+    variables: ["name", "headline", "product", "serialNumber", "details", "insight", "actionUrl"],
+    nl: {
+      subject: "{{product}} ({{serialNumber}}): {{headline}}",
+      body: "Beste {{name}},\n\n{{headline}}\n\n{{details}}\n\n{{insight}}",
+      action: "Bekijk de geschiedenis van dit apparaat",
+    },
+    en: {
+      subject: "{{product}} ({{serialNumber}}): {{headline}}",
+      body: "Dear {{name}},\n\n{{headline}}\n\n{{details}}\n\n{{insight}}",
+      action: "View this unit's history",
+    },
+  },
+  "manufacturer.digest": {
+    variables: ["name", "period", "summary", "insight", "actionUrl"],
+    nl: {
+      subject: "Weekoverzicht Fermeditech: uw producten ({{period}})",
+      body: "Beste {{name}},\n\nHier is het overzicht van uw producten bij Fermeditech over {{period}}.\n\n{{summary}}\n\n{{insight}}",
+      action: "Naar het portaal",
+    },
+    en: {
+      subject: "Fermeditech weekly report: your products ({{period}})",
+      body: "Dear {{name}},\n\nHere is the report on your products at Fermeditech for {{period}}.\n\n{{summary}}\n\n{{insight}}",
+      action: "Open the portal",
+    },
+  },
 };
 
 export const REMINDER_KIND_LABEL: Record<string, { nl: string; en: string }> = {

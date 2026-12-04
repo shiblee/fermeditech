@@ -32,11 +32,13 @@ export function assertCan(req: Request, permission: PermissionKey) {
   if (!can(req, permission)) throw forbidden(`Missing permission: ${permission}`);
 }
 
-/** Route guard. Must run after requireStaff. */
-export const requirePermission =
-  (...permissions: PermissionKey[]) =>
-  (req: Request, _res: Response, next: NextFunction) => {
-    const missing = permissions.find((p) => !can(req, p));
-    if (missing) return next(forbidden(`Missing permission: ${missing}`));
-    next();
-  };
+/** Route guard. Must run after requireStaff. The permissions are attached so the permission-matrix test can read them. */
+export const requirePermission = (...permissions: PermissionKey[]) =>
+  Object.assign(
+    (req: Request, _res: Response, next: NextFunction) => {
+      const missing = permissions.find((p) => !can(req, p));
+      if (missing) return next(forbidden(`Missing permission: ${missing}`));
+      next();
+    },
+    { permissions },
+  );

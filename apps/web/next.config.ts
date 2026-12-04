@@ -1,9 +1,14 @@
+import path from "node:path";
 import type { NextConfig } from "next";
 
 const API = process.env.API_INTERNAL_URL ?? "http://127.0.0.1:4000";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Self-contained server bundle for the Docker image (deploy/web.Dockerfile).
+  output: "standalone",
+  outputFileTracingRoot: path.join(import.meta.dirname, "../.."),
+  distDir: process.env.NEXT_DIST_DIR || ".next",
   transpilePackages: ["@fermeditech/shared"],
   experimental: { globalNotFound: true },
   // The browser talks to the API through the same origin, so session cookies stay first-party.

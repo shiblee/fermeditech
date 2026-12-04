@@ -164,6 +164,7 @@ function ProductsInner() {
                             <a href={`/admin/products/${p.id}`} style={{ fontWeight: 600 }}>{name}</a>
                             {p.isFeatured ? <span className="badge badge-info" style={{ marginLeft: 6 }}>Featured</span> : null}
                             <div className="muted small">{p.manufacturer}{p.modelNumber ? ` · ${p.modelNumber}` : ""}{p.sku ? ` · ${p.sku}` : ""}{!p.isCatalogueListed ? " · repair-only" : ""}</div>
+                            {can("inventory.view") ? <a className="small" href={`/admin/assignments/products/${p.id}`}>Units, assignments &amp; history{p.units ? ` (${p.units})` : ""}</a> : null}
                           </span>
                         </div>
                       </td>
@@ -210,7 +211,7 @@ function ProductsInner() {
         {plan ? (
           <>
             <Alert tone={plan.summary.errors ? "danger" : "success"}>{plan.summary.create} to create · {plan.summary.update} to update · {plan.summary.errors} with errors</Alert>
-            <div className="table-wrap" style={{ maxHeight: 280 }}>
+            <div className="table-wrap" style={{ maxHeight: 280 }} tabIndex={0} role="region" aria-label="CSV import plan (scrollable)">
               <table className="data"><thead><tr><th>Row</th><th>SKU</th><th>Action</th></tr></thead>
                 <tbody>{plan.plan.map((p) => <tr key={p.row}><td>{p.row}</td><td className="mono">{p.sku}</td><td>{p.action === "error" ? <span className="badge badge-danger">{p.error}</span> : p.action}</td></tr>)}</tbody>
               </table>

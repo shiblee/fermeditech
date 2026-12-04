@@ -7,10 +7,13 @@ import { paged, pagination, parseBody, parseQuery, uuidParam } from "../../core/
 import { requirePermission } from "../../core/rbac.js";
 import { audit } from "../../core/audit.js";
 import { recomputeAvailability } from "./service.js";
+import { notifyEventsSoon, recordEvent } from "../units/service.js";
 
 export const adminInventoryRouter = Router();
 
+/** Conditions staff can set by hand. ASSIGNED is only set through an assignment (and cleared by its return). */
 const CONDITIONS = ["AVAILABLE", "RESERVED", "RENTED", "IN_MAINTENANCE", "DAMAGED", "RETIRED"] as const;
+const ALL_CONDITIONS = [...CONDITIONS, "ASSIGNED"] as const;
 const MOVEMENT_FOR: Record<string, string> = {
   AVAILABLE: "RELEASE", RESERVED: "RESERVATION", RENTED: "RENTAL_OUT", IN_MAINTENANCE: "MAINTENANCE_IN", DAMAGED: "ADJUSTMENT", RETIRED: "WRITE_OFF",
 };
@@ -53,7 +56,7 @@ adminInventoryRouter.get(
   "/units",
   requirePermission("inventory.view"),
   ah(async (req, res) => {
-    const f = parseQuery(pagination.extend({ productId: z.uuid().optional(), condition: z.enum(CONDITIONS).optional(), warehouseId: z.uuid().optional() }), req);
+    const f = parseQuery(pagination.extend({ productId: z.uuid().optional(), condition: z.enum(ALL_CONDITIONS).optional(), warehouseId: z.uuid().optional() }), req);
     const where = {
       ...(f.productId ? { productId: f.productId } : {}),
       ...(f.condition ? { condition: f.condition } : {}),
@@ -95,9 +98,12 @@ adminInventoryRouter.post(
     const unit = await prisma.$transaction(async (tx) => {
       const u = await tx.inventoryUnit.create({ data: { ...input, notes: input.notes || null } });
       await tx.stockMovement.create({ data: { unitId: u.id, type: "RECEIPT", toWarehouseId: input.warehouseId, actorId: req.auth!.user.id } });
+      const wh = input.warehouseId ? await tx.warehouse.findUnique({ where: { id: input.warehouseId } }) : null;
+      await recordEvent(tx, { unitId: u.id, type: "RECEIVED", actorId: req.auth!.user.id, data: { warehouse: wh?.name ?? null, purpose: input.purpose } });
       await recomputeAvailability(input.productId, tx);
       return u;
     });
+    notifyEventsSoon();
     await audit(req, "inventory_unit.create", "inventory_unit", unit.id, input);
     res.status(201).json({ id: unit.id });
   }),
@@ -109,20 +115,27 @@ adminInventoryRouter.put(
   requirePermission("inventory.edit"),
   ah(async (req, res) => {
     const id = uuidParam(req);
-    const input = parseBody(z.object({ condition: z.enum(CONDITIONS), warehouseId: z.uuid().nullable(), notes: z.string().trim().max(500).default(""), reference: z.string().trim().max(60).default("") }), req);
+    const input = parseBody(z.object({ condition: z.enum(ALL_CONDITIONS), warehouseId: z.uuid().nullable(), notes: z.string().trim().max(500).default(""), reference: z.string().trim().max(60).default("") }), req);
     const cur = await prisma.inventoryUnit.findUnique({ where: { id } });
     if (!cur) throw notFound("Unit");
     if (cur.condition === "RETIRED" && input.condition !== "RETIRED") throw badRequest("Retired units cannot be reactivated");
+    if (cur.condition === "ASSIGNED" && input.condition !== "ASSIGNED") throw badRequest("This unit is with a customer. Register the return first (Assignments).");
+    if (cur.condition !== "ASSIGNED" && input.condition === "ASSIGNED") throw badRequest("Use Assign to customer to hand a unit to a customer.");
     await prisma.$transaction(async (tx) => {
       await tx.inventoryUnit.update({ where: { id }, data: { condition: input.condition, warehouseId: input.warehouseId, notes: input.notes || null } });
       if (cur.condition !== input.condition) {
         await tx.stockMovement.create({ data: { unitId: id, type: MOVEMENT_FOR[input.condition] as never, reference: input.reference || null, actorId: req.auth!.user.id } });
+        await recordEvent(tx, { unitId: id, type: "CONDITION_CHANGED", actorId: req.auth!.user.id, data: { from: cur.condition, to: input.condition, context: input.reference || null } });
       }
       if (cur.warehouseId !== input.warehouseId) {
         await tx.stockMovement.create({ data: { unitId: id, type: "TRANSFER", fromWarehouseId: cur.warehouseId, toWarehouseId: input.warehouseId, reference: input.reference || null, actorId: req.auth!.user.id } });
+        const names = await tx.warehouse.findMany({ where: { id: { in: [cur.warehouseId, input.warehouseId].filter((x): x is string => !!x) } } });
+        const n = (wid: string | null) => names.find((w) => w.id === wid)?.name ?? null;
+        await recordEvent(tx, { unitId: id, type: "MOVED", actorId: req.auth!.user.id, data: { from: n(cur.warehouseId), to: n(input.warehouseId) } });
       }
       await recomputeAvailability(cur.productId, tx);
     });
+    notifyEventsSoon();
     await audit(req, "inventory_unit.update", "inventory_unit", id, { before: { condition: cur.condition, warehouseId: cur.warehouseId }, after: input });
     res.json({ ok: true });
   }),

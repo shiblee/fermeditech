@@ -65,7 +65,7 @@ export function SiteFrame({ site, alternates, children, hasPartnersSection }: { 
 
       <header className="site-header">
         <div className="container-wide">
-          <Brand locale={locale} name={company.name} tagline={texts.tagline} logoUrl={company.logoUrl} />
+          <Brand locale={locale} name={company.name} tagline={texts.tagline} logoUrl={company.logoUrl} homeLabel={t("common.home")} />
           <MainNav items={site.menus.header ?? []} label={t("header.mainNav")} menuLabel={t("common.menu")} closeLabel={t("common.close")} />
           <div className="header-actions">
             {contactPath ? (
@@ -104,7 +104,7 @@ export function SiteFrame({ site, alternates, children, hasPartnersSection }: { 
         <div className="container-wide">
           <div className="footer-grid">
             <div className="footer-contact">
-              <Brand locale={locale} name={company.name} tagline={texts.tagline} logoUrl={company.logoUrl} />
+              <Brand locale={locale} name={company.name} tagline={texts.tagline} logoUrl={company.logoUrl} homeLabel={t("common.home")} />
               {texts.description ? <p>{texts.description}</p> : null}
               <address style={{ fontStyle: "normal", marginTop: 16 }}>
                 <p>

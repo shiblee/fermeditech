@@ -6,7 +6,7 @@ import { FeaturedProducts, SupportedEquipment } from "./CatalogueSections";
 import { ContactFormSection, HolidayRequestSection, MapSection, PartnersSection, PrivacyRequestSection, ServiceRequestSection, TrainingCatalogueSection } from "./SiteSections";
 
 /** Renders the predefined page-builder sections. Unknown types are skipped (never break the page). */
-export function Sections({ sections, site }: { sections: PublicSection[]; site: SiteData }) {
+export function Sections({ sections, site, heroIsPageHeading = false }: { sections: PublicSection[]; site: SiteData; heroIsPageHeading?: boolean }) {
   const t = tr(site.strings);
   return (
     <>
@@ -14,7 +14,7 @@ export function Sections({ sections, site }: { sections: PublicSection[]; site: 
         const d = s.data;
         switch (s.type) {
           case "hero":
-            return <Hero key={s.id} slides={d.slides} emergencyPhone={site.settings.contact.emergencyPhone} emergencyLabel={t("contact.emergency")} />;
+            return <Hero key={s.id} slides={d.slides} emergencyPhone={site.settings.contact.emergencyPhone} emergencyLabel={t("contact.emergency")} asPageHeading={heroIsPageHeading && index === 0} />;
           case "quickLinks":
             return (
               <section key={s.id} className={index > 0 && sections[index - 1]?.type === "hero" ? "quick-links" : "section-tight"} aria-label={d.title || undefined}>
@@ -49,7 +49,8 @@ export function Sections({ sections, site }: { sections: PublicSection[]; site: 
                     {d.items.map((i: any, k: number) => (
                       <li key={k} className="service-card">
                         {i.image?.url ? <img src={i.image.url} alt={i.image.alt ?? ""} loading="lazy" width={640} height={360} /> : <span className="icon-circle"><Icon name={i.icon} /></span>}
-                        <h3><a href={i.href}>{i.title}</a></h3>
+                        {/* No section title: the cards are the next heading level below the page's h1. */}
+                        {d.title ? <h3><a href={i.href}>{i.title}</a></h3> : <h2><a href={i.href}>{i.title}</a></h2>}
                         {i.text ? <p>{i.text}</p> : null}
                         <span className="more" aria-hidden="true">{t("common.readMore")} <Icon name="arrowRight" /></span>
                       </li>

@@ -3,6 +3,7 @@ import { Inter, Plus_Jakarta_Sans } from "next/font/google";
 import { notFound } from "next/navigation";
 import { headers } from "next/headers";
 import { contrastRatio, darkenToContrast } from "@fermeditech/shared";
+import { PREPAINT_SCRIPT } from "@/lib/consent";
 import { getSite, isStaffPreview, siteUrl } from "@/lib/server-api";
 import { ComingSoon } from "@/components/site/ComingSoon";
 import "@/styles/site.css";
@@ -40,9 +41,11 @@ export default async function LocaleLayout({ children, params }: { children: Rea
   const showComingSoon = site.settings.features.comingSoon && !(await isStaffPreview());
 
   return (
-    <html lang={site.languages.find((l) => l.code === locale)?.locale ?? locale} className={`${inter.variable} ${jakarta.variable}`}>
+    <html lang={site.languages.find((l) => l.code === locale)?.locale ?? locale} className={`${inter.variable} ${jakarta.variable}`} suppressHydrationWarning>
       <head>
         <style nonce={nonce} dangerouslySetInnerHTML={{ __html: themeCss }} />
+        {/* nosemgrep: react-dangerouslysetinnerhtml -- fixed script from lib/consent */}
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: PREPAINT_SCRIPT }} />
       </head>
       <body>{showComingSoon ? <ComingSoon site={site} /> : children}</body>
     </html>

@@ -86,6 +86,7 @@ export default function MenusPage() {
   };
 
   const renderItem = (item: Item, path: number[], depth: number, key: number): React.ReactNode => {
+    const fid = (field: string) => `menu-item-${path.join("-")}-${field}`; // unique per position in the tree
     const update = (patch: Partial<Item>) => {
       const next = structuredClone(items);
       let list = next;
@@ -122,8 +123,8 @@ export default function MenusPage() {
         <fieldset disabled={!editable} style={{ border: 0, padding: 0, margin: 0 }}>
           <div className="grid grid-3">
             <div className="field">
-              <label>Link type</label>
-              <select value={item.linkType} onChange={(e) => { const linkType = e.target.value as Item["linkType"]; update({ linkType, routeKey: linkType === "ROUTE" ? item.routeKey ?? "products" : item.routeKey, categoryId: linkType === "CATEGORY" ? item.categoryId ?? data.categories[0]?.id ?? null : item.categoryId }); }}>
+              <label htmlFor={fid("type")}>Link type</label>
+              <select id={fid("type")} value={item.linkType} onChange={(e) => { const linkType = e.target.value as Item["linkType"]; update({ linkType, routeKey: linkType === "ROUTE" ? item.routeKey ?? "products" : item.routeKey, categoryId: linkType === "CATEGORY" ? item.categoryId ?? data.categories[0]?.id ?? null : item.categoryId }); }}>
                 <option value="PAGE">Page</option>
                 <option value="ROUTE">Catalogue / manuals</option>
                 <option value="CATEGORY">Product category</option>
@@ -133,8 +134,8 @@ export default function MenusPage() {
             </div>
             {item.linkType === "PAGE" ? (
               <div className="field" style={{ gridColumn: "span 2" }}>
-                <label>Page</label>
-                <select value={item.pageId ?? ""} onChange={(e) => update({ pageId: e.target.value })}>
+                <label htmlFor={fid("page")}>Page</label>
+                <select id={fid("page")} value={item.pageId ?? ""} onChange={(e) => update({ pageId: e.target.value })}>
                   {data.pages.map((p) => <option key={p.id} value={p.id}>{pageLabel(p.id)}</option>)}
                 </select>
                 <span className="hint">Shown only in languages where the page is published{data.locales.map((l) => ` · ${l.toUpperCase()}: ${pageStatus(item.pageId, l)?.toLowerCase() ?? "missing"}`).join("")}</span>
@@ -142,8 +143,8 @@ export default function MenusPage() {
             ) : null}
             {item.linkType === "ROUTE" ? (
               <div className="field" style={{ gridColumn: "span 2" }}>
-                <label>Section</label>
-                <select value={item.routeKey ?? ""} onChange={(e) => update({ routeKey: e.target.value })}>
+                <label htmlFor={fid("route")}>Section</label>
+                <select id={fid("route")} value={item.routeKey ?? ""} onChange={(e) => update({ routeKey: e.target.value })}>
                   {data.routeKeys.filter((k) => k === "products" || k === "manuals").map((k) => <option key={k} value={k}>{ROUTE_LABEL[k] ?? k}</option>)}
                 </select>
                 <span className="hint">Shown only when there is published content.</span>
@@ -151,8 +152,8 @@ export default function MenusPage() {
             ) : null}
             {item.linkType === "CATEGORY" ? (
               <div className="field" style={{ gridColumn: "span 2" }}>
-                <label>Category</label>
-                <select value={item.categoryId ?? ""} onChange={(e) => update({ categoryId: e.target.value })}>
+                <label htmlFor={fid("category")}>Category</label>
+                <select id={fid("category")} value={item.categoryId ?? ""} onChange={(e) => update({ categoryId: e.target.value })}>
                   {data.categories.map((c) => <option key={c.id} value={c.id}>{c.translations.find((t) => t.locale === "nl")?.name ?? "?"}</option>)}
                 </select>
                 <span className="hint">Shown only while the category has published products.</span>
@@ -163,13 +164,13 @@ export default function MenusPage() {
             {data.locales.map((l) => (
               <div key={l}>
                 <div className="field">
-                  <label>Label ({l.toUpperCase()})</label>
-                  <input type="text" maxLength={60} value={item.translations[l]?.label ?? ""} onChange={(e) => update({ translations: { ...item.translations, [l]: { ...(item.translations[l] ?? { url: "", isVisible: true }), label: e.target.value } } })} />
+                  <label htmlFor={fid(`label-${l}`)}>Label ({l.toUpperCase()})</label>
+                  <input id={fid(`label-${l}`)} type="text" maxLength={60} value={item.translations[l]?.label ?? ""} onChange={(e) => update({ translations: { ...item.translations, [l]: { ...(item.translations[l] ?? { url: "", isVisible: true }), label: e.target.value } } })} />
                 </div>
                 {item.linkType === "EXTERNAL" ? (
                   <div className="field">
-                    <label>Address ({l.toUpperCase()})</label>
-                    <input type="text" placeholder="https://… / tel:… / mailto:…" value={item.translations[l]?.url ?? ""} onChange={(e) => update({ translations: { ...item.translations, [l]: { ...(item.translations[l] ?? { label: "", isVisible: true }), url: e.target.value } } })} />
+                    <label htmlFor={fid(`url-${l}`)}>Address ({l.toUpperCase()})</label>
+                    <input id={fid(`url-${l}`)} type="text" placeholder="https://… / tel:… / mailto:…" value={item.translations[l]?.url ?? ""} onChange={(e) => update({ translations: { ...item.translations, [l]: { ...(item.translations[l] ?? { label: "", isVisible: true }), url: e.target.value } } })} />
                   </div>
                 ) : null}
               </div>

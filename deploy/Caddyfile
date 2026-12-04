@@ -1,0 +1,14 @@
+# Public entry point: HTTPS certificates (Let's Encrypt) are obtained automatically for SITE_DOMAIN.
+# Only Caddy is reachable from outside; the website forwards /api and /media to the API internally.
+{$SITE_DOMAIN} {
+	encode zstd gzip
+	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	request_body {
+		max_size 60MB
+	}
+	reverse_proxy web:3100
+}
+
+www.{$SITE_DOMAIN} {
+	redir https://{$SITE_DOMAIN}{uri} permanent
+}

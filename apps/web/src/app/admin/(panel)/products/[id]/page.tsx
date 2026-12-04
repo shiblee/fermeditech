@@ -139,6 +139,7 @@ export default function ProductEditor({ params }: { params: Promise<{ id: string
           <p>{makers.find((m) => m.id === p.manufacturerId)?.name}{p.modelNumber ? ` · ${p.modelNumber}` : ""}{!p.isCatalogueListed ? " · repair-only (not in the public catalogue)" : ""}</p>
         </div>
         <div className="btn-row">
+          {can("inventory.view") ? <a className="btn btn-primary" href={`/admin/assignments/products/${id}`}>Units &amp; assign to customer</a> : null}
           {can("products.create") ? <button className="btn btn-secondary" onClick={async () => { try { const r = await api<{ id: string }>(`/admin/products/${id}/duplicate`, { method: "POST" }); router.push(`/admin/products/${r.id}`); } catch (e) { toast(errorText(e), true); } }}>Duplicate</button> : null}
           {p.deletedAt
             ? can("products.restore") ? <button className="btn btn-secondary" onClick={() => run(() => api(`/admin/products/${id}/restore`, { method: "POST" }), "Restored as draft")}>Restore</button> : null

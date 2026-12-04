@@ -18,7 +18,7 @@ import { passwordPolicy } from "../auth/routes.js";
 export const accountsRouter = Router();
 
 const HOUR = 3600_000;
-export const TOKEN_TTL = { EMAIL_VERIFY: 48 * HOUR, PASSWORD_RESET: 1 * HOUR, ORG_INVITE: 7 * 24 * HOUR, EMAIL_CHANGE: 24 * HOUR } as const;
+export const TOKEN_TTL = { EMAIL_VERIFY: 48 * HOUR, PASSWORD_RESET: 1 * HOUR, ORG_INVITE: 7 * 24 * HOUR, EMAIL_CHANGE: 24 * HOUR, ACCOUNT_INVITE: 7 * 24 * HOUR } as const;
 type Purpose = keyof typeof TOKEN_TTL;
 
 const limiter = (limit: number) => rateLimit({ windowMs: 15 * 60_000, limit, standardHeaders: "draft-8", legacyHeaders: false, message: { error: { code: "RATE_LIMITED", message: "Too many attempts. Please try again later." } } });
@@ -55,6 +55,18 @@ export async function ensureCustomer(tx: Tx, userId: string) {
 }
 
 export const portalLink = (path: string) => `${env.WEB_ORIGIN}/portal${path}`;
+export const manufacturerLink = (path: string) => `${env.WEB_ORIGIN}/manufacturer${path}`;
+
+/** Second e-mail of the sign-up: the account is active. Sent once per account (idempotency key). */
+export async function sendWelcome(userId: string) {
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  if (!user || user.type !== "CUSTOMER") return;
+  const contact = (await getSettingsMap(["business.contact"]))["business.contact"] ?? {};
+  await queueEmail({
+    to: user.email, templateKey: "auth.welcome", locale: user.locale, relatedType: "user", relatedId: user.id, idempotencyKey: `auth.welcome:${user.id}`,
+    vars: { firstName: user.firstName, actionUrl: portalLink(""), supportPhone: String(contact.customerServicePhone ?? "") },
+  });
+}
 
 async function sendVerification(user: { id: string; email: string; firstName: string; locale: string }) {
   const token = await issueToken(prisma, user.id, "EMAIL_VERIFY");
@@ -114,6 +126,7 @@ accountsRouter.post(
       return id;
     });
     await audit(req, "user.email_verified", "user", userId);
+    await sendWelcome(userId);
     res.json({ ok: true });
   }),
 );
@@ -137,7 +150,7 @@ accountsRouter.post(
     const user = await prisma.user.findUnique({ where: { email: email.toLowerCase() } });
     if (user && user.isActive && !user.deletedAt) {
       const token = await issueToken(prisma, user.id, "PASSWORD_RESET");
-      const base = user.type === "STAFF" ? `${env.WEB_ORIGIN}/admin/reset-password` : portalLink("/reset-password");
+      const base = user.type === "STAFF" ? `${env.WEB_ORIGIN}/admin/reset-password` : user.type === "MANUFACTURER" ? manufacturerLink("/reset-password") : portalLink("/reset-password");
       await queueEmail({ to: user.email, templateKey: "auth.password_reset", locale: user.locale, relatedType: "user", relatedId: user.id, vars: { firstName: user.firstName, actionUrl: `${base}?token=${token}` } });
     }
     res.json({ ok: true });
@@ -154,15 +167,33 @@ accountsRouter.post(
       const id = await consumeToken(tx, token, "PASSWORD_RESET");
       // Following the link proves control of the mailbox, so it also verifies the address.
       const u = await tx.user.update({ where: { id }, data: { passwordHash: hash, failedLoginCount: 0, lockedUntil: null } });
-      if (!u.emailVerifiedAt) {
+      const firstVerification = !u.emailVerifiedAt;
+      if (firstVerification) {
         await tx.user.update({ where: { id }, data: { emailVerifiedAt: new Date() } });
         if (u.type === "CUSTOMER") await ensureCustomer(tx, id);
       }
       await tx.session.deleteMany({ where: { userId: id } }); // sign out everywhere
-      return id;
-    });
+      return { id, firstVerification };
+    }).then((r) => { if (r.firstVerification) void sendWelcome(r.id); return r.id; });
     if (req.auth?.user.id === userId) await destroySession(req, res);
     await audit(req, "user.password_reset", "user", userId);
+    res.json({ ok: true });
+  }),
+);
+
+/** Accounts created by staff (manufacturer accounts): the invited person chooses a password. */
+accountsRouter.post(
+  "/account-invite/accept",
+  limiter(10),
+  ah(async (req, res) => {
+    const { token, password } = parseBody(z.object({ token: z.string().min(20).max(100), password: passwordPolicy }), req);
+    const hash = await argon2.hash(password);
+    const userId = await prisma.$transaction(async (tx) => {
+      const id = await consumeToken(tx, token, "ACCOUNT_INVITE");
+      await tx.user.update({ where: { id }, data: { passwordHash: hash, emailVerifiedAt: new Date(), failedLoginCount: 0, lockedUntil: null } });
+      return id;
+    });
+    await audit(req, "user.invite_accepted", "user", userId);
     res.json({ ok: true });
   }),
 );

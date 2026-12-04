@@ -29,10 +29,10 @@ export function ColumnChart({ title, data, valueLabel, height = 220 }: { title: 
     <figure className="chart" aria-labelledby={`${id}-t`}>
       <div className="chart-head"><figcaption id={`${id}-t`}>{title}</figcaption><button type="button" className="btn btn-ghost btn-sm" aria-pressed={table} onClick={() => setTable(!table)}>{table ? "Chart" : "Table"}</button></div>
       {table ? (
-        <div className="table-wrap" style={{ maxHeight: height + 40, overflow: "auto" }}><table className="data"><thead><tr><th>Date</th><th style={{ textAlign: "right" }}>{valueLabel}</th></tr></thead><tbody>{data.map((d) => <tr key={d.label}><td>{d.label}</td><td style={{ textAlign: "right" }}>{nf.format(d.value)}</td></tr>)}</tbody></table></div>
+        <div className="table-wrap" style={{ maxHeight: height + 40, overflow: "auto" }} tabIndex={0} role="region" aria-labelledby={`${id}-t`}><table className="data"><thead><tr><th>Date</th><th style={{ textAlign: "right" }}>{valueLabel}</th></tr></thead><tbody>{data.map((d) => <tr key={d.label}><td>{d.label}</td><td style={{ textAlign: "right" }}>{nf.format(d.value)}</td></tr>)}</tbody></table></div>
       ) : (
         <div className="chart-plot" onMouseLeave={() => setHover(null)}>
-          <svg viewBox={`0 0 ${W} ${height}`} role="img" aria-label={`${title}. ${data.length} values, highest ${nf.format(Math.max(0, ...data.map((d) => d.value)))}.`}>
+          <svg viewBox={`0 0 ${W} ${height}`} role="group" aria-label={`${title}. ${data.length} values, highest ${nf.format(Math.max(0, ...data.map((d) => d.value)))}.`}>
             {ticks.map((t) => (
               <g key={t}>
                 <line x1={padL} x2={W} y1={y(t)} y2={y(t)} className="chart-grid" />
@@ -50,7 +50,7 @@ export function ColumnChart({ title, data, valueLabel, height = 220 }: { title: 
               return (
                 <g key={d.label}>
                   {path ? <path d={path} className={`chart-bar${hover === i ? " is-hover" : ""}`} /> : null}
-                  <rect x={padL + i * slot} y={padT} width={slot} height={plotH} fill="transparent" tabIndex={0} aria-label={`${d.label}: ${nf.format(d.value)} ${valueLabel}`}
+                  <rect x={padL + i * slot} y={padT} width={slot} height={plotH} fill="transparent" tabIndex={0} role="img" aria-label={`${d.label}: ${nf.format(d.value)} ${valueLabel}`}
                     onMouseEnter={() => setHover(i)} onFocus={() => setHover(i)} onBlur={() => setHover(null)} />
                   {i % labelEvery === 0 ? <text x={padL + i * slot + slot / 2} y={height - 6} className="chart-axis" textAnchor="middle">{d.short}</text> : null}
                 </g>

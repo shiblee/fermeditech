@@ -78,7 +78,8 @@ export async function ProductPage({ site, locale, product: p }: { site: SiteData
 
   return (
     <SiteFrame site={site} alternates={p.alternates}>
-      <script type="application/ld+json" nonce={nonce} dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
+      {/* nosemgrep: react-dangerouslysetinnerhtml -- JSON-LD from our own data, "<" escaped */}
+        <script type="application/ld+json" nonce={nonce} dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
       <div className="container-wide product-page">
         <nav className="breadcrumbs" aria-label="Breadcrumb">
           <ol>
@@ -131,6 +132,7 @@ export async function ProductPage({ site, locale, product: p }: { site: SiteData
             {p.fullDescription ? (
               <section aria-labelledby="pd">
                 <h2 id="pd">{t("product.description")}</h2>
+                {/* nosemgrep: react-dangerouslysetinnerhtml -- sanitised with sanitizeRichText when saved (API catalogue service) */}
                 <div className="prose" dangerouslySetInnerHTML={{ __html: p.fullDescription }} />
               </section>
             ) : null}

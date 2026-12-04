@@ -120,6 +120,7 @@ export function blogArticleRoute(segment: string) {
     };
     return (
       <SiteFrame site={site} alternates={a.alternates}>
+        {/* nosemgrep: react-dangerouslysetinnerhtml -- JSON-LD from our own data, "<" escaped */}
         <script type="application/ld+json" nonce={nonce} dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
         <article className="article">
           <header className="container article-head">
