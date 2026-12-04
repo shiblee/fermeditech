@@ -23,9 +23,16 @@ export async function staffUser(email: string, roleKey: string) {
   return secret;
 }
 
+/** Fetches and solves the sign-in sum ("4 + 7"), as the admin login page does. */
+export async function solveCaptcha(agent: ReturnType<typeof request.agent> | ReturnType<typeof request> = request(app)) {
+  const r = await (agent as ReturnType<typeof request.agent>).get("/api/auth/captcha");
+  const [a, b] = String(r.body.question).split("+").map((x: string) => Number(x.trim()));
+  return { token: r.body.token as string, answer: String(a! + b!) };
+}
+
 export async function signIn(email: string, secret: string) {
   const agent = request.agent(app);
-  const login = await agent.post("/api/auth/login").set("Origin", ORIGIN).send({ email, password: PASSWORD });
+  const login = await agent.post("/api/auth/login").set("Origin", ORIGIN).send({ email, password: PASSWORD, captcha: await solveCaptcha(agent) });
   expect(login.status).toBe(200);
   const csrf: string = login.body.csrf;
   const v = await agent.post("/api/auth/mfa/verify").set("Origin", ORIGIN).set("x-csrf-token", csrf).send({ code: generateSync({ secret }) });

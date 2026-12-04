@@ -1,3 +1,4 @@
+import { DOM_GUARD_SCRIPT } from "@/lib/dom-guard";
 import type { Metadata, Viewport } from "next";
 import { Inter, Plus_Jakarta_Sans } from "next/font/google";
 import { notFound } from "next/navigation";
@@ -45,6 +46,7 @@ export default async function LocaleLayout({ children, params }: { children: Rea
       <head>
         <style nonce={nonce} dangerouslySetInnerHTML={{ __html: themeCss }} />
         {/* nosemgrep: react-dangerouslysetinnerhtml -- fixed script from lib/consent */}
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: DOM_GUARD_SCRIPT }} />
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: PREPAINT_SCRIPT }} />
       </head>
       <body>{showComingSoon ? <ComingSoon site={site} /> : children}</body>

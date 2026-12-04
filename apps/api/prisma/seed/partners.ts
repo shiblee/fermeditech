@@ -69,8 +69,8 @@ export async function seedLocationAndSections() {
 
   const contact = { nlSlug: "contact" };
   await addSection(contact, "contactForm", "richText", {
-    nl: { title: "Stuur ons een bericht", intro: "Vul het formulier in. Wij nemen zo snel mogelijk contact met u op.", inquiryType: "CONTACT" },
-    en: { title: "Send us a message", intro: "Fill in the form and we will get back to you as soon as possible.", inquiryType: "CONTACT" },
+    nl: { title: "Stuur ons een bericht", intro: "", inquiryType: "CONTACT" },
+    en: { title: "Send us a message", intro: "", inquiryType: "CONTACT" },
   });
   await addSection(contact, "map", "contactForm", {
     nl: { title: "Hoe vindt u ons", intro: "", showAddress: true },

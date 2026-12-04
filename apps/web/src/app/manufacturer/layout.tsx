@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Plus_Jakarta_Sans } from "next/font/google";
 import { headers } from "next/headers";
+import { DOM_GUARD_SCRIPT } from "@/lib/dom-guard";
 import "@/styles/admin.css";
 import "@/styles/portal.css";
 
@@ -14,10 +15,13 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { themeColor: "#0A2A3F", width: "device-width", initialScale: 1 };
 
 export default async function ManufacturerRootLayout({ children }: { children: React.ReactNode }) {
-  await headers(); // dynamic rendering for the per-request CSP nonce
+  const nonce = (await headers()).get("x-nonce") ?? undefined; // dynamic rendering for the per-request CSP nonce
   return (
     <html lang="en" className={`${inter.variable} ${jakarta.variable}`}>
-      <body className="portal">{children}</body>
+      <body className="portal">
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: DOM_GUARD_SCRIPT }} />
+        {children}
+      </body>
     </html>
   );
 }

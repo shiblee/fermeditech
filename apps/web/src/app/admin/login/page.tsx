@@ -17,6 +17,9 @@ function LoginInner() {
   const [code, setCode] = useState("");
   const [setup, setSetup] = useState<{ qrDataUrl: string; secret: string } | null>(null);
   const [error, setError] = useState("");
+  const [captcha, setCaptcha] = useState<{ question: string; token: string } | null>(null);
+  const [answer, setAnswer] = useState("");
+  const newCaptcha = () => { setAnswer(""); api<{ question: string; token: string }>("/auth/captcha").then(setCaptcha).catch(() => setCaptcha(null)); };
   const [busy, setBusy] = useState(false);
 
   const startSetup = async () => {
@@ -27,7 +30,7 @@ function LoginInner() {
 
   useEffect(() => {
     api<Me>("/auth/me").then(async (me) => {
-      if (!me.user) return setStep("password");
+      if (!me.user) { newCaptcha(); return setStep("password"); }
       if (!me.mfa.required || me.mfa.passed) return router.replace(next);
       if (me.mfa.enabled) return setStep("mfa");
       await startSetup().catch(() => setStep("password"));
@@ -40,13 +43,14 @@ function LoginInner() {
     setBusy(true);
     setError("");
     try {
-      const r = await api<{ mfa: string }>("/auth/login", { body: { email, password } });
+      const r = await api<{ mfa: string }>("/auth/login", { body: { email, password, captcha: captcha ? { token: captcha.token, answer } : undefined } });
       setPassword("");
       if (r.mfa === "NOT_REQUIRED") router.replace(next);
       else if (r.mfa === "REQUIRED") setStep("mfa");
       else await startSetup();
     } catch (err) {
       setError(errorText(err));
+      newCaptcha(); // every answer is single-use
     } finally {
       setBusy(false);
     }
@@ -80,10 +84,17 @@ function LoginInner() {
         {step === "password" ? (
           <form onSubmit={submitPassword} noValidate>
             <h1>Sign in</h1>
-            <p className="muted">Staff access only. Two-factor authentication is required.</p>
+            <p className="muted">Staff access only.</p>
             <TextField label="Email address" type="email" value={email} onChange={setEmail} required />
             <TextField label="Password" type="password" value={password} onChange={setPassword} required />
-            <button className="btn btn-primary" disabled={busy || !email || !password}>{busy ? "Signing in…" : "Sign in"}</button>
+            <div className="field captcha-field">
+              <label htmlFor="captcha">Security check: what is {captcha ? <strong>{captcha.question}</strong> : "…"}?</label>
+              <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                <input id="captcha" type="text" inputMode="numeric" autoComplete="off" maxLength={3} value={answer} onChange={(e) => setAnswer(e.target.value.replace(/\D/g, "").slice(0, 3))} required style={{ width: 120 }} />
+                <button type="button" className="btn btn-ghost btn-sm" onClick={newCaptcha}>New sum</button>
+              </div>
+            </div>
+            <button className="btn btn-primary" disabled={busy || !email || !password || !answer || !captcha}>{busy ? "Signing in…" : "Sign in"}</button>
             <p className="small" style={{ marginTop: 16, textAlign: "center" }}><a href="/admin/reset-password">Forgot your password?</a></p>
           </form>
         ) : null}
@@ -111,6 +122,7 @@ function LoginInner() {
           </form>
         ) : null}
       </div>
+      <p className="admin-copyright">© {new Date().getFullYear()} Fermeditech B.V. All rights reserved.</p>
     </main>
   );
 }

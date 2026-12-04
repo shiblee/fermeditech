@@ -12,6 +12,8 @@ import { quotationSettings } from "../quotations/service.js";
 import { audit } from "../../core/audit.js";
 import { nextReference } from "../../core/reference.js";
 import { enabledLocales } from "../languages/service.js";
+import { queueEmail } from "../../core/mail.js";
+import { getSettingsMap } from "../settings/service.js";
 
 export const publicInquiriesRouter = Router();
 export const adminInquiriesRouter = Router();
@@ -24,6 +26,8 @@ const submitLimiter = rateLimit({ windowMs: 10 * 60_000, limit: 5, standardHeade
 const optional = (max: number) => z.string().trim().max(max).default("");
 const submission = z.object({
   type: z.enum(PUBLIC_TYPES).default("CONTACT"),
+  /** Full name (contact form). firstName/lastName are still accepted from older forms. */
+  name: optional(160),
   firstName: optional(80),
   lastName: optional(80),
   email: z.email("Enter a valid e-mail address").max(200),
@@ -34,7 +38,8 @@ const submission = z.object({
   subject: z.string().trim().min(1, "Enter a subject").max(200),
   message: z.string().trim().min(1, "Enter your message").max(2000),
   productId: z.uuid().optional(),
-  privacyAck: z.literal(true, { message: "Please confirm that you have read the privacy statement" }),
+  /** Older forms send a checkbox; the contact form shows a privacy notice instead (no consent needed to answer a question). */
+  privacyAck: z.boolean().optional(),
   locale: z.string().max(10),
   source: z.string().max(200).default("contact"),
   // Spam protection: honeypot must stay empty; the form must have been open for a few seconds.
@@ -55,7 +60,8 @@ publicInquiriesRouter.post(
       return;
     }
     const locale = (await enabledLocales()).includes(b.locale) ? b.locale : "nl";
-    const name = [b.firstName, b.lastName].filter(Boolean).join(" ") || b.email;
+    const fullName = b.name || [b.firstName, b.lastName].filter(Boolean).join(" ");
+    const name = fullName || b.email;
     const created = await prisma.$transaction(async (tx) => {
       // One customer record per e-mail address (spec §23: prevent duplicate customers).
       const customer = await tx.customer.upsert({
@@ -67,10 +73,17 @@ publicInquiriesRouter.post(
       return tx.inquiry.create({
         data: {
           reference, type: b.type, source: b.source, status: "NEW", customerId: customer.id, subject: b.subject, message: b.message,
-          productId: b.productId ?? null, locale, privacyAckAt: new Date(),
-          payload: { firstName: b.firstName, lastName: b.lastName, phone: b.phone, organization: b.organization, address: b.address, postalCode: b.postalCode },
+          productId: b.productId ?? null, locale, privacyAckAt: new Date(), // when the privacy notice was shown with the form
+          payload: { name: fullName, firstName: b.firstName, lastName: b.lastName, phone: b.phone, organization: b.organization, address: b.address, postalCode: b.postalCode },
         },
       });
+    });
+    // Acknowledgement to the sender. The message itself is not repeated, so the form cannot be used to
+    // send arbitrary text to someone else's address.
+    const contact = (await getSettingsMap(["business.contact"]))["business.contact"] ?? {};
+    await queueEmail({
+      to: b.email, templateKey: "inquiry.received", locale, relatedType: "inquiry", relatedId: created.id, idempotencyKey: `inquiry.received:${created.id}`,
+      vars: { name: fullName || (locale === "nl" ? "heer/mevrouw" : "Sir or Madam"), reference: created.reference, subject: b.subject, supportPhone: String(contact.customerServicePhone ?? ""), emergencyPhone: String(contact.emergencyPhone ?? "") },
     });
     res.status(201).json({ reference: created.reference });
   }),

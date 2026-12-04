@@ -28,10 +28,16 @@ const MANUFACTURER = ["/manufacturer", "/manufacturer/products", "/manufacturer/
 
 async function signIn(page: Page, who: "staff" | "customer" | "manufacturer") {
   const u = users[who];
-  const login = await page.request.post("/api/auth/login", { headers: { Origin: ORIGIN }, data: { email: u.email, password: u.password } });
-  expect(login.status(), await login.text()).toBe(200);
+  let captcha: { token: string; answer: string } | undefined;
   if (who === "staff") {
-    const { csrf } = await login.json();
+    const c = await (await page.request.get("/api/auth/captcha")).json();
+    captcha = { token: c.token, answer: String(c.question.split("+").reduce((t: number, x: string) => t + Number(x.trim()), 0)) };
+  }
+  const login = await page.request.post("/api/auth/login", { headers: { Origin: ORIGIN }, data: { email: u.email, password: u.password, captcha } });
+  expect(login.status(), await login.text()).toBe(200);
+  const body = await login.json();
+  if (who === "staff" && body.mfa !== "NOT_REQUIRED") {
+    const { csrf } = body;
     const v = await page.request.post("/api/auth/mfa/verify", { headers: { Origin: ORIGIN, "x-csrf-token": csrf }, data: { code: generateSync({ secret: u.mfaSecret }) } });
     expect(v.status(), await v.text()).toBe(200);
   }

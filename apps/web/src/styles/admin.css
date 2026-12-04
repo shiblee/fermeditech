@@ -275,3 +275,7 @@ dialog::backdrop { background: rgb(10 37 64 / .5); }
 .split-2 { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--space-4); align-items: start; }
 @media (max-width: 1000px) { .split-2 { grid-template-columns: 1fr; } }
 .grid > .card + .card, .split-2 > .card + .card { margin-top: 0; }
+
+.admin-copyright { margin: 0; padding: var(--space-4) var(--space-6); text-align: center; font-size: .8125rem; color: var(--color-text-muted); }
+.auth-page .admin-copyright { padding-bottom: 0; }
+.auth-page { align-content: center; gap: var(--space-4); }

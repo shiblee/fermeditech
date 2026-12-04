@@ -18,6 +18,8 @@ test("a wrong password shows an error that screen readers announce", async ({ pa
   await page.goto("/admin/login");
   await page.getByLabel(/e-?mail/i).fill("nobody@example.org");
   await page.getByLabel(/password|wachtwoord/i).fill("wrong-password-123");
+  const sum = await page.locator("label[for=captcha] strong").innerText();
+  await page.getByLabel(/security check/i).fill(String(sum.split("+").reduce((t, x) => t + Number(x.trim()), 0)));
   await page.getByRole("button", { name: /sign in|log in|inloggen/i }).click();
   await expect(page.locator('[role="alert"], [aria-live="assertive"], [aria-live="polite"]').filter({ hasText: /.+/ }).first()).toBeVisible();
 });

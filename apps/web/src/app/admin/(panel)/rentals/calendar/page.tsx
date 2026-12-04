@@ -37,7 +37,7 @@ export default function RentalCalendar() {
             <thead>
               <tr>
                 <th style={{ width: 220 }}>Unit</th>
-                {cols.map((d) => <th key={d.toISOString()} style={{ width: 32, padding: "6px 0", textAlign: "center", fontSize: ".6875rem", background: d.getUTCDay() === 0 || d.getUTCDay() === 6 ? "#f1f5f9" : undefined }} title={d.toDateString()}>{d.getUTCDate()}<br />{d.toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" })}</th>)}
+                {cols.map((d) => <th key={d.toISOString()} style={{ width: 32, padding: "6px 0", textAlign: "center", fontSize: ".6875rem", ...(d.getUTCDay() === 0 || d.getUTCDay() === 6 ? { background: "#f1f5f9", color: "#334155" } : {}) }} title={d.toDateString()}>{d.getUTCDate()}<br />{d.toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" })}</th>)}
               </tr>
             </thead>
             <tbody>

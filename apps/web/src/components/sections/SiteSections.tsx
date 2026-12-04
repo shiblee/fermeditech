@@ -16,7 +16,7 @@ const pick = (strings: Record<string, string>, prefixes: string[]) =>
 export function ContactFormSection({ data, site }: { data: { title: string; intro: string; inquiryType: string }; site: SiteData }) {
   const phone = site.settings.contact.emergencyPhone;
   return (
-    <section className="section-tight" id="contactformulier">
+    <section className="section-tight section-form" id="contactformulier">
       <div className="container">
         <ContactForm
           labels={pick(site.strings, ["form."])}

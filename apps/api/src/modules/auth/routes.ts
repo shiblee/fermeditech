@@ -11,6 +11,8 @@ import { createSession, destroySession, requireAuth } from "../../core/session.j
 import { decrypt, encrypt } from "../../core/crypto.js";
 import { audit } from "../../core/audit.js";
 import { invalidatePermissions } from "../../core/rbac.js";
+import { issueCaptcha, verifyCaptcha } from "../../core/captcha.js";
+import { env } from "../../core/env.js";
 
 export const authRouter = Router();
 
@@ -30,11 +32,23 @@ export const passwordPolicy = z
   .max(200)
   .refine((p) => /[a-z]/i.test(p) && /\d/.test(p), "Use letters and at least one number");
 
+/** Arithmetic captcha for the staff sign-in page. */
+authRouter.get("/captcha", (_req, res) => {
+  res.set("Cache-Control", "no-store").json(issueCaptcha());
+});
+
 authRouter.post(
   "/login",
   loginLimiter,
   ah(async (req, res) => {
-    const { email, password } = parseBody(z.object({ email: z.email().max(200), password: z.string().min(1).max(200) }), req);
+    const { email, password, captcha } = parseBody(z.object({
+      email: z.email().max(200), password: z.string().min(1).max(200),
+      captcha: z.object({ token: z.string().max(300), answer: z.string().max(10) }).optional(),
+    }), req);
+    // A wrong answer is reported as such (the visitor gets a new sum). A missing captcha is not checked here:
+    // staff accounts then fail below with the same message as a wrong password, so it reveals nothing.
+    const captchaOk = captcha ? verifyCaptcha(captcha.token, captcha.answer) : false;
+    if (captcha && !captchaOk) throw new AppError(400, "CAPTCHA_INVALID", "The answer to the sum is not correct. Please try the new sum.");
     const user = await prisma.user.findUnique({ where: { email: email.toLowerCase() } });
     const invalid = new AppError(401, "INVALID_CREDENTIALS", "Email address or password is incorrect");
 
@@ -45,7 +59,7 @@ authRouter.post(
     if (user.lockedUntil && user.lockedUntil > new Date()) {
       throw new AppError(429, "ACCOUNT_LOCKED", "Too many failed attempts. Try again later.");
     }
-    if (!(await argon2.verify(user.passwordHash, password))) {
+    if (!(await argon2.verify(user.passwordHash, password)) || (user.type === "STAFF" && !captchaOk)) {
       const failures = user.failedLoginCount + 1;
       await prisma.user.update({
         where: { id: user.id },
@@ -62,7 +76,7 @@ authRouter.post(
     if (req.auth) await destroySession(req, res);
     const { csrf } = await createSession(req, res, user.id, user.type);
     const roles = await prisma.userRole.findMany({ where: { userId: user.id }, include: { role: true } });
-    const requiresMfa = roles.some((r) => r.role.requiresMfa);
+    const requiresMfa = env.STAFF_MFA_REQUIRED === "true" && roles.some((r) => r.role.requiresMfa);
     res.json({
       csrf,
       mfa: !requiresMfa ? "NOT_REQUIRED" : user.mfaEnabledAt ? "REQUIRED" : "SETUP_REQUIRED",

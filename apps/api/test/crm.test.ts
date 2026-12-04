@@ -34,11 +34,11 @@ describe("public inquiry form", () => {
     expect((stored.payload as Record<string, string>).organization).toBe("Zorg BV");
   });
 
-  it("requires e-mail, subject, message and the privacy acknowledgement", async () => {
-    const r = await submit({ ...valid(), email: "nope", subject: "", message: "", privacyAck: false });
+  it("requires e-mail, subject and message", async () => {
+    const r = await submit({ ...valid(), email: "nope", subject: "", message: "" });
     expect(r.status).toBe(400);
     const paths = r.body.error.details.map((d: { path: string }) => d.path);
-    expect(paths).toEqual(expect.arrayContaining(["email", "subject", "message", "privacyAck"]));
+    expect(paths).toEqual(expect.arrayContaining(["email", "subject", "message"]));
   });
 
   it("silently drops honeypot and too-fast submissions", async () => {

@@ -301,6 +301,17 @@ export const EMAIL_TEMPLATES: Record<string, TemplateDef> = {
       action: "Go to the customer portal",
     },
   },
+  "inquiry.received": {
+    variables: ["name", "reference", "subject", "supportPhone", "emergencyPhone"],
+    nl: {
+      subject: "We hebben uw bericht ontvangen ({{reference}})",
+      body: "Beste {{name}},\n\nBedankt voor uw bericht aan Fermeditech. We hebben het goed ontvangen en nemen zo snel mogelijk contact met u op, meestal binnen één werkdag.\n\nUw referentienummer: {{reference}}\nOnderwerp: {{subject}}\n\nWilt u iets aanvullen? Beantwoord dan deze e-mail of bel onze klantenservice op {{supportPhone}} en noem uw referentienummer.\n\nIs uw zuurstofapparatuur uitgevallen? Wacht dan niet op ons antwoord, maar bel de storingsdienst (24/7) op {{emergencyPhone}}.",
+    },
+    en: {
+      subject: "We have received your message ({{reference}})",
+      body: "Dear {{name}},\n\nThank you for contacting Fermeditech. We have received your message and will get back to you as soon as possible, usually within one working day.\n\nYour reference number: {{reference}}\nSubject: {{subject}}\n\nWant to add something? Reply to this e-mail or call our customer service on {{supportPhone}} and mention your reference number.\n\nHas your oxygen equipment stopped working? Do not wait for our reply: call the breakdown service (24/7) on {{emergencyPhone}}.",
+    },
+  },
   "auth.account_invite": {
     variables: ["firstName", "organization", "actionUrl"],
     nl: {

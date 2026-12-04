@@ -1,10 +1,12 @@
 "use client";
-// Accessible inquiry form (spec §23): visible labels, error summary with links, inline errors,
-// privacy acknowledgement, honeypot + minimum fill time against spam. No third-party scripts.
+// Accessible inquiry form (spec §23): visible labels, inline errors (focus moves to the first one),
+// privacy notice, honeypot + minimum fill time against spam. No third-party scripts.
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "../Icon";
 
-type Field = "firstName" | "lastName" | "email" | "phone" | "organization" | "address" | "postalCode" | "subject" | "message" | "privacy";
+type Field = "name" | "email" | "phone" | "organization" | "address" | "postalCode" | "subject" | "message";
+
+const MESSAGE_MAX = 2000;
 
 export function ContactForm({ labels, locale, inquiryType, privacyHref, emergencyPhone, emergencyHref, title, intro }: {
   labels: Record<string, string>;
@@ -29,7 +31,6 @@ export function ContactForm({ labels, locale, inquiryType, privacyHref, emergenc
     const subject = p.get("subject");
     if (subject) setValues((v) => ({ ...v, subject: subject.slice(0, 200) }));
   }, [inquiryType]);
-  const [privacy, setPrivacy] = useState(false);
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
   const [state, setState] = useState<"idle" | "sending" | "done" | "error">("idle");
   const [reference, setReference] = useState<string | null>(null);
@@ -48,7 +49,6 @@ export function ContactForm({ labels, locale, inquiryType, privacyHref, emergenc
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email ?? "")) e.email = t("form.errorEmail");
     if (!(values.subject ?? "").trim()) e.subject = t("form.errorSubject");
     if (!(values.message ?? "").trim()) e.message = t("form.errorMessage");
-    if (!privacy) e.privacy = t("form.errorPrivacy");
     return e;
   };
 
@@ -56,8 +56,10 @@ export function ContactForm({ labels, locale, inquiryType, privacyHref, emergenc
     ev.preventDefault();
     const e = validate();
     setErrors(e);
-    if (Object.keys(e).length) {
-      requestAnimationFrame(() => summaryRef.current?.focus());
+    const first = (Object.keys(e) as Field[])[0];
+    if (first) {
+      // Errors are shown under each field; move to the first one.
+      requestAnimationFrame(() => document.getElementById(`cf-${first}`)?.focus());
       return;
     }
     setState("sending");
@@ -68,8 +70,8 @@ export function ContactForm({ labels, locale, inquiryType, privacyHref, emergenc
         method: "POST",
         headers: { "content-type": "application/json", ...(csrf ? { "x-csrf-token": decodeURIComponent(csrf) } : {}) },
         body: JSON.stringify({
-          type, ...(productId ? { productId } : {}), locale, source: location.pathname, privacyAck: true, website: honeypot, startedAt: startedAt.current,
-          firstName: values.firstName ?? "", lastName: values.lastName ?? "", email: values.email ?? "", phone: values.phone ?? "",
+          type, ...(productId ? { productId } : {}), locale, source: location.pathname, website: honeypot, startedAt: startedAt.current,
+          name: values.name ?? "", email: values.email ?? "", phone: values.phone ?? "",
           organization: values.organization ?? "", address: values.address ?? "", postalCode: values.postalCode ?? "",
           subject: values.subject ?? "", message: values.message ?? "",
         }),
@@ -80,7 +82,6 @@ export function ContactForm({ labels, locale, inquiryType, privacyHref, emergenc
       setState("done");
       window.dispatchEvent(new CustomEvent("ft:track", { detail: { type: "form_submit", label: "contact" } }));
       setValues({});
-      setPrivacy(false);
     } catch {
       setState("error");
       requestAnimationFrame(() => summaryRef.current?.focus());
@@ -99,8 +100,13 @@ export function ContactForm({ labels, locale, inquiryType, privacyHref, emergenc
         <label htmlFor={id}>
           {label} <span className="form-req">({opts.required ? t("form.required") : t("form.optional")})</span>
         </label>
-        {opts.multiline ? <textarea {...common} rows={6} maxLength={2000} /> : <input {...common} type={opts.type ?? "text"} maxLength={name === "postalCode" ? 12 : 200} />}
-        {err ? <p className="form-error" id={`${id}-err`}><Icon name="alert" />{err}</p> : null}
+        {opts.multiline ? (
+          <div className="textarea-wrap">
+            <textarea {...common} rows={6} maxLength={MESSAGE_MAX} />
+            <span className="form-count" aria-hidden="true">{(values[name] ?? "").length} / {MESSAGE_MAX}</span>
+          </div>
+        ) : <input {...common} type={opts.type ?? "text"} maxLength={name === "postalCode" ? 12 : name === "name" ? 160 : 200} />}
+        {err ? <p className="form-error" id={`${id}-err`} role="alert"><Icon name="alert" />{err}</p> : null}
       </div>
     );
   };
@@ -116,30 +122,21 @@ export function ContactForm({ labels, locale, inquiryType, privacyHref, emergenc
     );
   }
 
-  const errorList = Object.entries(errors) as [Field, string][];
   return (
-    <form className="form-card" onSubmit={submit} noValidate aria-labelledby={title ? "cf-title" : undefined}>
+    <form className="form-card contact-form" onSubmit={submit} noValidate aria-labelledby={title ? "cf-title" : undefined}>
       {title ? <h2 id="cf-title">{title}</h2> : null}
       {intro ? <p className="form-intro">{intro}</p> : null}
       {emergencyPhone ? (
         <p className="form-emergency"><Icon name="phone" />{t("form.emergencyNote")} <a href={emergencyHref}>{emergencyPhone}</a></p>
       ) : null}
       <div ref={summaryRef} tabIndex={-1} aria-live="assertive">
-        {errorList.length ? (
-          <div className="form-summary" role="alert">
-            <strong>{t("form.errorSummary")}</strong>
-            <ul>{errorList.map(([k, v]) => <li key={k}><a href={`#cf-${k}`}>{v}</a></li>)}</ul>
-          </div>
-        ) : state === "error" ? (
-          <div className="form-summary" role="alert"><strong>{t("form.errorGeneric")}</strong></div>
-        ) : null}
+        {state === "error" ? <div className="form-summary" role="alert"><strong>{t("form.errorGeneric")}</strong></div> : null}
       </div>
       <div className="form-grid">
-        {field("firstName", t("form.firstName"), { autoComplete: "given-name" })}
-        {field("lastName", t("form.lastName"), { autoComplete: "family-name" })}
+        {field("name", t("form.name"), { autoComplete: "name" })}
         {field("email", t("form.email"), { type: "email", required: true, autoComplete: "email" })}
         {field("phone", t("form.phone"), { type: "tel", autoComplete: "tel" })}
-        {field("organization", t("form.organization"), { autoComplete: "organization", wide: true })}
+        {field("organization", t("form.organization"), { autoComplete: "organization" })}
         {field("address", t("form.address"), { autoComplete: "street-address" })}
         {field("postalCode", t("form.postalCode"), { autoComplete: "postal-code" })}
         {field("subject", t("form.subject"), { required: true, wide: true })}
@@ -150,16 +147,10 @@ export function ContactForm({ labels, locale, inquiryType, privacyHref, emergenc
         <label htmlFor="cf-website">Website</label>
         <input id="cf-website" name="website" type="text" tabIndex={-1} autoComplete="off" />
       </div>
-      <div className="form-field form-field-wide">
-        <label className="form-check" htmlFor="cf-privacy">
-          <input id="cf-privacy" type="checkbox" checked={privacy} onChange={(e) => setPrivacy(e.target.checked)} aria-invalid={errors.privacy ? true : undefined} aria-describedby={errors.privacy ? "cf-privacy-err" : undefined} />
-          <span>{t("form.privacy")} {privacyHref ? <a href={privacyHref}>{t("form.privacyLink")}</a> : null}</span>
-        </label>
-        {errors.privacy ? <p className="form-error" id="cf-privacy-err"><Icon name="alert" />{errors.privacy}</p> : null}
-      </div>
       <button type="submit" className="btn btn-primary btn-submit" disabled={state === "sending"}>
         {state === "sending" ? t("form.sending") : <>{t("form.submit")}<Icon name="arrowRight" /></>}
       </button>
+      <p className="form-privacy">{t("form.privacyNotice")}{privacyHref ? <> <a href={privacyHref}>{t("form.privacyLink")}</a></> : null}</p>
     </form>
   );
 }

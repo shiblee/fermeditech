@@ -220,13 +220,13 @@ export const PAGES: PageSeed[] = [
   },
   {
     key: "contact", systemKey: "contact", template: "default", sortOrder: 30,
-    nl: { title: "Contact", slug: "contact", status: "PUBLISHED", summary: "Wij staan voor u klaar.",
+    nl: { title: "Contact", slug: "contact", status: "PUBLISHED", summary: "",
       seo: { title: "Contact | Fermeditech", description: "Neem contact op met Fermeditech in Almere. Klantenservice 036 230 28 66, 24/7 storingsdienst 036 230 28 98." },
       sections: [
         { type: "contactInfo", data: { title: "", showEmergency: true, showHours: true } },
         { type: "richText", data: { title: "Klantenservice", html: "<p>Heeft u een vraag over onze producten of diensten? Bel of mail onze klantenservice. Bij een storing aan uw apparatuur kunt u ons 24/7 bereiken via de storingsdienst.</p>" } },
       ] },
-    en: { title: "Contact", slug: "contact", status: "PUBLISHED", summary: "We are here to help.",
+    en: { title: "Contact", slug: "contact", status: "PUBLISHED", summary: "",
       seo: { title: "Contact | Fermeditech", description: "Contact Fermeditech in Almere, the Netherlands. Customer service +31 36 230 28 66, 24/7 breakdown service +31 36 230 28 98." },
       sections: [
         { type: "contactInfo", data: { title: "", showEmergency: true, showHours: true } },

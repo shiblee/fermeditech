@@ -108,7 +108,7 @@ export async function loadSession(req: Request, res: Response, next: NextFunctio
         mfaEnabled: Boolean(user.mfaEnabledAt),
         emailVerified: Boolean(user.emailVerifiedAt),
       },
-      requiresMfa: user.roles.some((r) => r.role.requiresMfa),
+      requiresMfa: env.STAFF_MFA_REQUIRED === "true" && user.roles.some((r) => r.role.requiresMfa),
       roles: user.roles.map((r) => r.role.key),
       permissions: await loadPermissions(user.id),
       manufacturerId: user.manufacturerId,

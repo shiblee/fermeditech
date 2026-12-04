@@ -171,6 +171,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
               <button type="button" className="btn btn-secondary btn-sm" onClick={logout}>Sign out</button>
             </header>
             <main className="content" id="main">{children}</main>
+            <footer className="admin-copyright">© {new Date().getFullYear()} Fermeditech B.V. All rights reserved.</footer>
           </div>
         </div>
       </ToastProvider>

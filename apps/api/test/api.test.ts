@@ -11,9 +11,15 @@ const ORIGIN = "http://localhost:3100";
 const PASSWORD = "Correct-horse-battery-9";
 
 /** A signed-in browser-like client: keeps cookies, sends Origin + CSRF. */
+async function captcha() {
+  const r = await request(app).get("/api/auth/captcha");
+  const [a, b] = String(r.body.question).split("+").map((x: string) => Number(x.trim()));
+  return { token: r.body.token as string, answer: String(a! + b!) };
+}
+
 async function signIn(email: string, secret?: string) {
   const agent = request.agent(app);
-  const login = await agent.post("/api/auth/login").set("Origin", ORIGIN).send({ email, password: PASSWORD });
+  const login = await agent.post("/api/auth/login").set("Origin", ORIGIN).send({ email, password: PASSWORD, captcha: await captcha() });
   expect(login.status).toBe(200);
   const csrf: string = login.body.csrf;
   if (secret) {

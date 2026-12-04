@@ -114,6 +114,8 @@ export const UI_STRINGS: Record<string, { nl: string; en: string }> = {
   "manuals.intro": { nl: "Download de gebruiksaanwijzing van uw apparaat.", en: "Download the user manual for your device." },
   "manuals.product": { nl: "Product", en: "Product" },
   "manuals.language": { nl: "Taal", en: "Language" },
+  "form.name": { nl: "Naam", en: "Name" },
+  "form.privacyNotice": { nl: "We gebruiken uw gegevens alleen om uw vraag te beantwoorden.", en: "We only use your details to answer your question." },
   "form.firstName": { nl: "Voornaam", en: "First name" },
   "form.lastName": { nl: "Achternaam", en: "Last name" },
   "form.email": { nl: "E-mailadres", en: "Email address" },
