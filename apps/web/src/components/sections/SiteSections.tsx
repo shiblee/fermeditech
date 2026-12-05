@@ -14,7 +14,7 @@ const pick = (strings: Record<string, string>, prefixes: string[]) =>
   Object.fromEntries(Object.entries(strings).filter(([k]) => prefixes.some((p) => k.startsWith(p))));
 
 export function ContactFormSection({ data, site }: { data: { title: string; intro: string; inquiryType: string }; site: SiteData }) {
-  const phone = site.settings.contact.emergencyPhone;
+  // No breakdown-number notice here: the number is already in the header (24/7 button) and in the contact details.
   return (
     <section className="section-tight section-form" id="contactformulier">
       <div className="container">
@@ -23,8 +23,6 @@ export function ContactFormSection({ data, site }: { data: { title: string; intr
           locale={site.locale}
           inquiryType={data.inquiryType}
           privacyHref={site.systemPaths.privacy}
-          emergencyPhone={phone || undefined}
-          emergencyHref={phone ? telHref(phone) : undefined}
           title={data.title}
           intro={data.intro}
         />

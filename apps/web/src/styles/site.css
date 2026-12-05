@@ -683,3 +683,4 @@ body:has(main > .partners:last-child) .site-footer { margin-top: 0; }
 .form-count { position: absolute; right: 14px; bottom: 8px; font-size: .8125rem; color: var(--color-text-muted); white-space: nowrap; pointer-events: none; }
 .form-privacy { margin: var(--space-3) 0 0; font-size: .875rem; color: var(--color-text-muted); }
 .contact-form .btn-submit { margin-top: var(--space-4); }
+.textarea-wrap textarea { display: block; }
