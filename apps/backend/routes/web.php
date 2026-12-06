@@ -8,6 +8,11 @@ use Illuminate\Support\Facades\Route;
 // so the web server sends them directly; this route is the fallback.
 Route::get('/media/{key}', [FileController::class, 'media'])->where('key', '[A-Za-z0-9_.-]+');
 
+// Admin panel and manufacturer area: the React screens (public/build/app.js) in one HTML shell.
+Route::get('/manufacturer/login', fn (\Illuminate\Http\Request $r) => redirect($r->cookie('ft_lang') === 'en' ? '/en/manufacturer/login' : '/nl/fabrikant/inloggen'));
+Route::get('/admin/{path?}', fn () => response()->view('app-shell', ['title' => 'Admin · Fermeditech']))->where('path', '.*');
+Route::get('/manufacturer/{path?}', fn () => response()->view('app-shell', ['title' => 'Manufacturer · Fermeditech']))->where('path', '.*');
+
 Route::get('/robots.txt', [PageController::class, 'robotsTxt']);
 Route::get('/sitemap.xml', [PageController::class, 'sitemap']);
 Route::get('/', [PageController::class, 'root']);

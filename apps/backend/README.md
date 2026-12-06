@@ -17,7 +17,7 @@ Node.js apps (`apps/api`, `apps/web`) step by step; until it is complete, those 
 | 1 | Foundation: schema, sessions, CSRF/origin checks, sign-in with captcha and lock-out, two-factor, password change, audit log | done |
 | 2 | The complete API: public site data and forms, catalogue, pages, menus, settings, translations, requests (contact, advice, service, breakdowns, holiday), units and assignments, manufacturer area, media, e-mail queue and templates, dashboard, reports, retention, account self-service | done |
 | 3 | Public website in Blade (NL/EN): every page renders the same HTML as the Next.js version; forms are the same React components (public/build/islands.js) | done |
-| 4 | Admin panel and manufacturer area (existing React screens) | to do |
+| 4 | Admin panel and manufacturer area: the same React screens, without Next.js (public/build/app.js, one HTML shell for /admin/* and /manufacturer/*) | done |
 | 5 | Tests and browser check | to do |
 | 6 | Going live on cPanel | to do |
 
@@ -33,8 +33,17 @@ Node.js apps (`apps/api`, `apps/web`) step by step; until it is complete, those 
   `app/Http/Controllers/Site`. Data comes from the same code as the public API (`App\Services\SiteData`).
 - Styles: `public/css/site.css` and `tokens.css` (copied from apps/web), fonts self-hosted in `public/fonts`.
 - `public/js/site.js`: menu, slides, map, filters, compare, gallery (plain JavaScript).
-- `public/build/islands.js`: the contact, service, holiday and manufacturer sign-in forms (React, built from apps/web):
-  rebuild with `node tools/build-js.mjs` (from the repository root) after changing those components.
+- `public/build/islands.js`: the contact, service, holiday and manufacturer sign-in forms (React, built from apps/web).
+
+## Admin panel and manufacturer area
+
+The React screens from `apps/web/src/app/{admin,manufacturer}` run without Next.js: `tools/build-js.mjs` turns each
+`page.tsx` into a route (`[id]` folders become parameters, `(panel)` screens get the admin shell) and bundles them into
+`public/build/app.js` plus one chunk per screen. Laravel serves `resources/views/app-shell.blade.php` for every address
+under `/admin` and `/manufacturer`. Styles: `public/css/admin.css` (copied from apps/web).
+
+Rebuild after changing any React component: `node apps/backend/tools/build-js.mjs` (from the repository root). The
+build output (`public/build`) is not in Git; build it before uploading.
 
 ## Background jobs
 
