@@ -7,3 +7,4 @@ dist/
 .DS_Store
 *.tsbuildinfo
 .next-prod-check/
+/dist

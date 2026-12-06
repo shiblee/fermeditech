@@ -1,5 +1,8 @@
 <?php
 
+// Do not announce the PHP version.
+header_remove('X-Powered-By');
+
 use Illuminate\Foundation\Application;
 use Illuminate\Http\Request;
 

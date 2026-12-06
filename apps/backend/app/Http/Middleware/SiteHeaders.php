@@ -28,6 +28,9 @@ class SiteHeaders
         $response->headers->set('X-Content-Type-Options', 'nosniff');
         $response->headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
         $response->headers->set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');
+        if (app()->environment('production')) {
+            $response->headers->set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+        }
         $first = explode('/', trim($request->path(), '/'))[0] ?? '';
         if (in_array($first, ['nl', 'en'], true) && $request->cookies->get('ft_lang') !== $first) {
             $response->headers->setCookie(Cookie::create('ft_lang', $first, now()->addYear(), '/', null, false, false, false, Cookie::SAMESITE_LAX));
