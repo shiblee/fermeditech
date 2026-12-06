@@ -2,13 +2,14 @@ import { Suspense, type ReactNode } from "react";
 import type { Alternate, SiteData } from "@/lib/types";
 import { telHref, tr } from "@/lib/format";
 import { Icon } from "../Icon";
+import { authLang, authPath, tr as authText } from "@/lib/manufacturer-auth";
 import { Brand } from "./Brand";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 import { MainNav } from "./MainNav";
+import { FooterLink } from "./FooterLink";
 import { PartnersSection } from "../sections/SiteSections";
-import { Consent, ConsentLink } from "./Consent";
 
-/** Header + announcements + main + footer. Rendered by each page so the language switcher knows its alternates. */
+/** Header + main + footer. Rendered by each page so the language switcher knows its alternates. */
 /** `hasPartnersSection`: the page shows its own partner block, so the site-wide strip is skipped. */
 export function SiteFrame({ site, alternates, children, hasPartnersSection }: { site: SiteData; alternates: Alternate[]; children: ReactNode; hasPartnersSection?: boolean }) {
   const t = tr(site.strings);
@@ -54,9 +55,9 @@ export function SiteFrame({ site, alternates, children, hasPartnersSection }: { 
             ) : null}
           </ul>
           <div className="utility-end">
-            <a className="utility-portal" href="/portal">
+            <a className="utility-login" href={authPath(authLang(locale), "login")}>
               <Icon name="user" />
-              <span>{locale === "en" ? "Customer portal" : "Klantportaal"}</span>
+              <span>{authText(authLang(locale), "menuLink")}</span>
             </a>
             {switcher}
           </div>
@@ -65,7 +66,7 @@ export function SiteFrame({ site, alternates, children, hasPartnersSection }: { 
 
       <header className="site-header">
         <div className="container-wide">
-          <Brand locale={locale} name={company.name} tagline={texts.tagline} logoUrl={company.logoUrl} homeLabel={t("common.home")} />
+          <Brand locale={locale} name={company.name} tagline={texts.tagline} homeLabel={t("common.home")} />
           <MainNav items={site.menus.header ?? []} label={t("header.mainNav")} menuLabel={t("common.menu")} closeLabel={t("common.close")} />
           <div className="header-actions">
             {contactPath ? (
@@ -83,20 +84,10 @@ export function SiteFrame({ site, alternates, children, hasPartnersSection }: { 
         </div>
       </header>
 
-      {site.announcements.map((a) => (
-        <div key={a.id} className={`announcement announcement-${a.severity}`} role={a.severity === "URGENT" ? "alert" : "status"}>
-          <div className="container-wide">
-            <Icon name={a.severity === "INFO" ? "info" : "alert"} />
-            <p style={{ margin: 0 }}>
-              {a.text} {a.linkLabel && a.linkUrl ? <a href={a.linkUrl}>{a.linkLabel}</a> : null}
-            </p>
-          </div>
-        </div>
-      ))}
 
       <main id="main" tabIndex={-1}>{children}</main>
 
-      {site.settings.display?.partners?.sitewide && !hasPartnersSection ? (
+      {!hasPartnersSection ? (
         <PartnersSection data={{ title: t("partners.title"), intro: "", style: "marquee" }} site={site} compact />
       ) : null}
 
@@ -104,7 +95,7 @@ export function SiteFrame({ site, alternates, children, hasPartnersSection }: { 
         <div className="container-wide">
           <div className="footer-grid">
             <div className="footer-contact">
-              <Brand locale={locale} name={company.name} tagline={texts.tagline} logoUrl={company.logoUrl} homeLabel={t("common.home")} />
+              <Brand locale={locale} name={company.name} tagline={texts.tagline} homeLabel={t("common.home")} />
               {texts.description ? <p>{texts.description}</p> : null}
               <address style={{ fontStyle: "normal", marginTop: 16 }}>
                 <p>
@@ -131,7 +122,7 @@ export function SiteFrame({ site, alternates, children, hasPartnersSection }: { 
                   <ul>
                     {site.menus[key]!.map((i) => (
                       <li key={i.id}>
-                        <a href={i.href ?? "#"} {...(i.external ? { rel: "noopener noreferrer", target: "_blank" } : {})}>{i.label}</a>
+                        <FooterLink href={i.href ?? "#"} external={i.external}>{i.label}</FooterLink>
                       </li>
                     ))}
                   </ul>
@@ -146,11 +137,9 @@ export function SiteFrame({ site, alternates, children, hasPartnersSection }: { 
               {company.vatNumber ? ` · BTW ${company.vatNumber}` : ""}
             </span>
             {texts.footerNote ? <span>{texts.footerNote}</span> : null}
-            {site.settings.features?.analytics ? <ConsentLink label={t("consent.settings")} /> : null}
           </div>
         </div>
       </footer>
-      {site.settings.features?.analytics ? <Consent labels={Object.fromEntries(Object.entries(site.strings).filter(([k]) => k.startsWith("consent.")))} privacyHref={site.systemPaths.privacy} /> : null}
 
       {contact.emergencyPhone ? (
         <div className="mobile-callbar">

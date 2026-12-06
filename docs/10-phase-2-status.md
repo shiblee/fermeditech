@@ -15,7 +15,7 @@ Status date: 2026-11-29.
 | Audit log | Every privileged change: actor, action, record, before/after, IP and user agent. Secrets are redacted. |
 | CMS | Pages with independent NL/EN translations · 9 validated section types · rich-text sanitizer (allow-list) · publication workflow (draft → review → scheduled/published → archived) · medical/legal review gate (approval must post-date the last change) · version history with restore · slug-collision protection · soft delete that frees the slugs |
 | Menus | 6 menus. Items link to pages, routes or external links, with labels per language. Items whose page is not live in a language are hidden automatically. |
-| Settings | Company, address, contact numbers, per-language texts, social links, feature flags. Brand colours are rejected unless every text pairing meets WCAG 2.2 AA. |
+| Settings | Company, address, contact numbers, per-language texts, feature flags. (Social links and brand colours were later removed as settings: D40.) |
 | Media | Upload with content sniffing (not trusting the file name or type) · images re-encoded (EXIF/GPS stripped) · WebP variants at 480/960/1600 px · per-language alt text · deleting a file that is in use is blocked · private files only through signed URLs that expire after 5 minutes |
 | i18n | Languages table (enable/disable, default, order) · UI strings with fallback to the default language · completeness reporting |
 | Public endpoints | Site bundle (settings, menus, announcements, strings, system page paths) · page lookup · sitemap data · 404 responses that list the other-language versions |

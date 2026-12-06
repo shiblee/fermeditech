@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { telHref } from "@/lib/format";
 import { Icon } from "../Icon";
+import { HeroScene } from "./HeroScene";
 
 interface Slide {
   eyebrow: string;
@@ -48,18 +49,7 @@ export function Hero({ slides, emergencyPhone, emergencyLabel, asPageHeading = f
               <img src={slide.image.url} alt={slide.image.alt} width={800} height={840} fetchPriority="high" />
             </picture>
           ) : (
-            <div className="hero-illustration" aria-hidden="true">
-              <svg viewBox="0 0 400 400" fill="none">
-                <circle cx="200" cy="200" r="150" stroke="rgba(255,255,255,.18)" strokeWidth="2" />
-                <circle cx="200" cy="200" r="105" style={{ stroke: "color-mix(in srgb, var(--color-tech) 60%, transparent)" }} strokeWidth="2" strokeDasharray="6 10" />
-                <circle cx="200" cy="200" r="60" style={{ fill: "color-mix(in srgb, var(--color-tech) 28%, transparent)" }} />
-                <path d="M60 210h70l22-60 40 120 30-90 18 30h100" style={{ stroke: "var(--color-accent)" }} strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
-                <circle cx="300" cy="110" r="14" fill="rgba(255,255,255,.85)" />
-                <circle cx="326" cy="132" r="9" fill="rgba(255,255,255,.55)" />
-                <circle cx="96" cy="300" r="11" style={{ fill: "var(--color-tech)" }} />
-                <text x="292" y="115" fontSize="12" fontWeight="700" style={{ fill: "var(--color-navy)" }} fontFamily="sans-serif">O₂</text>
-              </svg>
-            </div>
+            <HeroScene />
           )}
           {emergencyPhone ? (
             <div className="hero-card">

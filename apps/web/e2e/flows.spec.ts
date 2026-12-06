@@ -2,12 +2,11 @@
 import { expect, test } from "@playwright/test";
 import { expectAccessible, watchErrors } from "./helpers";
 
-const SCREENS = ["/portal/login", "/portal/register", "/portal/forgot-password", "/admin/login", "/manufacturer/login", "/manufacturer/forgot-password", "/manufacturer/accept-invite?token=x"];
+const SCREENS = ["/admin/login", "/admin/reset-password", "/nl/fabrikant/inloggen", "/en/manufacturer/login", "/nl/fabrikant/wachtwoord-vergeten", "/en/manufacturer/new-password"];
 
-test("sign-in and registration screens are accessible @mobile", async ({ page }) => {
+test("admin and manufacturer sign-in screens are accessible @mobile", async ({ page }) => {
   for (const path of SCREENS) {
     const res = await page.goto(path);
-    if (res?.status() === 404) continue; // registration can be switched off
     expect(res?.status(), path).toBe(200);
     await expect(page.locator("h1"), path).toHaveCount(1);
     await expectAccessible(page, path);
@@ -18,7 +17,7 @@ test("a wrong password shows an error that screen readers announce", async ({ pa
   await page.goto("/admin/login");
   await page.getByLabel(/e-?mail/i).fill("nobody@example.org");
   await page.getByLabel(/password|wachtwoord/i).fill("wrong-password-123");
-  const sum = await page.locator("label[for=captcha] strong").innerText();
+  const sum = await (await page.locator(".captcha-sum").innerText()).replace("=", "");
   await page.getByLabel(/security check/i).fill(String(sum.split("+").reduce((t, x) => t + Number(x.trim()), 0)));
   await page.getByRole("button", { name: /sign in|log in|inloggen/i }).click();
   await expect(page.locator('[role="alert"], [aria-live="assertive"], [aria-live="polite"]').filter({ hasText: /.+/ }).first()).toBeVisible();
@@ -43,8 +42,14 @@ test("the skip link is the first keyboard stop and moves to the main content @mo
   await expect(page).toHaveURL(new RegExp(`${href}$`));
 });
 
+test("the customer portal and device pages are gone", async ({ page }) => {
+  for (const path of ["/portal", "/nl/portal/inloggen", "/admin/customers", "/admin/devices", "/admin/organizations", "/admin/partners", "/partner/login", "/nl/kennisbank", "/en/knowledge", "/q/example", "/admin/quotations", "/admin/rentals", "/admin/blog", "/admin/announcements", "/admin/redirects", "/admin/reports", "/admin/privacy", "/nl/privacy-request"]) {
+    expect((await page.goto(path))?.status(), path).toBe(404);
+  }
+});
+
 test("pages render without console errors @mobile", async ({ page }) => {
-  for (const path of ["/nl", "/en", "/nl/producten", "/en/products", "/nl/kennisbank", "/en/knowledge"]) {
+  for (const path of ["/nl", "/en", "/nl/producten", "/en/products", "/nl/contact", "/en/contact"]) {
     const errors = watchErrors(page);
     const res = await page.goto(path, { waitUntil: "networkidle" });
     expect(res?.status(), path).toBe(200);
@@ -54,7 +59,7 @@ test("pages render without console errors @mobile", async ({ page }) => {
 
 test("no horizontal scrolling on a phone @mobile", async ({ page, isMobile }) => {
   test.skip(!isMobile, "mobile only");
-  for (const path of ["/nl", "/en/products", "/nl/kennisbank", "/portal/login"]) {
+  for (const path of ["/nl", "/en/products", "/nl/contact"]) {
     await page.goto(path);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow, path).toBeLessThanOrEqual(1);

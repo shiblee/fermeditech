@@ -1,5 +1,4 @@
 // Anonymous, cacheable endpoints used by the server-rendered website.
-import { blogSitemapEntries } from "../blog/routes.js";
 import { Router } from "express";
 import { z } from "zod";
 import { ah, badRequest } from "../../core/errors.js";
@@ -7,7 +6,6 @@ import { prisma } from "../../core/db.js";
 import { defaultLocale, enabledLocales, languages } from "../languages/service.js";
 import { getPublicSettings } from "../settings/service.js";
 import { publicMenus } from "../menus/service.js";
-import { activeAnnouncements } from "../announcements/routes.js";
 import { stringBundle } from "../translations/routes.js";
 import { findLivePage, findOtherLanguageVersions, isLive, localePath } from "../pages/service.js";
 import { productSitemapEntries } from "../catalogue/public.routes.js";
@@ -25,10 +23,9 @@ publicRouter.get(
   ah(async (req, res) => {
     const locale = await localeFrom(req.query.locale);
     const def = await defaultLocale();
-    const [settings, menus, announcements, strings, langs, systemPages] = await Promise.all([
+    const [settings, menus, strings, langs, systemPages] = await Promise.all([
       getPublicSettings(locale, def),
       publicMenus(locale),
-      activeAnnouncements(locale),
       stringBundle(locale),
       languages(),
       prisma.pageTranslation.findMany({ where: { locale, page: { deletedAt: null, systemKey: { not: null } } }, include: { page: true } }),
@@ -44,7 +41,6 @@ publicRouter.get(
       languages: langs.filter((l) => l.isEnabled).map((l) => ({ code: l.code, locale: l.locale, name: l.name })),
       settings,
       menus,
-      announcements,
       strings,
       systemPaths,
     });
@@ -91,6 +87,6 @@ publicRouter.get(
         alternates: live.map((o) => ({ locale: o.locale, path: localePath(o.locale, o.slug) })),
       }));
     });
-    res.json({ entries: [...entries, ...(await productSitemapEntries()), ...(await blogSitemapEntries())] });
+    res.json({ entries: [...entries, ...(await productSitemapEntries())] });
   }),
 );

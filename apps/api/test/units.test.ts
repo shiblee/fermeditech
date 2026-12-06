@@ -1,20 +1,19 @@
-// Manufacturer module: welcome e-mail, unit assignment and return, activity e-mails, manufacturer accounts
-// and portal isolation (reference + city only), risk flags and the AI helpers (with a stub responder).
+// Unit assignments (admin only): unit assignment and return, history, risk flags and the AI
+// helpers (with a stub responder). Manufacturers do not see unit assignments and get no e-mail about them
+// (their sign-in area, D50, is tested in manufacturer-accounts.test.ts).
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import request from "supertest";
-import argon2 from "argon2";
 import { prisma } from "../src/core/db.js";
-import { issueToken } from "../src/modules/portal/accounts.js";
-import { riskFlags, sendPendingEventEmails, sendWeeklyDigests } from "../src/modules/units/service.js";
+import { riskFlags } from "../src/modules/units/service.js";
 import { setAiResponder } from "../src/modules/ai/client.js";
-import { app, ORIGIN, PASSWORD, signIn, staffUser } from "./helpers.js";
+import { app, ORIGIN, PASSWORD, signIn, adminUser } from "./helpers.js";
 
 const DOMAIN = "@units-test.local";
 const SERIAL = "UNT-TEST";
 const MFR = ["Units Test Medical", "Units Other Medical"];
 let mgr: Awaited<ReturnType<typeof signIn>>;
-let catalogue: Awaited<ReturnType<typeof signIn>>;
-let mfrId = "", otherMfrId = "", productId = "", unitId = "", unit2Id = "", otherUnitId = "", customerId = "";
+let productId = "", unitId = "", unit2Id = "";
+const contact = { name: "Henk de Vries", email: `henk${DOMAIN}`, phone: "0612345678", street: "Dorpsstraat 1", postalCode: "1300 AA", city: "Almere" };
 let savedFeatures: unknown;
 
 async function cleanup() {
@@ -28,26 +27,22 @@ async function cleanup() {
   await prisma.session.deleteMany({ where: { user: { email: { endsWith: DOMAIN } } } });
   const users = await prisma.user.findMany({ where: { email: { endsWith: DOMAIN } }, select: { id: true } });
   await prisma.authToken.deleteMany({ where: { userId: { in: users.map((u) => u.id) } } });
-  await prisma.customer.deleteMany({ where: { email: { endsWith: DOMAIN } } });
   await prisma.user.deleteMany({ where: { email: { endsWith: DOMAIN } } });
   await prisma.manufacturer.deleteMany({ where: { name: { in: MFR } } });
   await prisma.emailLog.deleteMany({ where: { recipient: { endsWith: DOMAIN } } });
 }
 
-const mails = (recipient: string, templateKey: string) => prisma.emailLog.findMany({ where: { recipient, templateKey }, orderBy: { createdAt: "asc" } });
 
 beforeAll(async () => {
   await cleanup();
   savedFeatures = (await prisma.setting.findUniqueOrThrow({ where: { key: "features" } })).value;
   const category = await prisma.category.findFirstOrThrow();
-  const m = await prisma.manufacturer.create({ data: { name: MFR[0]!, slug: "units-test-medical", notificationEmail: `service${DOMAIN}`, notifyLocale: "en" } });
-  const o = await prisma.manufacturer.create({ data: { name: MFR[1]!, slug: "units-other-medical", notificationEmail: `other${DOMAIN}` } });
-  mfrId = m.id; otherMfrId = o.id;
+  const m = await prisma.manufacturer.create({ data: { name: MFR[0]!, slug: "units-test-medical" } });
+  const o = await prisma.manufacturer.create({ data: { name: MFR[1]!, slug: "units-other-medical" } });
   const p = await prisma.product.create({ data: { manufacturerId: m.id, categoryId: category.id, modelNumber: "UT-5", translations: { create: [{ locale: "en", name: "UnitTest Concentrator 5", slug: "unittest-concentrator-5" }] } } });
   const p2 = await prisma.product.create({ data: { manufacturerId: o.id, categoryId: category.id, translations: { create: [{ locale: "en", name: "Other Concentrator", slug: "unittest-other-concentrator" }] } } });
   productId = p.id;
-  mgr = await signIn(`inv${DOMAIN}`, await staffUser(`inv${DOMAIN}`, "inventory_manager"));
-  catalogue = await signIn(`cat${DOMAIN}`, await staffUser(`cat${DOMAIN}`, "product_manager"));
+  mgr = await signIn(`inv${DOMAIN}`, await adminUser(`inv${DOMAIN}`));
   const mk = async (pid: string, serial: string) => {
     const r = await mgr.send("post", "/api/admin/inventory/units", { productId: pid, serialNumber: serial, purpose: "LOAN" });
     expect(r.status).toBe(201);
@@ -55,9 +50,7 @@ beforeAll(async () => {
   };
   unitId = await mk(productId, `${SERIAL}-001`);
   unit2Id = await mk(productId, `${SERIAL}-002`);
-  otherUnitId = await mk(p2.id, `${SERIAL}-900`);
-  const c = await prisma.customer.create({ data: { name: "Henk de Vries", email: `henk${DOMAIN}`, phone: "0612345678", street: "Dorpsstraat 1", postalCode: "1300 AA", city: "Almere" } });
-  customerId = c.id;
+  await mk(p2.id, `${SERIAL}-900`);
 });
 
 afterAll(async () => {
@@ -66,142 +59,82 @@ afterAll(async () => {
   await cleanup();
 });
 
-describe("welcome e-mail", () => {
-  it("is sent once, right after the e-mail address is confirmed", async () => {
-    const email = `new-customer${DOMAIN}`;
-    const user = await prisma.user.create({ data: { email, type: "CUSTOMER", firstName: "Nina", lastName: "Nieuw", passwordHash: await argon2.hash(PASSWORD) } });
-    const token = await issueToken(prisma, user.id, "EMAIL_VERIFY");
-    expect((await request(app).post("/api/auth/verify-email").set("Origin", ORIGIN).send({ token })).status).toBe(200);
-    const welcome = await mails(email, "auth.welcome");
-    expect(welcome).toHaveLength(1);
-    expect((welcome[0]!.payload as Record<string, string>).firstName).toBe("Nina");
-    // A second confirmation link (resend) cannot send a second welcome.
-    const again = await issueToken(prisma, user.id, "EMAIL_VERIFY");
-    await request(app).post("/api/auth/verify-email").set("Origin", ORIGIN).send({ token: again });
-    expect(await mails(email, "auth.welcome")).toHaveLength(1);
-  });
-});
-
 describe("assign and return", () => {
-  it("records the stock receipt as an event and e-mails the manufacturer", async () => {
-    await sendPendingEventEmails();
-    const received = await mails(`service${DOMAIN}`, "manufacturer.activity");
-    expect(received.length).toBeGreaterThanOrEqual(2);
-    expect((received[0]!.payload as Record<string, string>).headline).toMatch(/added to stock/);
-    // The other manufacturer only hears about its own unit.
-    expect((await mails(`other${DOMAIN}`, "manufacturer.activity")).length).toBe(1);
+  it("records the stock receipt as an event, without e-mailing anyone", async () => {
+    expect(await prisma.unitEvent.count({ where: { unitId, type: "RECEIVED" } })).toBe(1);
+    expect(await prisma.emailLog.count({ where: { templateKey: { startsWith: "manufacturer." } } })).toBe(0);
   });
 
-  it("assigns a unit to one customer at a time", async () => {
-    const r = await mgr.send("post", `/api/admin/assignments/units/${unitId}/assign`, { customerId, expectedReturnAt: new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10), notes: "Delivered by van" });
+  it("assigns a unit to one person at a time", async () => {
+    const r = await mgr.send("post", `/api/admin/assignments/units/${unitId}/assign`, { contact, expectedReturnAt: new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10), notes: "Delivered by van" });
     expect(r.status).toBe(201);
     expect(r.body.reference).toMatch(/^ASG-\d{4}-\d{6}$/);
     const unit = await prisma.inventoryUnit.findUniqueOrThrow({ where: { id: unitId } });
     expect(unit.condition).toBe("ASSIGNED");
-    const again = await mgr.send("post", `/api/admin/assignments/units/${unitId}/assign`, { customerId });
+    const again = await mgr.send("post", `/api/admin/assignments/units/${unitId}/assign`, { contact });
     expect(again.status).toBe(409);
-    // Manual status changes are refused while the unit is with a customer.
-    expect((await mgr.send("put", `/api/admin/inventory/units/${unitId}`, { condition: "AVAILABLE", warehouseId: null })).status).toBe(400);
-    const customer = await prisma.customer.findUniqueOrThrow({ where: { id: customerId } });
-    expect(customer.reference).toMatch(/^CUS-\d{4}-\d{6}$/);
-  });
-
-  it("e-mails the assignment to the manufacturer with reference and city only", async () => {
-    await sendPendingEventEmails();
-    const all = await mails(`service${DOMAIN}`, "manufacturer.activity");
-    const assigned = all.find((m) => /Assigned to customer/.test((m.payload as Record<string, string>).headline ?? ""));
-    expect(assigned).toBeTruthy();
-    const text = JSON.stringify(assigned!.payload);
-    expect(text).toMatch(/CUS-\d{4}-\d{6}/);
-    expect(text).toContain("Almere");
-    for (const secret of ["Henk", "Vries", "Dorpsstraat", "0612345678", "henk@", "Delivered by van"]) expect(text).not.toContain(secret);
+    // Manual status changes are refused while the unit is assigned.
+    expect((await mgr.send("put", `/api/admin/inventory/units/${unitId}`, { condition: "AVAILABLE" })).status).toBe(400);
+    const assignment = await prisma.unitAssignment.findFirstOrThrow({ where: { unitId } });
+    expect(assignment).toMatchObject({ contactName: "Henk de Vries", contactEmail: `henk${DOMAIN}`, contactPhone: "0612345678", contactStreet: "Dorpsstraat 1", contactPostalCode: "1300 AA", contactCity: "Almere" });
   });
 
   it("refuses units that are not available", async () => {
-    await mgr.send("put", `/api/admin/inventory/units/${unit2Id}`, { condition: "IN_MAINTENANCE", warehouseId: null });
-    const r = await mgr.send("post", `/api/admin/assignments/units/${unit2Id}/assign`, { customerId });
+    await mgr.send("put", `/api/admin/inventory/units/${unit2Id}`, { condition: "IN_MAINTENANCE" });
+    const r = await mgr.send("post", `/api/admin/assignments/units/${unit2Id}/assign`, { contact });
     expect(r.status).toBe(409);
     expect(r.body.error.code).toBe("UNIT_NOT_AVAILABLE");
   });
 
-  it("returns the unit with its condition and tells the manufacturer", async () => {
+  it("returns the unit with its condition", async () => {
     const r = await mgr.send("post", `/api/admin/assignments/units/${unitId}/return`, { condition: "IN_MAINTENANCE", notes: "Filter dirty" });
     expect(r.status).toBe(200);
     const unit = await prisma.inventoryUnit.findUniqueOrThrow({ where: { id: unitId } });
     expect(unit.condition).toBe("IN_MAINTENANCE");
     expect((await mgr.send("post", `/api/admin/assignments/units/${unitId}/return`, { condition: "AVAILABLE" })).status).toBe(409);
-    await sendPendingEventEmails();
-    const returned = (await mails(`service${DOMAIN}`, "manufacturer.activity")).find((m) => /Returned by customer/.test((m.payload as Record<string, string>).headline ?? ""));
-    expect(returned).toBeTruthy();
-    expect(JSON.stringify(returned!.payload)).not.toContain("Filter dirty");
-    expect(await prisma.unitEvent.count({ where: { unitId, notifiedAt: null } })).toBe(0);
+    expect(await prisma.unitEvent.count({ where: { unitId, type: "RETURNED" } })).toBe(1);
   });
 
-  it("shows staff the complete history", async () => {
+  it("takes an optional start date and return date, and refuses a return date before the start", async () => {
+    const u = await mgr.send("post", "/api/admin/inventory/units", { productId, serialNumber: `${SERIAL}-010` });
+    expect(u.status).toBe(201);
+    const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+    const bad = await mgr.send("post", `/api/admin/assignments/units/${u.body.id}/assign`, { contact, startDate: day(-3), expectedReturnAt: day(-5) });
+    expect(bad.status).toBe(400);
+    expect(bad.body.error.details[0].path).toBe("expectedReturnAt");
+    const ok = await mgr.send("post", `/api/admin/assignments/units/${u.body.id}/assign`, { contact, startDate: day(-3), expectedReturnAt: day(-1) });
+    expect(ok.status).toBe(201);
+    const a = await prisma.unitAssignment.findFirstOrThrow({ where: { unitId: u.body.id } });
+    expect(a.assignedAt.toISOString().slice(0, 10)).toBe(day(-3));
+    const h = await mgr.get(`/api/admin/assignments/units/${u.body.id}`);
+    expect(h.body.current).toMatchObject({ days: 3, overdue: true }); // back-dated, already past its return date
+    expect(h.body.events.find((e: { type: string }) => e.type === "ASSIGNED").details.join(" ")).toContain("Start date");
+    // No dates at all: starts today, open-ended.
+    const u2 = await mgr.send("post", "/api/admin/inventory/units", { productId, serialNumber: `${SERIAL}-011` });
+    expect((await mgr.send("post", `/api/admin/assignments/units/${u2.body.id}/assign`, { contact })).status).toBe(201);
+    const a2 = await prisma.unitAssignment.findFirstOrThrow({ where: { unitId: u2.body.id } });
+    expect(a2.assignedAt.toISOString().slice(0, 10)).toBe(day(0));
+    expect(a2.expectedReturnAt).toBeNull();
+  });
+
+  it("shows admins the complete history", async () => {
     const r = await mgr.get(`/api/admin/assignments/units/${unitId}`);
     expect(r.status).toBe(200);
     expect(r.body.assignments).toHaveLength(1);
-    expect(r.body.assignments[0].customer.name).toBe("Henk de Vries");
+    expect(r.body.assignments[0].contact).toMatchObject({ name: "Henk de Vries", city: "Almere" });
     expect(r.body.events.map((e: { type: string }) => e.type)).toEqual(expect.arrayContaining(["RECEIVED", "ASSIGNED", "RETURNED"]));
     const p = await mgr.get(`/api/admin/assignments/products/${productId}`);
     expect(p.status).toBe(200);
-    expect(p.body.units).toHaveLength(2);
+    expect(p.body.units).toHaveLength(4); // two from the date test above
   });
 });
 
-describe("manufacturer accounts and portal", () => {
-  const email = `rep${DOMAIN}`;
-  let portal: ReturnType<typeof request.agent>;
-  let csrf = "";
-
-  it("only staff with manufacturers.manage can invite; the invite sets the password", async () => {
-    expect((await mgr.send("post", `/api/admin/manufacturers/${mfrId}/accounts`, { email, firstName: "Rita" })).status).toBe(403);
-    const r = await catalogue.send("post", `/api/admin/manufacturers/${mfrId}/accounts`, { email, firstName: "Rita", lastName: "Rep" });
-    expect(r.status).toBe(201);
-    const invite = (await mails(email, "auth.account_invite"))[0]!;
-    const url = new URL((invite.payload as Record<string, string>).actionUrl!);
-    expect(url.pathname).toBe("/manufacturer/accept-invite");
-    // Not usable before the invitation is accepted.
-    expect((await request(app).post("/api/auth/login").set("Origin", ORIGIN).send({ email, password: PASSWORD })).status).toBe(401);
-    const a = await request(app).post("/api/auth/account-invite/accept").set("Origin", ORIGIN).send({ token: url.searchParams.get("token"), password: PASSWORD });
-    expect(a.status).toBe(200);
-    portal = request.agent(app);
-    const login = await portal.post("/api/auth/login").set("Origin", ORIGIN).send({ email, password: PASSWORD });
-    expect(login.status).toBe(200);
-    csrf = login.body.csrf;
-  });
-
-  it("sees only its own units, with customers as reference and city", async () => {
-    const units = await portal.get("/api/manufacturer/units");
-    expect(units.status).toBe(200);
-    expect(units.body.items.map((u: { serialNumber: string }) => u.serialNumber).sort()).toEqual([`${SERIAL}-001`, `${SERIAL}-002`]);
-    const h = await portal.get(`/api/manufacturer/units/${unitId}`);
-    expect(h.status).toBe(200);
-    const text = JSON.stringify(h.body);
-    expect(text).toMatch(/CUS-\d{4}-\d{6}/);
-    for (const secret of ["Henk", "Dorpsstraat", "0612345678", "Delivered by van", "Filter dirty"]) expect(text).not.toContain(secret);
-    expect((await portal.get(`/api/manufacturer/units/${otherUnitId}`)).status).toBe(404);
-    expect((await portal.get("/api/manufacturer/overview")).body.counts.units).toBe(2);
-  });
-
-  it("is kept out of the admin panel and the customer portal", async () => {
-    expect((await portal.get("/api/admin/assignments/overview")).status).toBe(403);
-    expect((await portal.get("/api/portal/devices")).status).toBe(403);
-    expect((await mgr.get("/api/manufacturer/overview")).status).toBe(403);
-  });
-
-  it("receives activity e-mails once the account is active", async () => {
-    await mgr.send("post", `/api/admin/assignments/units/${unitId}/notes`, { text: "Firmware updated to 2.4" });
-    await sendPendingEventEmails();
-    const notes = (await mails(email, "manufacturer.activity")).filter((m) => /Note from Fermeditech/.test((m.payload as Record<string, string>).headline ?? ""));
-    expect(notes).toHaveLength(1);
-  });
-
-  it("deactivated accounts are signed out", async () => {
-    const user = await prisma.user.findUniqueOrThrow({ where: { email } });
-    expect((await catalogue.send("put", `/api/admin/manufacturers/${mfrId}/accounts/${user.id}`, { isActive: false })).status).toBe(200);
-    expect((await portal.get("/api/manufacturer/overview")).status).toBe(401);
-    void csrf;
+describe("old manufacturer portal endpoints", () => {
+  it("are gone: no unit overview, account list, notifications or invitations", async () => {
+    const m = await prisma.manufacturer.findFirstOrThrow({ where: { name: MFR[0]! } });
+    expect((await mgr.get(`/api/admin/manufacturers/${m.id}/accounts`)).status).toBe(404);
+    expect((await mgr.send("put", `/api/admin/manufacturers/${m.id}/notifications`, { notifyLocale: "en", weeklyDigest: true })).status).toBe(404);
+    expect((await request(app).post("/api/auth/account-invite/accept").set("Origin", ORIGIN).send({ token: "x".repeat(30), password: PASSWORD })).status).toBe(404);
   });
 });
 
@@ -229,7 +162,7 @@ describe("AI", () => {
       prompts.push(prompt);
       if (task === "summary") return { summary: "Unit went out once and came back for maintenance.", highlights: ["1 assignment"], risks: [], recommendations: ["Check the filter"] };
       if (task === "ask") return { answer: "One unit is in maintenance.", basedOn: [`${SERIAL}-001`] };
-      return { insight: "First return of this unit." };
+      return {};
     });
   });
 
@@ -239,7 +172,7 @@ describe("AI", () => {
     await prisma.setting.update({ where: { key: "features" }, data: { value: { ...(savedFeatures as object), aiAssistance: true } } });
   });
 
-  it("summarises history and answers questions without customer identities", async () => {
+  it("summarises history and answers questions without personal details", async () => {
     const s = await mgr.send("post", "/api/admin/assignments/insights", { unitId });
     expect(s.status).toBe(200);
     expect(s.body.recommendations).toEqual(["Check the filter"]);
@@ -248,23 +181,5 @@ describe("AI", () => {
     expect(a.body.answer).toMatch(/maintenance/);
     for (const p of prompts) for (const secret of ["Henk", "Dorpsstraat", "0612345678", "henk@"]) expect(p).not.toContain(secret);
     expect(prompts.some((p) => p.includes(`${SERIAL}-001`))).toBe(true);
-  });
-
-  it("adds an insight to activity e-mails", async () => {
-    await mgr.send("put", `/api/admin/inventory/units/${unitId}`, { condition: "AVAILABLE", warehouseId: null, reference: "Filter replaced" });
-    await sendPendingEventEmails();
-    const last = (await mails(`service${DOMAIN}`, "manufacturer.activity")).at(-1)!;
-    expect((last.payload as Record<string, string>).insight).toContain("First return of this unit.");
-  });
-
-  it("sends the weekly digest once per week", async () => {
-    await prisma.manufacturer.update({ where: { id: otherMfrId }, data: { weeklyDigest: false } });
-    expect(await sendWeeklyDigests()).toBeGreaterThanOrEqual(1);
-    const digest = await mails(`service${DOMAIN}`, "manufacturer.digest");
-    expect(digest).toHaveLength(1);
-    expect((digest[0]!.payload as Record<string, string>).insight).toContain("First return");
-    await sendWeeklyDigests();
-    expect(await mails(`service${DOMAIN}`, "manufacturer.digest")).toHaveLength(1);
-    expect(await mails(`other${DOMAIN}`, "manufacturer.digest")).toHaveLength(0);
   });
 });

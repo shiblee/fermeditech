@@ -1,5 +1,5 @@
 "use client";
-// Staff password reset: request a link (no token) or set a new password (with token).
+// Admin password reset: request a link (no token) or set a new password (with token).
 // Two-factor authentication is still required after signing in with the new password.
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";

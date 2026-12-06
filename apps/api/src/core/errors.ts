@@ -57,8 +57,3 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
   });
 };
 
-/** True when PostgreSQL rejected an equipment reservation because it overlaps another (exclusion constraint). */
-export function isReservationOverlap(e: unknown): boolean {
-  const text = `${(e as { message?: string })?.message ?? ""} ${JSON.stringify((e as { meta?: unknown })?.meta ?? {})} ${String((e as { cause?: unknown })?.cause ?? "")}`;
-  return text.includes("equipment_reservations_no_overlap") || text.includes("23P01");
-}

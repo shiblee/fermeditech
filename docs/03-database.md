@@ -1,5 +1,9 @@
 # 03 — Database Architecture
 
+> **Update 2026-12-06 (D52):** the Knowledge centre, announcements, redirects, quotations and rentals (with equipment reservations and holiday travel documents) were removed completely, and Reports moved into the Dashboard. Parts of this document that describe those features are kept for history only.
+
+> **Update 2026-12-06 (D48):** there are no customer accounts any more. The customer portal, customer devices (with QR pages and reminders), organizations, notifications and the login history were removed, with their tables. Each request stores the sender's name, e-mail and phone itself. Parts of this document that describe those features are kept for history only.
+
 - **Source of truth:** [`apps/api/prisma/schema.prisma`](../apps/api/prisma/schema.prisma)
 - **Migrations:** [`apps/api/prisma/migrations/`](../apps/api/prisma/migrations/), applied and verified on PostgreSQL 17 (89 tables)
 
@@ -25,7 +29,7 @@
 | Duplicate serial numbers (§17.2) | `UNIQUE (manufacturer_name, serial_normalized)` on `devices`; `UNIQUE (product_id, serial_number)` on `inventory_units` |
 | Localized URL uniqueness (§19.4) | `UNIQUE (locale, slug)` on every translation table |
 | One translation per locale (§19.4) | `UNIQUE (entity_id, locale)` |
-| Customer dedupe (§23) | `UNIQUE (email)` on `customers`. Intake upserts by normalized email. |
+| Customer details (D48) | No `customers` table: each request keeps `contact_name`, `contact_email` (citext) and `contact_phone`. Privacy export and erasure find a person by e-mail across all request tables. |
 | No duplicate reminder emails (§17.6) | `UNIQUE dedupe_key` on `reminder_dispatches`; `UNIQUE idempotency_key` on `email_logs` |
 | Referenced files cannot be deleted (§21) | `ON DELETE RESTRICT` from `document_versions` to `media`, plus `usage_count` |
 | Testimonials need consent (§7.7) | `consent_at NOT NULL` |
@@ -110,7 +114,7 @@ erDiagram
 
 | Spec group | Tables |
 |---|---|
-| Identity & access | users, sessions, auth_tokens, roles, permissions, role_permissions, user_roles, organizations, organization_users, organization_locations, departments, customers, audit_logs |
+| Identity & access | users (admins only), sessions, auth_tokens, audit_logs |
 | Localization & CMS | languages, translation_strings, settings, setting_translations, pages, page_translations, page_sections, page_versions, menus, menu_items, menu_item_translations, announcements, faqs, faq_translations, testimonials, partners |
 | Products | manufacturers, categories, category_translations, products, product_translations, product_images, product_documents, product_attributes, product_attribute_values, product_relationships |
 | Equipment & inventory | warehouses, inventory_units, stock_movements, equipment_reservations, devices, device_status_history, device_ownership_history, maintenance_schedules, reminder_dispatches |

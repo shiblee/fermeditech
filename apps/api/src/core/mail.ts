@@ -8,6 +8,7 @@ import nodemailer, { type Transporter } from "nodemailer";
 import { Prisma } from "../generated/prisma/client.js";
 import { prisma, type Tx } from "./db.js";
 import { env } from "./env.js";
+import { COMPANY, DEFAULT_BRAND } from "@fermeditech/shared";
 import { randomToken } from "./crypto.js";
 import { EMAIL_TEMPLATES } from "../modules/email/templates.js";
 import { getSettingsMap } from "../modules/settings/service.js";
@@ -51,11 +52,11 @@ export async function renderEmail(templateKey: string, locale: string, vars: Rec
   if (!def) throw new Error(`Unknown e-mail template ${templateKey}`);
   const lang = locale === "en" ? "en" : "nl";
   const override = draft ? { ...draft, bodyHtml: "" } : await prisma.emailTemplateTranslation.findFirst({ where: { locale: lang, template: { key: templateKey } } });
-  const settings = await getSettingsMap(["general.company", "business.contact", "general.address", "branding.colors"]);
-  const company = settings["general.company"]?.name ?? "Fermeditech";
+  const settings = await getSettingsMap(["business.contact"]);
+  const company = COMPANY.name;
   const contact = settings["business.contact"] ?? {};
-  const primary = settings["branding.colors"]?.primary ?? "#1E7395";
-  const navy = settings["branding.colors"]?.navy ?? "#0A2A3F";
+  const primary = DEFAULT_BRAND.primary;
+  const navy = DEFAULT_BRAND.navy;
   const t = def[lang];
   const subject = fill(override?.subject ?? t.subject, vars, (s) => s);
   const bodyText = override?.bodyText ?? t.body;
@@ -66,7 +67,7 @@ export async function renderEmail(templateKey: string, locale: string, vars: Rec
     : `${company} · Customer service ${contact.customerServicePhone ?? ""} · 24/7 breakdown service ${contact.emergencyPhone ?? ""}`;
   const text = [fill(bodyText, vars, (s) => s), action ? `${action.label}: ${action.url}` : "", `—\n${footer}`].filter(Boolean).join("\n\n");
 
-  // Template text is escaped as well as the variables: templates are editable by staff.
+  // Template text is escaped as well as the variables: templates are editable by admins.
   const paragraphs = fill(escapeHtml(bodyText), vars, escapeHtml).split(/\n{2,}/).map((p) => `<p style="margin:0 0 16px">${p.replace(/\n/g, "<br>")}</p>`).join("");
   const button = action
     ? `<p style="margin:24px 0"><a href="${escapeHtml(action.url)}" style="background:${primary};color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:600;display:inline-block">${escapeHtml(action.label)}</a></p><p style="margin:0 0 16px;font-size:13px;color:#4b5563">${lang === "nl" ? "Werkt de knop niet? Kopieer deze link:" : "Button not working? Copy this link:"}<br><span style="word-break:break-all">${escapeHtml(action.url)}</span></p>`

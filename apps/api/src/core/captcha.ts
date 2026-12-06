@@ -1,4 +1,4 @@
-// Simple arithmetic captcha ("2 + 2 = ?") for the staff sign-in. It stops generic bots, not a targeted
+// Simple arithmetic captcha ("2 + 2 = ?") for the admin sign-in. It stops generic bots, not a targeted
 // attacker; the login rate limit and account lock-out still apply. The token carries only an HMAC of the
 // answer (never the numbers), expires after 10 minutes and can be used once.
 import { createHmac, randomBytes, randomInt, timingSafeEqual } from "node:crypto";

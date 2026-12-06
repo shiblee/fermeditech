@@ -5,6 +5,8 @@ const API = process.env.API_INTERNAL_URL ?? "http://127.0.0.1:4000";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // No floating Next.js dev-tools button in development (it never shows in production builds).
+  devIndicators: false,
   // Self-contained server bundle for the Docker image (deploy/web.Dockerfile).
   output: "standalone",
   outputFileTracingRoot: path.join(import.meta.dirname, "../.."),

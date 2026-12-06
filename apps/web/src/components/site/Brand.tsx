@@ -21,17 +21,13 @@ export function Wordmark({ name = "Fermeditech", className }: { name?: string; c
 }
 
 /** The link's accessible name is its visible text (WCAG 2.5.3) plus a hidden, translated "home" hint. */
-export function Brand({ locale, name, tagline, logoUrl, homeLabel }: { locale: string; name: string; tagline?: string; logoUrl?: string; homeLabel: string }) {
+export function Brand({ locale, name, tagline, homeLabel }: { locale: string; name: string; tagline?: string; homeLabel: string }) {
   return (
     <Link href={`/${locale}`} className="brand">
-      {logoUrl ? (
-        <img src={logoUrl} alt={name} height={40} className="brand-logo" />
-      ) : (
-        <span>
-          <Wordmark name={name} />
-          {tagline ? <small>{tagline}</small> : null}
-        </span>
-      )}
+      <span>
+        <Wordmark name={name} />
+        {tagline ? <small>{tagline}</small> : null}
+      </span>
       <span className="visually-hidden"> ({homeLabel})</span>
     </Link>
   );

@@ -1,10 +1,9 @@
 import type { SiteData } from "@/lib/types";
-import { getPartners } from "@/lib/server-api";
+import { getCertificates, getPartners } from "@/lib/server-api";
+import { fmtSize } from "@/lib/catalogue";
 import { telHref, tr } from "@/lib/format";
 import { ServiceRequestForm } from "./ServiceRequestForm";
 import { HolidayRequestForm } from "./HolidayRequestForm";
-import { TrainingCatalogue } from "./TrainingCatalogue";
-import { PrivacyRequestForm } from "./PrivacyRequestForm";
 import { ContactForm } from "./ContactForm";
 import { MapEmbed } from "./MapEmbed";
 import { PartnerLogos } from "./Partners";
@@ -41,7 +40,6 @@ export function ServiceRequestSection({ data, site }: { data: { title: string; i
           locale={site.locale}
           defaultType={data.defaultType}
           showTypeChoice={data.showTypeChoice}
-          privacyHref={site.systemPaths.privacy}
           emergencyPhone={phone || undefined}
           emergencyHref={phone ? telHref(phone) : undefined}
           title={data.title}
@@ -64,13 +62,6 @@ export function HolidayRequestSection({ data, site }: { data: { title: string; i
   );
 }
 
-export function TrainingCatalogueSection({ data, site }: { data: { title: string; intro: string }; site: SiteData }) {
-  return <TrainingCatalogue labels={pick(site.strings, ["form.", "svc.", "trn.", "common."])} locale={site.locale} privacyHref={site.systemPaths.privacy} enabled={Boolean(site.settings.features?.trainingBookings)} title={data.title} intro={data.intro} />;
-}
-
-export function PrivacyRequestSection({ data, site }: { data: { title: string; intro: string }; site: SiteData }) {
-  return <section className="section-tight" id="privacyverzoek"><div className="container"><PrivacyRequestForm labels={pick(site.strings, ["form.", "priv."])} locale={site.locale} title={data.title} intro={data.intro} /></div></section>;
-}
 
 export function MapSection({ data, site }: { data: { title: string; intro: string; showAddress: boolean }; site: SiteData }) {
   const loc = site.settings.location;
@@ -107,4 +98,38 @@ export async function PartnersSection({ data, site, compact }: { data: { title: 
   const partners = await getPartners(site.locale);
   const t = tr(site.strings);
   return <PartnerLogos partners={partners} style={data.style} title={data.title} intro={data.intro} compact={compact} pauseLabels={{ pause: t("partners.pause"), play: t("partners.play") }} />;
+}
+
+/** The certificates from Admin → Certificates, each with its download and validity date. */
+export async function CertificatesSection({ data, site }: { data: { title: string; intro: string }; site: SiteData }) {
+  const items = await getCertificates(site.locale);
+  const nl = site.locale === "nl";
+  const s = (k: string, nlText: string, enText: string) => site.strings[k] ?? (nl ? nlText : enText);
+  const date = (d: string) => new Date(d).toLocaleDateString(nl ? "nl-NL" : "en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+  return (
+    <section className="section-tight" aria-labelledby={data.title ? "certificates-h" : undefined}>
+      <div className="container">
+        {data.title ? <h2 id="certificates-h">{data.title}</h2> : null}
+        {data.intro ? <p className="section-intro">{data.intro}</p> : null}
+        {items.length === 0 ? <p className="muted">{s("cert.empty", "Er zijn nog geen certificaten gepubliceerd.", "No certificates have been published yet.")}</p> : (
+          <ul className="manual-list certificate-list">
+            {items.map((c) => c.file ? (
+              <li key={c.id}>
+                <div className="certificate-item">
+                  <span className="icon-circle" aria-hidden="true"><Icon name="award" /></span>
+                  <div>
+                    <h3>{c.title}</h3>
+                    <p className="doc-meta">PDF · {fmtSize(c.file.sizeBytes)}{c.expiresAt ? ` · ${s("cert.validUntil", "Geldig tot", "Valid until")} ${date(c.expiresAt)}` : ""}</p>
+                  </div>
+                </div>
+                <a className="btn btn-secondary btn-sm" href={c.file.url} target="_blank" rel="noopener">
+                  <Icon name="book" />{s("cert.view", "Bekijk certificaat", "View certificate")}<span className="visually-hidden">: {c.title}</span>
+                </a>
+              </li>
+            ) : null)}
+          </ul>
+        )}
+      </div>
+    </section>
+  );
 }

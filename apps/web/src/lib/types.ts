@@ -16,10 +16,9 @@ export interface SiteData {
   defaultLocale: string;
   languages: { code: string; locale: string; name: string }[];
   settings: {
-    company: { name: string; legalName: string; kvkNumber: string; vatNumber: string; websiteUrl: string; logoUrl: string; faviconUrl: string };
+    company: { name: string; legalName: string; kvkNumber: string; vatNumber: string };
     address: { street: string; postalCode: string; city: string; country: string };
-    location: { lat: number; lng: number; zoom: number } | null;
-    display: { partners: { sitewide: boolean } };
+    location: { lat: number; lng: number; zoom: number };
     contact: {
       customerServicePhone: string;
       customerServiceEmail: string;
@@ -28,13 +27,11 @@ export interface SiteData {
       holidayEmail: string;
       privacyEmail: string;
     };
-    social: Record<string, string>;
     features: Record<string, boolean>;
     branding: { primary: string; navy: string; tech: string; accent: string; techText: string; light: string };
     texts: Record<string, string>;
   };
   menus: Record<string, MenuItem[]>;
-  announcements: { id: string; severity: "INFO" | "WARNING" | "URGENT"; text: string; linkLabel: string; linkUrl: string }[];
   strings: Record<string, string>;
   /** Live paths of system pages in this locale, e.g. { home: "/nl", contact: "/nl/contact" }. */
   systemPaths: Record<string, string>;

@@ -3,11 +3,12 @@ import { useState } from "react";
 import { api, errorText } from "@/lib/admin-api";
 import { useCan } from "@/components/admin/AdminShell";
 import { MediaBrowser, type MediaItem } from "@/components/admin/MediaPicker";
-import { Alert, Dialog, fmtDate, TextField, useToast } from "@/components/admin/ui";
+import { Alert, Dialog, fmtDate, TextField, useConfirm, useToast } from "@/components/admin/ui";
 
 export default function MediaPage() {
   const can = useCan();
   const toast = useToast();
+  const askConfirm = useConfirm();
   const [selected, setSelected] = useState<MediaItem | null>(null);
   const [alt, setAlt] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
@@ -29,7 +30,7 @@ export default function MediaPage() {
     }
   };
   const remove = async () => {
-    if (!confirm(`Delete ${selected!.originalName}?`)) return;
+    if (!(await askConfirm({ title: "Delete file?", message: <p><strong>{selected!.originalName}</strong> is deleted from the media library.</p>, confirmLabel: "Delete", tone: "danger" }))) return;
     try {
       await api(`/admin/media/${selected!.id}`, { method: "DELETE" });
       toast("File deleted");
@@ -49,7 +50,6 @@ export default function MediaPage() {
       <div className="page-header">
         <div>
           <h1>Media library</h1>
-          <p>Images and documents for the website. Files in use on a page cannot be deleted.</p>
         </div>
       </div>
       <div className="card">

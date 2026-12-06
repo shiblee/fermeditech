@@ -1,6 +1,5 @@
 // Initial catalogue (docs/01-reference-audit.md §3–4). Facts from fermeditech.nl only.
-// Every product is seeded as DRAFT + needsVerification (D6): nothing goes live until a
-// Product Manager has checked names, categories and specifications against manufacturer documents.
+// Every product is seeded inactive: nothing shows on the website until the admin activates it.
 import { slugify } from "@fermeditech/shared";
 import { prisma } from "../../src/core/db.js";
 import { snapshotVersion } from "../../src/modules/pages/service.js";
@@ -10,8 +9,8 @@ export const REFERENCE_BASE = "http://www.fermeditech.nl/wp-content/uploads/2025
 export const CATEGORIES = [
   { key: "stationary", nl: ["Stationaire zuurstofconcentratoren", "stationaire-zuurstofconcentratoren"], en: ["Stationary oxygen concentrators", "stationary-oxygen-concentrators"] },
   { key: "portable", nl: ["Draagbare zuurstofconcentratoren", "draagbare-zuurstofconcentratoren"], en: ["Portable oxygen concentrators", "portable-oxygen-concentrators"] },
-  { key: "cylinders", nl: ["Zuurstofcilinders", "zuurstofcilinders"], en: ["Oxygen cylinders", "oxygen-cylinders"] },
   { key: "filling", nl: ["Vulsystemen", "vulsystemen"], en: ["Oxygen filling systems", "oxygen-filling-systems"] },
+  { key: "cylinders", nl: ["Zuurstofcilinders", "zuurstofcilinders"], en: ["Oxygen cylinders", "oxygen-cylinders"] },
   { key: "liquid", nl: ["Vloeibare zuurstof", "vloeibare-zuurstof"], en: ["Liquid oxygen systems", "liquid-oxygen-systems"] },
   { key: "accessories", nl: ["Accessoires", "accessoires"], en: ["Accessories", "accessories"] },
   { key: "parts", nl: ["Onderdelen", "onderdelen"], en: ["Spare parts", "spare-parts"] },
@@ -56,20 +55,20 @@ export const PRODUCTS: ProductSeed[] = [
   { name: "Inogen One G2", manufacturer: "Inogen", category: "portable", availability: "IN_STOCK", catalogue: true, maintenance: true, image: "inogen-g2.jpg", manual: "inogen-one-g2-gebruiksaanwijzing-nederlands.pdf", manualLocale: "nl" },
   { name: "GCE Zen-O", manufacturer: "GCE Healthcare", category: "portable", availability: "IN_STOCK", catalogue: true, maintenance: true, image: "GCE-Zen-O.jpg", manual: "GCE-Zen-O-handleiding.pdf", manualLocale: "nl" },
   { name: "SeQual Eclipse 5", manufacturer: "SeQual", category: "portable", availability: "IN_STOCK", catalogue: true, maintenance: true, image: "Airsep-Sequal-eclipse-5.jpg", manual: "Airsep-Sequal-eclipse-5-handleiding.pdf", manualLocale: "nl" },
-  { name: "Drive DeVilbiss iGo2", manufacturer: "Drive DeVilbiss", category: "portable", availability: "LIMITED_STOCK", catalogue: true, maintenance: true, image: "Devilbiss-drive-i-Go-2.jpg", manual: "DriveDevilbissiGo2UserManual.pdf", manualLocale: null },
+  { name: "Drive DeVilbiss iGo2", manufacturer: "DeVilbiss", category: "portable", availability: "LIMITED_STOCK", catalogue: true, maintenance: true, image: "Devilbiss-drive-i-Go-2.jpg", manual: "DriveDevilbissiGo2UserManual.pdf", manualLocale: null },
   { name: "Invacare SOLO2", manufacturer: "Invacare", category: "portable", availability: "LIMITED_STOCK", catalogue: true, maintenance: true, image: "Invcare-Solo-2.jpg", manual: "INVACARE_TPO100B.pdf", manualLocale: null },
   { name: "AirSep Focus", manufacturer: "AirSep", category: "portable", availability: "LIMITED_STOCK", catalogue: true, maintenance: true, image: "Airsep-focus.jpg", manual: "Airsep-focus_Manual.pdf", manualLocale: null },
   { name: "DeVilbiss iFill", manufacturer: "DeVilbiss", category: "filling", availability: "IN_STOCK", catalogue: true, maintenance: true, image: "DeVilbiss-iFill.jpg", manual: "DeVilbiss-iFill-handleiding.pdf", manualLocale: "nl" },
   { name: "Invacare HomeFill II", manufacturer: "Invacare", category: "filling", availability: "IN_STOCK", catalogue: true, maintenance: true, image: "Invacare-Homefill-2.jpg", manual: "invacare-homefill-2-handleiding.pdf", manualLocale: "nl" },
   { name: "HomeFill-cilinders", manufacturer: "Invacare", category: "cylinders", availability: "IN_STOCK", catalogue: true, maintenance: false, image: "Homefill-cilinders.jpg" },
   // Supported for maintenance/repair only (not offered for sale or rental on the reference site).
-  { name: "Nidek Nuvo Lite", manufacturer: "GCE Healthcare", category: "stationary", availability: "ON_REQUEST", catalogue: false, maintenance: true },
+  { name: "Nidek Nuvo Lite", manufacturer: "Nidek Medical", category: "stationary", availability: "ON_REQUEST", catalogue: false, maintenance: true },
   { name: "AngelBiss FreeAir 5L", manufacturer: "AngelBiss", category: "stationary", availability: "ON_REQUEST", catalogue: false, maintenance: true },
   { name: "DeVilbiss iGo", manufacturer: "DeVilbiss", category: "portable", availability: "ON_REQUEST", catalogue: false, maintenance: true },
   { name: "Caire vloeibare-zuurstofreservoirs en strollers", manufacturer: "Caire", category: "liquid", availability: "ON_REQUEST", catalogue: false, maintenance: true },
 ];
 
-const ATTRIBUTES = [
+export const ATTRIBUTES = [
   { key: "weight", dataType: "NUMBER", unit: "kg", group: "dimensions", isFilterable: true, labels: { nl: "Gewicht", en: "Weight" } },
   { key: "dimensions", dataType: "TEXT", unit: "cm", group: "dimensions", isFilterable: false, labels: { nl: "Afmetingen (h × b × d)", en: "Dimensions (h × w × d)" } },
   { key: "continuous_flow_max", dataType: "NUMBER", unit: "L/min", group: "oxygen", isFilterable: true, labels: { nl: "Maximale continue flow", en: "Maximum continuous flow" } },
@@ -85,7 +84,7 @@ const ATTRIBUTES = [
 export async function seedCatalogue() {
   // Categories
   const catIds: Record<string, string> = {};
-  for (const [i, c] of CATEGORIES.entries()) {
+  for (const c of CATEGORIES) {
     const existing = await prisma.categoryTranslation.findUnique({ where: { locale_slug: { locale: "nl", slug: c.nl[1] } } });
     if (existing) {
       catIds[c.key] = existing.categoryId;
@@ -93,7 +92,6 @@ export async function seedCatalogue() {
     }
     const cat = await prisma.category.create({
       data: {
-        sortOrder: i * 10,
         translations: { create: [{ locale: "nl", name: c.nl[0], slug: c.nl[1], seo: {} }, { locale: "en", name: c.en[0], slug: c.en[1], seo: {} }] },
       },
     });
@@ -108,8 +106,8 @@ export async function seedCatalogue() {
   }
 
   // Specification definitions (no values: values must be verified per product)
-  for (const [i, a] of ATTRIBUTES.entries()) {
-    await prisma.productAttribute.upsert({ where: { key: a.key }, create: { ...a, sortOrder: i * 10, labels: a.labels }, update: {} });
+  for (const a of ATTRIBUTES) {
+    await prisma.productAttribute.upsert({ where: { key: a.key }, create: { ...a, labels: a.labels }, update: {} });
   }
 
   // Products
@@ -124,12 +122,11 @@ export async function seedCatalogue() {
         availability: p.availability,
         isCatalogueListed: p.catalogue,
         maintenanceEnabled: p.maintenance,
-        needsVerification: true,
-        sortOrder: i * 10,
+        isActive: false, // the admin activates products to show them on the website
         translations: {
           create: [
-            { locale: "nl", name: p.name, slug, shortDescription: nl.replace("{m}", p.manufacturer), seo: {}, status: "DRAFT" },
-            { locale: "en", name: p.name, slug, shortDescription: en.replace("{m}", p.manufacturer), seo: {}, status: "DRAFT" },
+            { locale: "nl", name: p.name, slug, shortDescription: nl.replace("{m}", p.manufacturer), seo: {} },
+            { locale: "en", name: p.name, slug, shortDescription: en.replace("{m}", p.manufacturer), seo: {} },
           ],
         },
       },
@@ -182,11 +179,11 @@ export async function seedCatalogueNavigation() {
   }
 
   await addSection({ systemKey: "home" }, "featuredProducts", "serviceCards", {
-    nl: { title: "Uitgelichte apparatuur", intro: "Een selectie uit ons aanbod zuurstofapparatuur.", productIds: [], limit: 6, showAllLink: true },
-    en: { title: "Featured equipment", intro: "A selection of our oxygen equipment.", productIds: [], limit: 6, showAllLink: true },
+    nl: { title: "Uitgelichte apparatuur", intro: "Een selectie uit ons aanbod zuurstofapparatuur.", productIds: [], limit: 12, showAllLink: true },
+    en: { title: "Featured equipment", intro: "", productIds: [], limit: 12, showAllLink: true },
   });
   await addSection({ nlSlug: "diensten/onderhoud-en-reparatie" }, "supportedEquipment", "richText", {
-    nl: { title: "Apparatuur die wij onderhouden en repareren", intro: "Wij onderhouden en repareren onder meer de volgende apparaten. Staat uw apparaat er niet bij? Neem contact met ons op." },
-    en: { title: "Equipment we maintain and repair", intro: "We maintain and repair the following devices, among others. Is your device not listed? Please contact us." },
+    nl: { title: "Apparatuur die wij onderhouden en repareren", intro: "" },
+    en: { title: "Equipment we maintain and repair", intro: "" },
   });
 }

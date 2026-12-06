@@ -16,8 +16,10 @@ const phone = z.string().trim().max(40).regex(/^[+0-9 ()-]*$/, "Enter a valid ph
 
 const schema = z.object({
   type: z.enum(SERVICE_TYPES),
-  firstName: z.string().trim().min(1, "Enter your first name").max(80),
-  lastName: z.string().trim().min(1, "Enter your last name").max(80),
+  /** Full name. firstName/lastName are still accepted from older forms. */
+  name: text(160),
+  firstName: text(80),
+  lastName: text(80),
   email: z.email("Enter a valid e-mail address").max(200),
   phone: phone.min(6, "Enter a phone number so the technician can reach you"),
   organization: text(160),
@@ -27,13 +29,14 @@ const schema = z.object({
   manufacturerName: text(120),
   modelName: text(160),
   serialNumber: text(80),
-  issueDescription: z.string().trim().min(5, "Describe the problem or the work needed").max(3000),
+  issueDescription: z.string().trim().min(5, "Describe the problem or the work needed").max(2000),
   preferredDate: z.union([z.literal(""), z.iso.date()]).default(""),
   locale: z.string().max(10),
-  privacyAck: z.literal(true, { message: "Please confirm that you have read the privacy statement" }),
+  /** No consent checkbox any more (the privacy statement is linked in the site footer); accepted from older forms. */
+  privacyAck: z.boolean().optional(),
   website: z.string().max(500).optional().default(""),
   startedAt: z.number().int(),
-});
+}).refine((b) => Boolean(b.name || b.firstName || b.lastName), { path: ["name"], message: "Enter your name" });
 
 publicServiceRouter.post(
   "/",
@@ -51,15 +54,10 @@ publicServiceRouter.post(
     }
     const locale = (await enabledLocales()).includes(b.locale) ? b.locale : "nl";
     const email = b.email.toLowerCase();
-    const name = `${b.firstName} ${b.lastName}`;
+    const name = b.name || [b.firstName, b.lastName].filter(Boolean).join(" ");
     const sr = await prisma.$transaction(async (tx) => {
-      const customer = await tx.customer.upsert({
-        where: { email },
-        create: { email, name, phone: b.phone, street: b.street, postalCode: b.postalCode, city: b.city, country: "NL", preferredLocale: locale },
-        update: { phone: b.phone, preferredLocale: locale },
-      });
       return createServiceRequest(tx, {
-        type: b.type, customerId: customer.id, deviceId: null,
+        type: b.type, contactName: name, contactEmail: email, contactPhone: b.phone || null,
         manufacturerName: b.manufacturerName || null, modelName: b.modelName || null, serialNumber: b.serialNumber || null,
         issueDescription: b.issueDescription,
         serviceLocation: { name, organization: b.organization, street: b.street, postalCode: b.postalCode, city: b.city, phone: b.phone },
@@ -67,7 +65,6 @@ publicServiceRouter.post(
         locale, actorId: null, source: "website",
       });
     });
-    await prisma.consentRecord.create({ data: { subjectKey: sr.customerId, purpose: "NECESSARY", granted: true, policyVersion: "service-form" } });
     await notifyReceived(sr);
     res.status(201).json({ reference: sr.reference });
   }),

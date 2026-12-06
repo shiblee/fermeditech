@@ -3,7 +3,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getSite, siteUrl } from "@/lib/server-api";
-import { fmtSize, getCategories, getCompare, getManuals, getProduct, listingSegment } from "@/lib/catalogue";
+import { fmtSize, fmtSpec, getCategories, getCompare, getManuals, getProduct, listingSegment } from "@/lib/catalogue";
 import { tr } from "@/lib/format";
 import { SiteFrame } from "../site/SiteFrame";
 import { Icon } from "../Icon";
@@ -62,7 +62,7 @@ export function categoryRoute(segment: string) {
     if (!c) return {};
     return {
       title: c.seo?.title || `${c.name} | ${site.settings.company.name}`,
-      description: c.seo?.description || c.description || undefined,
+      description: c.seo?.description || undefined,
       alternates: { canonical: c.path, languages: languagesMeta(site, c.alternates) },
     };
   }
@@ -169,7 +169,7 @@ export function compareRoute(productSegment: string, compareSegment: string) {
                       <th scope="row">{a.label}{a.unit ? ` (${a.unit})` : ""}</th>
                       {items.map((p) => {
                         const v = p.specs[a.key];
-                        return <td key={p.id}>{v === undefined || v === null ? "—" : typeof v === "boolean" ? (v ? "✓" : "—") : String(v)}</td>;
+                        return <td key={p.id}>{v === undefined || v === null ? "—" : typeof v === "boolean" ? (v ? "✓" : "—") : fmtSpec(v as string | number, locale)}</td>;
                       })}
                     </tr>
                   ))}
@@ -209,7 +209,6 @@ export function manualsRoute(segment: string) {
               <ol><li><a href={site.systemPaths.home ?? `/${locale}`}>{t("common.home")}</a></li><li aria-current="page">{t("manuals.title")}</li></ol>
             </nav>
             <h1>{t("manuals.title")}</h1>
-            <p className="lead">{t("manuals.intro")}</p>
           </div>
         </div>
         <div className="container section-tight">

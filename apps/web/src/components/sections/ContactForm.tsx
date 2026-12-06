@@ -3,6 +3,7 @@
 // privacy notice, honeypot + minimum fill time against spam. No third-party scripts.
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "../Icon";
+import { postForm, refusalMessage } from "@/lib/post-form";
 
 type Field = "name" | "email" | "phone" | "organization" | "address" | "postalCode" | "subject" | "message";
 
@@ -19,8 +20,10 @@ export function ContactForm({ labels, locale, inquiryType, privacyHref, emergenc
   intro?: string;
 }) {
   const t = (k: string) => labels[k] ?? k;
+  // Fallback until the "at least 5 characters" text exists in this database's translations.
+  const minFive = () => labels["form.errorMessageShort"] ?? (locale === "nl" ? "Vul minimaal 5 tekens in." : "Enter at least 5 characters.");
   const [values, setValues] = useState<Record<string, string>>({});
-  // Product and quotation buttons link here with ?type=…&product=…&subject=… to pre-fill the form.
+  // Product buttons (quote, rental, information) link here with ?type=…&product=…&subject=… to pre-fill the form.
   const [type, setType] = useState(inquiryType);
   const [productId, setProductId] = useState<string | undefined>();
   useEffect(() => {
@@ -33,6 +36,7 @@ export function ContactForm({ labels, locale, inquiryType, privacyHref, emergenc
   }, [inquiryType]);
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
   const [state, setState] = useState<"idle" | "sending" | "done" | "error">("idle");
+  const [errorText, setErrorText] = useState("");
   const [reference, setReference] = useState<string | null>(null);
   const startedAt = useRef(Date.now());
   const summaryRef = useRef<HTMLDivElement>(null);
@@ -47,8 +51,12 @@ export function ContactForm({ labels, locale, inquiryType, privacyHref, emergenc
   const validate = () => {
     const e: Partial<Record<Field, string>> = {};
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email ?? "")) e.email = t("form.errorEmail");
+    // Phone is optional, but when given it must look like a phone number (same rule as the server).
+    const phone = (values.phone ?? "").trim();
+    if (phone && (!/^[+0-9 ()-]*$/.test(phone) || phone.replace(/\D/g, "").length < 6)) e.phone = t("form.errorPhone");
     if (!(values.subject ?? "").trim()) e.subject = t("form.errorSubject");
     if (!(values.message ?? "").trim()) e.message = t("form.errorMessage");
+    else if ((values.message ?? "").trim().length < 5) e.message = minFive();
     return e;
   };
 
@@ -63,24 +71,34 @@ export function ContactForm({ labels, locale, inquiryType, privacyHref, emergenc
       return;
     }
     setState("sending");
+    setErrorText("");
     const honeypot = (ev.currentTarget.elements.namedItem("website") as HTMLInputElement | null)?.value ?? "";
-    const csrf = document.cookie.match(/(?:^|;\s*)ft_csrf=([^;]+)/)?.[1];
     try {
-      const res = await fetch("/api/public/inquiries", {
-        method: "POST",
-        headers: { "content-type": "application/json", ...(csrf ? { "x-csrf-token": decodeURIComponent(csrf) } : {}) },
-        body: JSON.stringify({
+      const res = await postForm("/api/public/inquiries", {
           type, ...(productId ? { productId } : {}), locale, source: location.pathname, website: honeypot, startedAt: startedAt.current,
           name: values.name ?? "", email: values.email ?? "", phone: values.phone ?? "",
           organization: values.organization ?? "", address: values.address ?? "", postalCode: values.postalCode ?? "",
           subject: values.subject ?? "", message: values.message ?? "",
-        }),
-      });
+        });
+      const refused = await refusalMessage(res);
+      if (refused) { setErrorText(refused); throw new Error("429"); }
+      if (res.status === 400) {
+        // Show the server's field errors under the fields instead of a general failure.
+        const data = await res.json();
+        const server: Partial<Record<Field, string>> = {};
+        for (const d of data.error?.details ?? []) server[d.path as Field] = d.message;
+        if (Object.keys(server).length) {
+          setErrors(server);
+          setState("idle");
+          const firstField = (Object.keys(server) as Field[])[0];
+          requestAnimationFrame(() => document.getElementById(`cf-${firstField}`)?.focus());
+          return;
+        }
+      }
       if (!res.ok) throw new Error(String(res.status));
       const data = await res.json();
       setReference(data.reference);
       setState("done");
-      window.dispatchEvent(new CustomEvent("ft:track", { detail: { type: "form_submit", label: "contact" } }));
       setValues({});
     } catch {
       setState("error");
@@ -98,7 +116,7 @@ export function ContactForm({ labels, locale, inquiryType, privacyHref, emergenc
     return (
       <div className={`form-field${opts.wide ? " form-field-wide" : ""}`}>
         <label htmlFor={id}>
-          {label} <span className="form-req">({opts.required ? t("form.required") : t("form.optional")})</span>
+          {label}{opts.required ? <span className="form-req-star" aria-hidden="true"> *</span> : null}
         </label>
         {opts.multiline ? (
           <div className="textarea-wrap">
@@ -130,7 +148,7 @@ export function ContactForm({ labels, locale, inquiryType, privacyHref, emergenc
         <p className="form-emergency"><Icon name="phone" />{t("form.emergencyNote")} <a href={emergencyHref}>{emergencyPhone}</a></p>
       ) : null}
       <div ref={summaryRef} tabIndex={-1} aria-live="assertive">
-        {state === "error" ? <div className="form-summary" role="alert"><strong>{t("form.errorGeneric")}</strong></div> : null}
+        {state === "error" ? <div className="form-summary" role="alert"><strong>{errorText || t("form.errorGeneric")}</strong></div> : null}
       </div>
       <div className="form-grid">
         {field("name", t("form.name"), { autoComplete: "name" })}
@@ -150,7 +168,6 @@ export function ContactForm({ labels, locale, inquiryType, privacyHref, emergenc
       <button type="submit" className="btn btn-primary btn-submit" disabled={state === "sending"}>
         {state === "sending" ? t("form.sending") : <>{t("form.submit")}<Icon name="arrowRight" /></>}
       </button>
-      <p className="form-privacy">{t("form.privacyNotice")}{privacyHref ? <> <a href={privacyHref}>{t("form.privacyLink")}</a></> : null}</p>
     </form>
   );
 }

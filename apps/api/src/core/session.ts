@@ -6,23 +6,25 @@ import { prisma } from "./db.js";
 import { env, isProd } from "./env.js";
 import { randomToken, safeEqual, sha256 } from "./crypto.js";
 import { AppError, forbidden } from "./errors.js";
-import { loadPermissions } from "./rbac.js";
+import { ALL_PERMISSIONS } from "@fermeditech/shared";
+
+const ADMIN_PERMISSIONS: ReadonlySet<string> = new Set(ALL_PERMISSIONS);
+
+/** Two-factor sign-in for admins, switched on with ADMIN_MFA_REQUIRED=true. */
+export const adminMfaRequired = (type: string) => type === "ADMIN" && env.ADMIN_MFA_REQUIRED === "true";
 
 export const SESSION_COOKIE = "ft_sid";
 export const CSRF_COOKIE = "ft_csrf";
 
-export type UserKind = "STAFF" | "CUSTOMER" | "MANUFACTURER";
+export type UserKind = "ADMIN" | "MANUFACTURER";
 
 export interface AuthContext {
   sessionId: string;
   csrf: string;
   mfaPassed: boolean;
-  user: { id: string; email: string; type: UserKind; firstName: string; lastName: string; locale: string; mfaEnabled: boolean; emailVerified: boolean };
+  user: { id: string; email: string; type: UserKind; name: string; locale: string; mfaEnabled: boolean; emailVerified: boolean; manufacturerId: string | null };
   requiresMfa: boolean;
-  permissions: Set<string>;
-  roles: string[];
-  /** MANUFACTURER accounts: the one manufacturer whose data they may see. */
-  manufacturerId: string | null;
+  permissions: ReadonlySet<string>;
 }
 
 declare global {
@@ -36,8 +38,8 @@ declare global {
 
 const cookieBase = { httpOnly: true, secure: isProd, sameSite: "lax" as const, path: "/" };
 
-function sessionLifetimeMs(type: UserKind) {
-  return type === "STAFF" ? env.STAFF_SESSION_MAX_HOURS * 3600_000 : env.CUSTOMER_SESSION_DAYS * 86400_000;
+function sessionLifetimeMs(_type: UserKind) {
+  return env.ADMIN_SESSION_MAX_HOURS * 3600_000;
 }
 
 export async function createSession(req: Request, res: Response, userId: string, type: UserKind) {
@@ -65,7 +67,7 @@ export async function destroySession(req: Request, res: Response) {
   res.clearCookie(CSRF_COOKIE, { ...cookieBase, httpOnly: false });
 }
 
-/** Loads the session (if any) and enforces idle timeout for staff. Never throws for anonymous users. */
+/** Loads the session (if any) and enforces idle timeout for admins. Never throws for anonymous users. */
 export async function loadSession(req: Request, res: Response, next: NextFunction) {
   try {
     const token = req.cookies?.[SESSION_COOKIE];
@@ -73,18 +75,18 @@ export async function loadSession(req: Request, res: Response, next: NextFunctio
     const id = sha256(token);
     const session = await prisma.session.findUnique({
       where: { id },
-      include: { user: { include: { roles: { include: { role: true } } } } },
+      include: { user: true },
     });
     const now = Date.now();
     const user = session?.user;
-    const idleLimit = env.STAFF_SESSION_IDLE_MIN * 60_000;
+    const idleLimit = env.ADMIN_SESSION_IDLE_MIN * 60_000;
     const expired =
       !session ||
       !user ||
       !user.isActive ||
       user.deletedAt ||
       session.expiresAt.getTime() < now ||
-      (user.type === "STAFF" && now - session.lastSeenAt.getTime() > idleLimit);
+      (user.type === "ADMIN" && now - session.lastSeenAt.getTime() > idleLimit);
     if (expired) {
       if (session) await prisma.session.delete({ where: { id } }).catch(() => undefined);
       res.clearCookie(SESSION_COOKIE, cookieBase);
@@ -102,16 +104,15 @@ export async function loadSession(req: Request, res: Response, next: NextFunctio
         id: user.id,
         email: user.email,
         type: user.type,
-        firstName: user.firstName,
-        lastName: user.lastName,
+        name: user.name,
         locale: user.locale,
         mfaEnabled: Boolean(user.mfaEnabledAt),
         emailVerified: Boolean(user.emailVerifiedAt),
+        manufacturerId: user.manufacturerId,
       },
-      requiresMfa: env.STAFF_MFA_REQUIRED === "true" && user.roles.some((r) => r.role.requiresMfa),
-      roles: user.roles.map((r) => r.role.key),
-      permissions: await loadPermissions(user.id),
-      manufacturerId: user.manufacturerId,
+      requiresMfa: adminMfaRequired(user.type),
+      // Every admin has full access; other account types have no admin permissions.
+      permissions: user.type === "ADMIN" ? ADMIN_PERMISSIONS : new Set<string>(),
     };
     next();
   } catch (e) {
@@ -143,28 +144,20 @@ export function requireAuth(req: Request, _res: Response, next: NextFunction) {
   next();
 }
 
-/** Customer portal routes: a signed-in customer with a verified e-mail address. */
-export function requireCustomer(req: Request, _res: Response, next: NextFunction) {
+/** Admin panel routes. When two-factor sign-in is required, the admin must have enrolled and passed it in this session. */
+export function requireAdmin(req: Request, _res: Response, next: NextFunction) {
   if (!req.auth) return next(new AppError(401, "UNAUTHENTICATED", "Please sign in"));
-  if (req.auth.user.type !== "CUSTOMER") return next(new AppError(403, "NOT_A_CUSTOMER", "The portal is for customer accounts. Staff use the admin panel."));
-  if (!req.auth.user.emailVerified) return next(new AppError(403, "EMAIL_UNVERIFIED", "Confirm your e-mail address first"));
-  next();
-}
-
-/** Manufacturer portal routes: an active manufacturer account, scoped to its own manufacturer. */
-export function requireManufacturer(req: Request, _res: Response, next: NextFunction) {
-  if (!req.auth) return next(new AppError(401, "UNAUTHENTICATED", "Please sign in"));
-  if (req.auth.user.type !== "MANUFACTURER" || !req.auth.manufacturerId) return next(new AppError(403, "NOT_A_MANUFACTURER", "This area is for manufacturer accounts."));
-  next();
-}
-
-/** Staff-only routes. Staff with an MFA-requiring role must have enrolled and passed MFA in this session. */
-export function requireStaff(req: Request, _res: Response, next: NextFunction) {
-  if (!req.auth) return next(new AppError(401, "UNAUTHENTICATED", "Please sign in"));
-  if (req.auth.user.type !== "STAFF") return next(forbidden());
+  if (req.auth.user.type !== "ADMIN") return next(forbidden());
   if (req.auth.requiresMfa) {
     if (!req.auth.user.mfaEnabled) return next(new AppError(403, "MFA_SETUP_REQUIRED", "Set up two-factor authentication first"));
     if (!req.auth.mfaPassed) return next(new AppError(403, "MFA_REQUIRED", "Two-factor verification required"));
   }
+  next();
+}
+
+/** Manufacturer area routes (/api/manufacturer): a signed-in account that is linked to a manufacturer. */
+export function requireManufacturer(req: Request, _res: Response, next: NextFunction) {
+  if (!req.auth) return next(new AppError(401, "UNAUTHENTICATED", "Please sign in"));
+  if (req.auth.user.type !== "MANUFACTURER" || !req.auth.user.manufacturerId) return next(forbidden());
   next();
 }

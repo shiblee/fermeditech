@@ -1,6 +1,6 @@
 # 06 — UI/UX Design System
 
-The target is a calm, premium European medical-technology look. It must be very legible for elderly and breathless users and identical in quality across the public site, the portal and the admin.
+The target is a calm, premium European medical-technology look. It must be very legible for elderly and breathless users and identical in quality across the public site, the quotation page and the admin.
 
 ## 1. Colour tokens and measured contrast (WCAG 2.2)
 
@@ -22,7 +22,7 @@ The target is a calm, premium European medical-technology look. It must be very 
 | `--color-warning-text` | `#B45309` | Warning text on white | 5.02:1 |
 | `--color-danger` | `#DC2626` | Errors, 24/7 emergency button | 4.83:1 both directions |
 
-**Admin-configurable branding (§4.2) with guardrails.** Admins choose colours only for the *brand* tokens (primary, navy, tech). On save, the API computes the derived text tokens and checks every required pairing (button text on primary, link on white and bg, footer text on navy, …). It **rejects any palette with a text pairing below 4.5:1, or a UI pairing below 3:1**, and shows which pairing failed and a suggested darker value. Status colours are locked.
+**Fixed brand colours (D40).** The brand colours are no longer an admin setting: they are fixed in `DEFAULT_BRAND` and its unit tests run the checks below. The original admin-configurable design, for reference: Admins choose colours only for the *brand* tokens (primary, navy, tech). On save, the API computes the derived text tokens and checks every required pairing (button text on primary, link on white and bg, footer text on navy, …). It **rejects any palette with a text pairing below 4.5:1, or a UI pairing below 3:1**, and shows which pairing failed and a suggested darker value. Status colours are locked.
 
 ## 2. Typography
 
@@ -65,7 +65,7 @@ The target is a calm, premium European medical-technology look. It must be very 
 ## 5. Layout
 
 - **Breakpoints:** 480 / 768 / 1024 / 1280 / 1536. Content max-width 1200 px, wide 1360 px.
-- **Header:** utility bar (customer service phone, email, opening hours, NL/EN) → main bar (logo · mega-nav · search · portal login · *Request a service* · *24/7 Breakdown*) → optional announcement strip.
+- **Header:** utility bar (customer service phone, email, opening hours, NL/EN) → main bar (logo · mega-nav · search · *Request a service* · *24/7 Breakdown*) → optional announcement strip.
 - **Mobile:** logo, call button and menu button. The full-screen menu has accordions. A sticky bottom bar holds *Call 24/7* and *Request service*.
 - **Admin:** collapsible sidebar (the groups of spec §25.2), top bar with global search, notifications, admin UI language and user menu. Content uses a 12-column grid. Forms use language tabs with completion badges (NL 100 % · EN 60 %).
 

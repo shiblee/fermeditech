@@ -9,7 +9,7 @@
 
 ## Accessibility statement for fermeditech.nl
 
-Fermeditech B.V. wants everyone to be able to use its website, including people with a disability. This statement covers www.fermeditech.nl: the public website in Dutch and English and the customer portal.
+Fermeditech B.V. wants everyone to be able to use its website, including people with a disability. This statement covers www.fermeditech.nl: the public website in Dutch and English and the personal quotation page.
 
 ### Standard
 
@@ -21,8 +21,8 @@ The website **partly meets** WCAG 2.2 AA (`[update to "fully meets" when §4 is 
 
 What we have done:
 
-- **Testing:** every public page, in both languages, is tested automatically with axe-core against WCAG 2.2 AA, on a computer screen and on a phone screen. The sign-in screens and the customer portal are tested the same way. Every new version of the website must pass these tests before it goes live.
-- **Colour contrast:** text meets at least 4.5:1. Brand colours set by the website administrators are checked for this automatically.
+- **Testing:** every public page, in both languages, is tested automatically with axe-core against WCAG 2.2 AA, on a computer screen and on a phone screen. The personal quotation page is tested the same way. Every new version of the website must pass these tests before it goes live.
+- **Colour contrast:** text meets at least 4.5:1. The brand colours are fixed and checked for this automatically.
 - **Keyboard:** the whole website works with a keyboard. The first stop is a "skip to content" link, and focus is always visible.
 - **Structure:** every page has one main heading, a logical heading order, landmarks (header, navigation, main content, footer) and the correct language setting.
 - **Images:** images have a text alternative; decorative images are skipped by screen readers.
@@ -55,9 +55,9 @@ This statement was drafted on `[date]` and last reviewed on `[date]`. It is base
 
 | Check | Who | Status |
 |---|---|---|
-| Screen-reader pass with NVDA + Firefox (Windows): homepage, catalogue with filters, a product page, contact form, holiday request (5 steps), portal sign-in and device registration | Tester | ⏳ |
+| Screen-reader pass with NVDA + Firefox (Windows): homepage, catalogue with filters, a product page, contact form, holiday request (5 steps) and the quotation page | Tester | ⏳ |
 | Same pass with VoiceOver + Safari (macOS and iOS) | Tester | ⏳ |
 | Zoom to 200% and 400%: text stays readable and nothing is cut off (WCAG 1.4.4, 1.4.10) | Tester | ⏳ |
 | Forms in error states: all multi-step forms (holiday, service, rental) | Tester | ⏳ |
 | Accessibility check of the manual PDFs | Fermeditech | ⏳ |
-| Admin panel: the automatic tests pass for all 37 screens in their first state. Dialogs and editors are not tested yet (they are not covered by this statement, which is for the public website and the portal). | Developer | ⏳ |
+| Admin panel: the automatic tests pass for all 37 screens in their first state. Dialogs and editors are not tested yet (they are not covered by this statement, which is for the public website). | Developer | ⏳ |

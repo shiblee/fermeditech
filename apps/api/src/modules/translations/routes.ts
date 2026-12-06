@@ -47,11 +47,8 @@ adminTranslationsRouter.get(
       items = items.filter((i) => i.key.toLowerCase().includes(needle) || Object.values(i.values).some((v) => v.toLowerCase().includes(needle)));
     }
     if (missing) items = items.filter((i) => locales.some((l) => !i.values[l]));
-    const completeness = Object.fromEntries(
-      locales.map((l) => [l, byKey.size ? Math.round(([...byKey.values()].filter((i) => i.values[l]).length / byKey.size) * 100) : 100]),
-    );
     const namespaces = [...new Set(rows.map((r) => r.namespace))];
-    res.json({ locales, namespaces, completeness, items });
+    res.json({ locales, namespaces, items });
   }),
 );
 

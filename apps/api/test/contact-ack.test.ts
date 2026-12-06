@@ -12,8 +12,7 @@ const form = (over: object = {}) => ({
 const submit = (body: object) => request(app).post("/api/public/inquiries").set("Origin", ORIGIN).send(body);
 
 afterAll(async () => {
-  const c = await prisma.customer.findUnique({ where: { email } });
-  if (c) { await prisma.inquiry.deleteMany({ where: { customerId: c.id } }); await prisma.customer.delete({ where: { id: c.id } }); }
+  await prisma.inquiry.deleteMany({ where: { contactEmail: email } });
   await prisma.emailLog.deleteMany({ where: { recipient: email } });
 });
 
@@ -22,7 +21,7 @@ describe("contact form acknowledgement", () => {
     await prisma.emailLog.deleteMany({ where: { recipient: email } });
     const r = await submit(form());
     expect(r.status).toBe(201);
-    expect((await prisma.customer.findUniqueOrThrow({ where: { email } })).name).toBe("Anna de Boer");
+    expect((await prisma.inquiry.findUniqueOrThrow({ where: { reference: r.body.reference } })).contactName).toBe("Anna de Boer");
     const mail = await prisma.emailLog.findMany({ where: { recipient: email, templateKey: "inquiry.received" } });
     expect(mail).toHaveLength(1);
     expect(mail[0]!.locale).toBe("en");

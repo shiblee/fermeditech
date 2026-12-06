@@ -1,6 +1,5 @@
 "use client";
-// Shared views for unit history, used by the admin panel and the manufacturer portal. The API already
-// shapes the data for the audience (manufacturers get customer reference + city only).
+// Views for unit history in the admin panel.
 import { useState, type ReactNode } from "react";
 import { api, errorText } from "@/lib/admin-api";
 import { Alert, fmtDate } from "@/components/admin/ui";
@@ -8,15 +7,15 @@ import { CONDITION_LABEL } from "@/components/admin/catalogue-constants";
 import { Icon } from "@/components/Icon";
 
 export interface Flag { code: string; severity: "high" | "medium" | "low"; message: string }
-export interface UnitEvent { id: string; type: string; at: string; headline: string; details: string[]; notifiedAt?: string | null; unit?: { id: string; serialNumber: string; product: string } }
+export interface UnitEvent { id: string; type: string; at: string; headline: string; details: string[]; unit?: { id: string; serialNumber: string; product: string } }
 export interface Assignment {
   id: string; reference: string; assignedAt: string; expectedReturnAt: string | null; returnedAt: string | null; returnCondition: string | null; days: number; overdue: boolean;
-  customer: { reference: string; city: string; id?: string; name?: string }; notes?: string; returnNotes?: string;
+  contact: { name: string; email: string; phone: string; street: string; postalCode: string; city: string }; notes?: string; returnNotes?: string;
 }
 export interface UnitHistory {
-  unit: { id: string; serialNumber: string; condition: string; purpose: string; createdAt: string; warehouse: string | null; notes?: string };
+  unit: { id: string; serialNumber: string; condition: string; purpose: string; createdAt: string; notes?: string };
   product: { id: string; name: string; modelNumber: string; sku: string; manufacturer: string };
-  stats: { assignments: number; daysWithCustomers: number; utilisation: number; returns: number };
+  stats: { assignments: number; daysAssigned: number; utilisation: number; returns: number };
   current: Assignment | null;
   assignments: Assignment[];
   events: UnitEvent[];
@@ -57,7 +56,7 @@ export function FlagList({ flags }: { flags: Flag[] }) {
 
 const EVENT_ICON: Record<string, string> = { RECEIVED: "plus", ASSIGNED: "user", RETURNED: "arrowRight", CONDITION_CHANGED: "wrench", MOVED: "truck", NOTE: "mail", EXPECTED_RETURN_CHANGED: "calendar" };
 
-export function Timeline({ events, showUnit, showNotified }: { events: UnitEvent[]; showUnit?: (e: UnitEvent) => ReactNode; showNotified?: boolean }) {
+export function Timeline({ events, showUnit }: { events: UnitEvent[]; showUnit?: (e: UnitEvent) => ReactNode }) {
   if (!events.length) return <p className="muted">No activity yet.</p>;
   return (
     <ol className="unit-timeline">
@@ -69,7 +68,6 @@ export function Timeline({ events, showUnit, showNotified }: { events: UnitEvent
             {e.details.length ? <div className="small muted">{e.details.join(" · ")}</div> : null}
             <div className="small muted">
               {fmtDate(e.at)}
-              {showNotified ? (e.notifiedAt ? " · manufacturer notified" : " · notification pending") : null}
             </div>
           </div>
         </li>
@@ -81,7 +79,7 @@ export function Timeline({ events, showUnit, showNotified }: { events: UnitEvent
 export function StatTiles({ h }: { h: UnitHistory }) {
   const tiles = [
     { label: "Assignments", value: h.stats.assignments },
-    { label: "Days with customers", value: h.stats.daysWithCustomers },
+    { label: "Days assigned", value: h.stats.daysAssigned },
     { label: "Utilisation", value: `${h.stats.utilisation}%` },
     { label: "Returns", value: h.stats.returns },
   ];
@@ -109,7 +107,7 @@ export function AiSummaryPanel({ endpoint, body, enabled, title = "AI analysis" 
         <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={run}>{busy ? "Analysing…" : out ? "Refresh" : "Analyse history"}</button>
       </div>
       {error ? <Alert tone="danger">{error}</Alert> : null}
-      {!out && !busy && !error ? <p className="muted small" style={{ marginBottom: 0 }}>Get a plain-language summary of this history, with warning signs and suggested next steps. Customers are only shared with the AI as a reference number.</p> : null}
+      {!out && !busy && !error ? <p className="muted small" style={{ marginBottom: 0 }}>Get a plain-language summary of this history, with warning signs and suggested next steps. Names and contact details are never shared with the AI; it only sees assignment references and cities.</p> : null}
       {busy ? <div aria-busy="true" className="skeleton" style={{ height: 60, marginTop: 12 }} /> : null}
       {out && !busy ? (
         <div aria-live="polite" style={{ marginTop: 12, display: "grid", gap: 12 }}>
@@ -169,24 +167,24 @@ export function AskAi({ endpoint, extra = {}, enabled, examples }: { endpoint: s
   );
 }
 
-export function AssignmentsTable({ items, staff }: { items: Assignment[]; staff?: boolean }) {
+export function AssignmentsTable({ items, admin }: { items: Assignment[]; admin?: boolean }) {
   if (!items.length) return <p className="muted">Never assigned to a customer.</p>;
   return (
     <div className="table-wrap" role="region" aria-label="Assignments" tabIndex={0}>
       <table className="data">
-        <thead><tr><th>Assignment</th><th>Customer</th><th>From</th><th>Expected back</th><th>Returned</th><th>Days</th><th>Condition on return</th></tr></thead>
+        <thead><tr><th>Assignment</th><th>Customer and location</th><th>From</th><th>Expected back</th><th>Returned</th><th>Days</th><th>Condition on return</th></tr></thead>
         <tbody>
           {items.map((a) => (
             <tr key={a.id}>
               <td className="mono">{a.reference}</td>
               <td>
-                {staff && a.customer.name ? <><a href={`/admin/customers/${a.customer.id}`}>{a.customer.name}</a><div className="small muted">{a.customer.reference} · {a.customer.city || "—"}</div></> : <><span className="mono">{a.customer.reference}</span><div className="small muted">{a.customer.city || "—"}</div></>}
+                {a.contact.name}<div className="small muted">{[a.contact.street, [a.contact.postalCode, a.contact.city].filter(Boolean).join(" ")].filter(Boolean).join(", ") || "No address"}</div>{a.contact.email || a.contact.phone ? <div className="small muted">{[a.contact.email, a.contact.phone].filter(Boolean).join(" · ")}</div> : null}
               </td>
               <td className="small">{fmtDay(a.assignedAt)}</td>
               <td className="small">{fmtDay(a.expectedReturnAt)}{a.overdue ? <> <span className="badge badge-danger">overdue</span></> : null}</td>
               <td className="small">{a.returnedAt ? fmtDay(a.returnedAt) : <span className="badge badge-info">with customer</span>}</td>
               <td>{a.days}</td>
-              <td>{a.returnCondition ? <ConditionBadge condition={a.returnCondition} /> : "—"}{staff && a.returnNotes ? <div className="small muted">{a.returnNotes}</div> : null}</td>
+              <td>{a.returnCondition ? <ConditionBadge condition={a.returnCondition} /> : "—"}{admin && a.returnNotes ? <div className="small muted">{a.returnNotes}</div> : null}</td>
             </tr>
           ))}
         </tbody>

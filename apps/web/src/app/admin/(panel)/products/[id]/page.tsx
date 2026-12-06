@@ -1,52 +1,52 @@
 "use client";
 import { use, useCallback, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import { api, errorText } from "@/lib/admin-api";
 import { useCan } from "@/components/admin/AdminShell";
 import { MediaBrowser, type MediaItem } from "@/components/admin/MediaPicker";
+import { FileUpload } from "@/components/admin/FileUpload";
 import { ProductPicker } from "@/components/admin/ProductPicker";
 import { RichTextEditor } from "@/components/admin/RichTextEditor";
 import { AVAIL_LABEL, DOC_TYPE_LABEL, RELATION_LABEL } from "@/components/admin/catalogue-constants";
-import { Alert, Checkbox, Dialog, fmtDate, SelectField, SkeletonRows, StatusBadge, Tabs, TextField, useToast } from "@/components/admin/ui";
+import { Alert, Checkbox, Dialog, fmtDate, Select, SelectField, SkeletonRows, Tabs, TextField, useConfirm, useToast } from "@/components/admin/ui";
 
 interface Tr {
   name: string; slug: string; shortDescription: string | null; fullDescription: string | null; keyFeatures: string[] | null;
   intendedUse: string | null; safetyInfo: string | null; warrantyInfo: string | null; seo: { title?: string; description?: string; robots?: string } | null;
-  status: string; isLive: boolean; path: string; updatedAt: string; completeness: { percent: number; missing: string[] };
+  isLive: boolean; path: string; updatedAt: string; completeness: { percent: number; missing: string[] };
 }
 interface Product {
-  id: string; manufacturerId: string; categoryId: string; modelNumber: string | null; sku: string | null; udiDi: string | null;
-  availability: string; availabilityMode: "MANUAL" | "INVENTORY"; isCatalogueListed: boolean; saleEnabled: boolean; rentalEnabled: boolean;
-  maintenanceEnabled: boolean; isFeatured: boolean; sortOrder: number; lowStockThreshold: number | null; needsVerification: boolean; deletedAt: string | null;
+  id: string; manufacturerId: string; categoryId: string; modelNumber: string | null; sku: string | null;
+  availability: string; isCatalogueListed: boolean; saleEnabled: boolean; rentalEnabled: boolean;
+  maintenanceEnabled: boolean; isFeatured: boolean; isActive: boolean;
   locales: string[]; translations: Record<string, Tr>;
   images: { mediaId: string; isPrimary: boolean; small?: string }[];
   documents: { documentId: string; type: string; title: Record<string, string>; locale: string | null; status: string; file: { url: string; sizeBytes: number } | null; versions: number }[];
-  attributes: { attributeId: string; valueNumber: number | null; valueText: string | null; valueBool: boolean | null; sourceDocId: string | null; verifiedAt: string | null }[];
+  attributes: { attributeId: string; valueNumber: number | null; valueText: string | null; valueBool: boolean | null }[];
   related: { productId: string; type: string; name: string }[];
 }
-interface Attr { id: string; key: string; dataType: string; unit: string | null; group: string; labels: Record<string, string> }
+interface Attr { id: string; dataType: string; unit: string | null; group: string; labels: Record<string, string> }
 interface Doc { id: string; type: string; title: Record<string, string>; status: string; visibility: string }
 
 const LANG: Record<string, string> = { nl: "Nederlands", en: "English" };
-const MISSING: Record<string, string> = { name: "Name", slug: "Address", shortDescription: "Short description", seoTitle: "SEO title", seoDescription: "SEO description", image: "Image", translation: "Translation" };
+const MISSING: Record<string, string> = { name: "Name", shortDescription: "Short description", image: "Image", translation: "Translation" };
 
-const emptyTr = (): Omit<Tr, "status" | "isLive" | "path" | "updatedAt" | "completeness"> => ({ name: "", slug: "", shortDescription: "", fullDescription: "", keyFeatures: [], intendedUse: "", safetyInfo: "", warrantyInfo: "", seo: { title: "", description: "", robots: "index,follow" } });
+const emptyTr = (): Omit<Tr, "isLive" | "path" | "updatedAt" | "completeness"> => ({ name: "", slug: "", shortDescription: "", fullDescription: "", keyFeatures: [], intendedUse: "", safetyInfo: "", warrantyInfo: "", seo: { title: "", description: "", robots: "index,follow" } });
 
 export default function ProductEditor({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const can = useCan();
   const toast = useToast();
-  const router = useRouter();
+  const askConfirm = useConfirm();
   const [p, setP] = useState<Product | null>(null);
   const [tab, setTab] = useState("general");
   const [locale, setLocale] = useState("nl");
   const [core, setCore] = useState<Partial<Product>>({});
   const [tr, setTr] = useState<ReturnType<typeof emptyTr> | null>(null);
   const [cats, setCats] = useState<{ id: string; name: string }[]>([]);
-  const [makers, setMakers] = useState<{ id: string; name: string }[]>([]);
+  const [makers, setMakers] = useState<{ id: string; name: string; isActive: boolean }[]>([]);
   const [attrs, setAttrs] = useState<Attr[]>([]);
   const [docs, setDocs] = useState<Doc[]>([]);
-  const [specs, setSpecs] = useState<Record<string, { value: string; sourceDocId: string; verified: boolean }>>({});
+  const [specs, setSpecs] = useState<Record<string, { value: string }>>({});
   const [pickImage, setPickImage] = useState(false);
   const [docDialog, setDocDialog] = useState<null | { mode: "new" } | { mode: "version"; documentId: string }>(null);
   const [docForm, setDocForm] = useState({ type: "MANUAL", locale: "", titleNl: "", titleEn: "", mediaId: "", mediaName: "", notes: "" });
@@ -56,14 +56,14 @@ export default function ProductEditor({ params }: { params: Promise<{ id: string
     const d = await api<Product>(`/admin/products/${id}`);
     setP(d);
     setCore(d);
-    setSpecs(Object.fromEntries(d.attributes.map((a) => [a.attributeId, { value: String(a.valueNumber ?? a.valueBool ?? a.valueText ?? ""), sourceDocId: a.sourceDocId ?? "", verified: Boolean(a.verifiedAt) }])));
+    setSpecs(Object.fromEntries(d.attributes.map((a) => [a.attributeId, { value: String(a.valueNumber ?? a.valueBool ?? a.valueText ?? "") }])));
     return d;
   }, [id]);
 
   useEffect(() => {
     load().then((d) => setTr(d.translations.nl ? { ...emptyTr(), ...d.translations.nl } as never : null)).catch((e) => setError(errorText(e)));
     api<{ items: { id: string; translations: Record<string, { name: string }> }[] }>("/admin/categories").then((r) => setCats(r.items.map((c) => ({ id: c.id, name: c.translations.nl?.name ?? Object.values(c.translations)[0]?.name ?? "?" }))));
-    api<{ items: { id: string; name: string }[] }>("/admin/manufacturers").then((r) => setMakers(r.items));
+    api<{ items: { id: string; name: string; isActive: boolean }[] }>("/admin/manufacturers").then((r) => setMakers(r.items));
     api<{ items: Attr[] }>("/admin/attributes").then((r) => setAttrs(r.items));
     api<{ items: Doc[] }>("/admin/documents?pageSize=100").then((r) => setDocs(r.items));
   }, [load]);
@@ -72,7 +72,7 @@ export default function ProductEditor({ params }: { params: Promise<{ id: string
   const t = p.translations[locale];
   const name = p.translations.nl?.name ?? Object.values(p.translations)[0]?.name ?? "Product";
   const manage = can("products.manage");
-  const trReadOnly = (t?.isLive && !can("products.publish")) || !can("products.edit");
+  const trReadOnly = !can("products.edit");
 
   const run = async (fn: () => Promise<unknown>, ok: string) => {
     setError("");
@@ -92,11 +92,16 @@ export default function ProductEditor({ params }: { params: Promise<{ id: string
   };
 
   const saveCore = () => run(() => api(`/admin/products/${id}`, { method: "PUT", body: {
-    manufacturerId: core.manufacturerId, categoryId: core.categoryId, modelNumber: core.modelNumber || null, sku: core.sku || null, udiDi: core.udiDi || null,
-    availability: core.availability, availabilityMode: core.availabilityMode, isCatalogueListed: core.isCatalogueListed, saleEnabled: core.saleEnabled,
-    rentalEnabled: core.rentalEnabled, maintenanceEnabled: core.maintenanceEnabled, isFeatured: core.isFeatured, sortOrder: Number(core.sortOrder) || 0,
-    lowStockThreshold: core.lowStockThreshold === null || core.lowStockThreshold === undefined || String(core.lowStockThreshold) === "" ? null : Number(core.lowStockThreshold),
+    manufacturerId: core.manufacturerId, categoryId: core.categoryId, modelNumber: core.modelNumber || null, sku: core.sku || null,
+    availability: core.availability, isCatalogueListed: core.isCatalogueListed, saleEnabled: core.saleEnabled,
+    rentalEnabled: core.rentalEnabled, maintenanceEnabled: core.maintenanceEnabled, isFeatured: core.isFeatured, isActive: p.isActive,
   } }), "Product saved");
+  const setActive = async (value: boolean) => {
+    const ok = await askConfirm(value
+      ? { title: "Activate product?", message: <p><strong>{name}</strong> will be shown on the website.</p>, confirmLabel: "Activate", tone: "success" }
+      : { title: "Deactivate product?", message: <p><strong>{name}</strong> will no longer be shown on the website. You can activate it again at any time.</p>, confirmLabel: "Deactivate", tone: "danger" });
+    if (ok) await run(() => api("/admin/products/bulk", { body: { action: "active", ids: [id], value } }), value ? "Product activated: shown on the website" : "Product deactivated: hidden from the website");
+  };
 
   const saveTr = () => tr && run(() => api(`/admin/products/${id}/translations/${locale}`, { method: "PUT", body: {
     ...tr, shortDescription: tr.shortDescription ?? "", fullDescription: tr.fullDescription ?? "", intendedUse: tr.intendedUse ?? "", safetyInfo: tr.safetyInfo ?? "", warrantyInfo: tr.warrantyInfo ?? "",
@@ -110,7 +115,7 @@ export default function ProductEditor({ params }: { params: Promise<{ id: string
   const saveSpecs = () => run(() => api(`/admin/products/${id}/specs`, { method: "PUT", body: {
     specs: Object.entries(specs).filter(([, s]) => s.value !== "").map(([attributeId, s]) => {
       const a = attrs.find((x) => x.id === attributeId)!;
-      return { attributeId, value: a.dataType === "BOOLEAN" ? s.value === "true" : s.value, sourceDocId: s.sourceDocId || null, verified: s.verified };
+      return { attributeId, value: a.dataType === "BOOLEAN" ? s.value === "true" : s.value };
     }),
   } }), "Specifications saved");
 
@@ -128,7 +133,6 @@ export default function ProductEditor({ params }: { params: Promise<{ id: string
     setDocDialog(null);
   };
 
-  const missingVerificationSources = Object.values(specs).some((s) => s.verified && !s.sourceDocId);
 
   return (
     <>
@@ -139,14 +143,9 @@ export default function ProductEditor({ params }: { params: Promise<{ id: string
           <p>{makers.find((m) => m.id === p.manufacturerId)?.name}{p.modelNumber ? ` · ${p.modelNumber}` : ""}{!p.isCatalogueListed ? " · repair-only (not in the public catalogue)" : ""}</p>
         </div>
         <div className="btn-row">
-          {can("inventory.view") ? <a className="btn btn-primary" href={`/admin/assignments/products/${id}`}>Units &amp; assign to customer</a> : null}
-          {can("products.create") ? <button className="btn btn-secondary" onClick={async () => { try { const r = await api<{ id: string }>(`/admin/products/${id}/duplicate`, { method: "POST" }); router.push(`/admin/products/${r.id}`); } catch (e) { toast(errorText(e), true); } }}>Duplicate</button> : null}
-          {p.deletedAt
-            ? can("products.restore") ? <button className="btn btn-secondary" onClick={() => run(() => api(`/admin/products/${id}/restore`, { method: "POST" }), "Restored as draft")}>Restore</button> : null
-            : can("products.delete") ? <button className="btn btn-danger" onClick={() => { if (confirm("Delete this product? It can be restored later.")) run(() => api(`/admin/products/${id}`, { method: "DELETE" }), "Product deleted"); }}>Delete</button> : null}
+          {can("inventory.view") ? <a className="btn btn-primary" href={`/admin/products/${id}/units`}>Units, assignments &amp; history</a> : null}
         </div>
       </div>
-      {p.deletedAt ? <Alert tone="danger">Deleted {fmtDate(p.deletedAt)}. Restore it to edit or publish.</Alert> : null}
       {error ? <Alert tone="danger">{error}</Alert> : null}
 
       <div className="split">
@@ -161,22 +160,14 @@ export default function ProductEditor({ params }: { params: Promise<{ id: string
               <fieldset disabled={!manage} style={{ border: 0, padding: 0, margin: 0 }}>
                 {!manage ? <Alert tone="info">Only Product Managers can change these language-neutral fields.</Alert> : null}
                 <div className="grid grid-2">
-                  <SelectField label="Manufacturer" value={core.manufacturerId ?? ""} onChange={(v) => setCore({ ...core, manufacturerId: v })} options={makers.map((m) => ({ value: m.id, label: m.name }))} />
+                  <SelectField label="Manufacturer" value={core.manufacturerId ?? ""} onChange={(v) => setCore({ ...core, manufacturerId: v })} options={makers.filter((m) => m.isActive || m.id === core.manufacturerId).map((m) => ({ value: m.id, label: m.name }))} />
                   <SelectField label="Category" value={core.categoryId ?? ""} onChange={(v) => setCore({ ...core, categoryId: v })} options={cats.map((c) => ({ value: c.id, label: c.name }))} />
                   <TextField label="Model number" value={core.modelNumber ?? ""} onChange={(v) => setCore({ ...core, modelNumber: v })} />
                   <TextField label="SKU" value={core.sku ?? ""} onChange={(v) => setCore({ ...core, sku: v })} hint="Unique. Used to match CSV imports." />
-                  <TextField label="UDI-DI (optional)" value={core.udiDi ?? ""} onChange={(v) => setCore({ ...core, udiDi: v })} />
-                  <TextField label="Display order" type="number" value={String(core.sortOrder ?? 0)} onChange={(v) => setCore({ ...core, sortOrder: Number(v) })} />
                 </div>
                 <h3>Availability</h3>
                 <div className="grid grid-3">
-                  <SelectField label="Source" value={core.availabilityMode ?? "MANUAL"} onChange={(v) => setCore({ ...core, availabilityMode: v as Product["availabilityMode"] })} options={[{ value: "MANUAL", label: "Set manually" }, { value: "INVENTORY", label: "Derive from inventory units" }]} />
-                  {core.availabilityMode === "INVENTORY" ? (
-                    <TextField label="Low-stock threshold" type="number" value={String(core.lowStockThreshold ?? 2)} onChange={(v) => setCore({ ...core, lowStockThreshold: Number(v) })} hint="At or below this number of available units: 'Limited stock'." />
-                  ) : (
-                    <SelectField label="Public availability" value={core.availability ?? "ON_REQUEST"} onChange={(v) => setCore({ ...core, availability: v })} options={Object.entries(AVAIL_LABEL).map(([value, label]) => ({ value, label }))} />
-                  )}
-                  {core.availabilityMode === "INVENTORY" ? <div className="field"><span className="label">Current</span><span>{AVAIL_LABEL[p.availability]} · <a href={`/admin/inventory?productId=${id}`}>manage units</a></span></div> : null}
+                  <SelectField label="Public availability" value={core.availability ?? "ON_REQUEST"} onChange={(v) => setCore({ ...core, availability: v })} options={Object.entries(AVAIL_LABEL).map(([value, label]) => ({ value, label }))} />
                 </div>
                 <h3>Offer</h3>
                 <div className="grid grid-2">
@@ -193,7 +184,7 @@ export default function ProductEditor({ params }: { params: Promise<{ id: string
 
           {tab === "content" ? (
             <>
-              <Tabs label="Languages" active={locale} onChange={switchLocale} tabs={p.locales.map((l) => ({ id: l, label: <>{LANG[l] ?? l} <StatusBadge status={p.translations[l]?.status} /></> }))} />
+              <Tabs label="Languages" active={locale} onChange={switchLocale} tabs={p.locales.map((l) => ({ id: l, label: LANG[l] ?? l }))} />
               {!tr ? (
                 <section className="card">
                   <p>No {LANG[locale] ?? locale} version yet.</p>
@@ -201,22 +192,14 @@ export default function ProductEditor({ params }: { params: Promise<{ id: string
                 </section>
               ) : (
                 <section className="card">
-                  {trReadOnly && t?.isLive ? <Alert tone="info">This language version is live. Only publishers can change it.</Alert> : null}
                   <fieldset disabled={trReadOnly} style={{ border: 0, padding: 0, margin: 0 }}>
-                    <div className="grid grid-2">
-                      <TextField label="Name" value={tr.name} onChange={(v) => setTr({ ...tr, name: v })} max={160} required />
-                      <TextField label="Address (slug)" value={tr.slug} onChange={(v) => setTr({ ...tr, slug: v.toLowerCase() })} hint={`/${locale}/${locale === "nl" ? "producten" : "products"}/${tr.slug}`} required />
-                    </div>
+                    <TextField label="Name" value={tr.name} onChange={(v) => setTr({ ...tr, name: v })} max={160} required />
                     <TextField label="Short description (cards, search results)" value={tr.shortDescription ?? ""} onChange={(v) => setTr({ ...tr, shortDescription: v })} max={300} multiline rows={2} />
                     <RichTextEditor label="Full description" value={tr.fullDescription ?? ""} onChange={(v) => setTr({ ...tr, fullDescription: v })} />
-                    <TextField label="Key features (one per line)" value={(tr.keyFeatures ?? []).join("\n")} onChange={(v) => setTr({ ...tr, keyFeatures: v.split("\n") })} multiline rows={4} hint="Only manufacturer-verified features. No medical claims." />
+                    <TextField label="Key features (one per line)" value={(tr.keyFeatures ?? []).join("\n")} onChange={(v) => setTr({ ...tr, keyFeatures: v.split("\n") })} multiline rows={4} hint="Features from the manufacturer. No medical claims." />
                     <TextField label="Intended use" value={tr.intendedUse ?? ""} onChange={(v) => setTr({ ...tr, intendedUse: v })} multiline rows={2} hint="From the manufacturer's documentation." />
                     <TextField label="Safety information" value={tr.safetyInfo ?? ""} onChange={(v) => setTr({ ...tr, safetyInfo: v })} multiline rows={3} hint="Manufacturer-approved safety information only." />
                     <TextField label="Warranty" value={tr.warrantyInfo ?? ""} onChange={(v) => setTr({ ...tr, warrantyInfo: v })} multiline rows={2} />
-                    <div className="grid grid-2">
-                      <TextField label="SEO title" value={tr.seo?.title ?? ""} onChange={(v) => setTr({ ...tr, seo: { ...tr.seo, title: v } })} max={70} />
-                      <TextField label="Meta description" value={tr.seo?.description ?? ""} onChange={(v) => setTr({ ...tr, seo: { ...tr.seo, description: v } })} max={170} />
-                    </div>
                   </fieldset>
                   {!trReadOnly ? <button className="btn btn-primary" onClick={saveTr}>Save {LANG[locale] ?? locale} content</button> : null}
                 </section>
@@ -283,10 +266,10 @@ export default function ProductEditor({ params }: { params: Promise<{ id: string
               {manage && docs.filter((d) => !p.documents.some((x) => x.documentId === d.id)).length ? (
                 <div className="field" style={{ marginTop: 16, maxWidth: 480 }}>
                   <label htmlFor="attach">Attach an existing document</label>
-                  <select id="attach" value="" onChange={(e) => e.target.value && saveDocs([...p.documents.map((x) => x.documentId), e.target.value])}>
+                  <Select id="attach" value="" onChange={(e) => e.target.value && saveDocs([...p.documents.map((x) => x.documentId), e.target.value])}>
                     <option value="">Choose…</option>
                     {docs.filter((d) => !p.documents.some((x) => x.documentId === d.id)).map((d) => <option key={d.id} value={d.id}>{d.title.nl || d.title.en} ({DOC_TYPE_LABEL[d.type]})</option>)}
-                  </select>
+                  </Select>
                 </div>
               ) : null}
               <Dialog open={Boolean(docDialog)} onClose={() => setDocDialog(null)} title={docDialog?.mode === "version" ? "Upload new version" : "Upload document"} wide footer={<>
@@ -301,42 +284,33 @@ export default function ProductEditor({ params }: { params: Promise<{ id: string
                     <TextField label="Title (EN)" value={docForm.titleEn} onChange={(titleEn) => setDocForm({ ...docForm, titleEn })} />
                   </div>
                 ) : <TextField label="What changed? (optional)" value={docForm.notes} onChange={(notes) => setDocForm({ ...docForm, notes })} />}
-                <p className="small"><strong>File:</strong> {docForm.mediaName || "choose or upload a PDF below"}</p>
-                <MediaBrowser type="pdf" selectedId={docForm.mediaId} onSelect={(m) => setDocForm((f) => ({ ...f, mediaId: m.id, mediaName: m.originalName }))} />
+                <FileUpload fileName={docForm.mediaName} onUploaded={(id, name) => setDocForm((f) => ({ ...f, mediaId: id, mediaName: name }))} />
               </Dialog>
             </section>
           ) : null}
 
           {tab === "specs" ? (
             <section className="card">
-              <div className="card-head"><h2>Technical specifications</h2>{manage ? <button className="btn btn-primary btn-sm" disabled={missingVerificationSources} onClick={saveSpecs}>Save</button> : null}</div>
-              <Alert tone="warning">Only values marked <strong>verified</strong> (with the manufacturer document they come from) are shown on the website. Never enter oxygen settings or values that are not in the manufacturer's documentation.</Alert>
-              {missingVerificationSources ? <Alert tone="danger">Choose a source document for every verified value.</Alert> : null}
+              <div className="card-head"><h2>Technical specifications</h2>{manage ? <button className="btn btn-primary btn-sm" onClick={saveSpecs}>Save</button> : null}</div>
+              <p className="muted small">Every value you fill in is shown on the website. Leave a value empty to hide it.</p>
               <fieldset disabled={!manage} style={{ border: 0, padding: 0, margin: 0 }}>
                 <div className="table-wrap">
                   <table className="data">
-                    <thead><tr><th>Specification</th><th>Value</th><th>Source document</th><th>Verified</th></tr></thead>
+                    <thead><tr><th>Specification</th><th>Value</th></tr></thead>
                     <tbody>
                       {attrs.map((a) => {
-                        const s = specs[a.id] ?? { value: "", sourceDocId: "", verified: false };
+                        const s = specs[a.id] ?? { value: "" };
                         const set = (patch: Partial<typeof s>) => setSpecs({ ...specs, [a.id]: { ...s, ...patch } });
                         return (
                           <tr key={a.id}>
-                            <td>{a.labels.en ?? a.key}<div className="muted small">{a.labels.nl}{a.unit ? ` · ${a.unit}` : ""}</div></td>
+                            <td>{a.labels.en || a.labels.nl}<div className="muted small">{a.labels.nl}{a.unit ? ` · ${a.unit}` : ""}</div></td>
                             <td style={{ minWidth: 160 }}>
                               {a.dataType === "BOOLEAN" ? (
-                                <select aria-label={a.labels.en} value={s.value} onChange={(e) => set({ value: e.target.value })}><option value="">—</option><option value="true">Yes</option><option value="false">No</option></select>
+                                <Select aria-label={a.labels.en} value={s.value} onChange={(e) => set({ value: e.target.value })}><option value="">—</option><option value="true">Yes</option><option value="false">No</option></Select>
                               ) : (
                                 <input type={a.dataType === "NUMBER" ? "text" : "text"} inputMode={a.dataType === "NUMBER" ? "decimal" : undefined} aria-label={a.labels.en} value={s.value} onChange={(e) => set({ value: e.target.value })} />
                               )}
                             </td>
-                            <td style={{ minWidth: 200 }}>
-                              <select aria-label={`Source for ${a.labels.en}`} value={s.sourceDocId} onChange={(e) => set({ sourceDocId: e.target.value })}>
-                                <option value="">—</option>
-                                {p.documents.map((d) => <option key={d.documentId} value={d.documentId}>{d.title.nl || d.title.en}</option>)}
-                              </select>
-                            </td>
-                            <td><input type="checkbox" aria-label={`${a.labels.en} verified`} checked={s.verified} disabled={!s.value} onChange={(e) => set({ verified: e.target.checked })} /></td>
                           </tr>
                         );
                       })}
@@ -356,9 +330,9 @@ export default function ProductEditor({ params }: { params: Promise<{ id: string
                   {p.related.map((r) => (
                     <li key={r.productId} style={{ marginBottom: 8 }}>
                       {r.name} ·{" "}
-                      <select aria-label={`Relation type for ${r.name}`} disabled={!manage} value={r.type} onChange={(e) => saveRelated(p.related.map((x) => ({ productId: x.productId, type: x.productId === r.productId ? e.target.value : x.type })))} style={{ width: "auto", minHeight: 34 }}>
+                      <Select aria-label={`Relation type for ${r.name}`} disabled={!manage} value={r.type} onChange={(e) => saveRelated(p.related.map((x) => ({ productId: x.productId, type: x.productId === r.productId ? e.target.value : x.type })))} style={{ width: "auto", minHeight: 34 }}>
                         {Object.entries(RELATION_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-                      </select>{" "}
+                      </Select>{" "}
                       {manage ? <button className="btn btn-danger btn-sm" onClick={() => saveRelated(p.related.filter((x) => x.productId !== r.productId).map(({ productId, type }) => ({ productId, type })))}>Remove</button> : null}
                     </li>
                   ))}
@@ -371,37 +345,29 @@ export default function ProductEditor({ params }: { params: Promise<{ id: string
 
         <aside style={{ position: "sticky", top: 80 }}>
           <section className="card">
-            <h2>Verification</h2>
-            {p.needsVerification ? (
-              <Alert tone="warning">Not verified. The product cannot be published until a Product Manager has checked its name, category and data against the manufacturer's documentation.</Alert>
-            ) : <Alert tone="success">Verified. The product can be published.</Alert>}
-            {can("products.approve") ? (
-              p.needsVerification
-                ? <button className="btn btn-secondary" style={{ width: "100%" }} onClick={() => { if (confirm("Confirm the product data has been checked against manufacturer documentation?")) run(() => api(`/admin/products/${id}/verify`, { body: { verified: true } }), "Marked as verified"); }}>Mark as verified</button>
-                : <button className="btn btn-ghost" style={{ width: "100%" }} onClick={() => { if (confirm("Withdraw verification? The product goes offline in every language.")) run(() => api(`/admin/products/${id}/verify`, { body: { verified: false } }), "Verification withdrawn"); }}>Withdraw verification</button>
+            <h2>Status</h2>
+            <p style={{ margin: "0 0 12px" }}>
+              {p.isActive ? <span className="badge badge-success">Active</span> : <span className="badge badge-neutral">Inactive</span>}{" "}
+              <span className="small muted">{p.isActive ? (p.isCatalogueListed ? "Shown on the website." : "Shown in the list of equipment we repair.") : "Not shown on the website."}</span>
+            </p>
+            {manage ? (
+              p.isActive
+                ? <button className="btn btn-secondary" style={{ width: "100%" }} onClick={() => setActive(false)}>Deactivate</button>
+                : <button className="btn btn-success" style={{ width: "100%" }} onClick={() => setActive(true)}>Activate</button>
             ) : null}
           </section>
           <section className="card">
-            <h2>Publication</h2>
+            <h2>Languages</h2>
             {p.locales.map((l) => {
               const x = p.translations[l];
               return (
                 <div key={l} style={{ borderBottom: "1px solid var(--color-border)", padding: "10px 0" }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                     <strong>{LANG[l] ?? l}</strong>
-                    <StatusBadge status={x?.status} />
+                    <span className="small muted">{x ? `${x.completeness.percent}% complete` : "No text yet"}</span>
                   </div>
-                  {x ? (
-                    <>
-                      {x.completeness.missing.length ? <p className="small muted" style={{ margin: "6px 0" }}>Missing: {x.completeness.missing.map((m) => MISSING[m] ?? m).join(", ")}</p> : null}
-                      {x.isLive ? <p className="small" style={{ margin: "6px 0" }}><a href={x.path} target="_blank" rel="noopener">View on website ↗</a></p> : null}
-                      <div className="btn-row" style={{ marginTop: 6 }}>
-                        {x.status === "DRAFT" ? <button className="btn btn-secondary btn-sm" onClick={() => { setLocale(l); run(() => api(`/admin/products/${id}/translations/${l}/transition`, { body: { to: "IN_REVIEW" } }), "Submitted for review"); }}>Submit for review</button> : null}
-                        {can("products.publish") && ["DRAFT", "IN_REVIEW"].includes(x.status) ? <button className="btn btn-success btn-sm" disabled={p.needsVerification} onClick={() => run(() => api(`/admin/products/${id}/translations/${l}/transition`, { body: { to: "PUBLISHED" } }), `${LANG[l]} published`)}>Publish</button> : null}
-                        {can("products.publish") && ["PUBLISHED", "IN_REVIEW", "SCHEDULED"].includes(x.status) ? <button className="btn btn-secondary btn-sm" onClick={() => run(() => api(`/admin/products/${id}/translations/${l}/transition`, { body: { to: "DRAFT" } }), `${LANG[l]} back to draft`)}>{x.status === "PUBLISHED" ? "Unpublish" : "To draft"}</button> : null}
-                      </div>
-                    </>
-                  ) : <p className="small muted">No translation.</p>}
+                  {x?.completeness.missing.length ? <p className="small muted" style={{ margin: "6px 0" }}>Missing: {x.completeness.missing.map((m) => MISSING[m] ?? m).join(", ")}</p> : null}
+                  {x?.isLive ? <p className="small" style={{ margin: "6px 0" }}><a href={x.path} target="_blank" rel="noopener">View on website ↗</a></p> : null}
                 </div>
               );
             })}

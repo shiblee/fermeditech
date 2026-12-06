@@ -3,7 +3,7 @@ import { telHref, tr } from "@/lib/format";
 import { Icon } from "../Icon";
 import { Wordmark } from "./Brand";
 
-/** Shown to visitors while Settings → Features → Coming Soon is on. Signed-in staff see the real site. */
+/** Shown to visitors while Settings → Features → Coming Soon is on. Signed-in admins see the real site. */
 export function ComingSoon({ site }: { site: SiteData }) {
   const t = tr(site.strings);
   const { contact, texts, company } = site.settings;

@@ -1,4 +1,5 @@
-// Document library with versioning (spec §21): manuals, datasheets, certificates, brochures.
+// Product manuals (Admin → Product manuals) with versioning (spec §21): manuals, datasheets, brochures; certificates
+// are stored here too but managed in Admin → Certificates.
 import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../../core/db.js";
@@ -30,10 +31,12 @@ adminDocumentsRouter.get(
   "/",
   requirePermission("documents.view"),
   ah(async (req, res) => {
-    const { page, pageSize, q } = parseQuery(pagination.extend({ type: z.enum(DOC_TYPES).optional() }), req);
+    const { page, pageSize, q } = parseQuery(pagination.extend({ type: z.enum(DOC_TYPES).optional(), excludeType: z.enum(DOC_TYPES).optional() }), req);
     const type = typeof req.query.type === "string" ? (req.query.type as (typeof DOC_TYPES)[number]) : undefined;
+    // Certificates have their own admin section; Product manuals leaves them out with excludeType=CERTIFICATE.
+    const excludeType = typeof req.query.excludeType === "string" ? (req.query.excludeType as (typeof DOC_TYPES)[number]) : undefined;
     const where = {
-      ...(type ? { type } : {}),
+      ...(type ? { type } : excludeType ? { type: { not: excludeType } } : {}),
       ...(q ? { OR: [{ title: { path: ["nl"], string_contains: q } }, { title: { path: ["en"], string_contains: q } }] } : {}),
     };
     const [total, rows] = await Promise.all([

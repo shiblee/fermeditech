@@ -5,6 +5,7 @@ import { SiteFrame } from "../site/SiteFrame";
 import { Icon } from "../Icon";
 import { ProductCard } from "./ProductCard";
 import { CompareBar } from "./CompareToggle";
+import { AutoFilter } from "./AutoFilter";
 import { FilterToggle } from "./FilterToggle";
 
 export type SearchParams = Record<string, string | string[] | undefined>;
@@ -31,8 +32,9 @@ export async function CatalogueListing({ site, locale, categorySlug, searchParam
     available: one(searchParams.available),
     sort: one(searchParams.sort),
     ...Object.fromEntries(Object.entries(searchParams).filter(([k]) => /^spec_[a-z0-9_]+$/.test(k)).map(([k, v]) => [k, one(v)])),
-    page: one(searchParams.page),
-    pageSize: "12",
+    // No paging: the catalogue is small, so every matching product is shown on one page (48 is the API's maximum).
+    page: "1",
+    pageSize: "48",
   };
   const [listing, categories] = await Promise.all([getListing(locale, params), getCategories(locale)]);
   if (!listing) return null;
@@ -77,7 +79,6 @@ export async function CatalogueListing({ site, locale, categorySlug, searchParam
             </ol>
           </nav>
           <h1>{category?.name ?? t("catalogue.title")}</h1>
-          <p className="lead">{category?.description || t("catalogue.intro")}</p>
         </div>
       </div>
 
@@ -155,10 +156,10 @@ export async function CatalogueListing({ site, locale, categorySlug, searchParam
                   )}
                 </fieldset>
               ))}
-              <div className="filter-actions">
-                <button className="btn btn-primary btn-sm">{t("catalogue.applyFilters")}</button>
-                {hasFilters ? <a className="btn btn-secondary btn-sm" href={action}>{t("catalogue.clearFilters")}</a> : null}
-              </div>
+              <AutoFilter />
+              {/* Filters apply as soon as they change; the button is only for visitors without JavaScript. */}
+              <noscript><button className="btn btn-primary btn-sm">{t("catalogue.applyFilters")}</button></noscript>
+              {hasFilters ? <div className="filter-actions"><a className="btn btn-secondary btn-sm" href={action}>{t("catalogue.clearFilters")}</a></div> : null}
             </form>
           </aside>
 
@@ -174,7 +175,8 @@ export async function CatalogueListing({ site, locale, categorySlug, searchParam
                   <option value="name">{t("catalogue.sortName")}</option>
                   <option value="manufacturer">{t("catalogue.sortManufacturer")}</option>
                 </select>
-                <button className="btn btn-secondary btn-sm">{t("catalogue.applyFilters")}</button>
+                <AutoFilter />
+                <noscript><button className="btn btn-secondary btn-sm">{t("catalogue.applyFilters")}</button></noscript>
               </form>
               <div className="view-toggle" role="group" aria-label={`${t("catalogue.viewGrid")} / ${t("catalogue.viewList")}`}>
                 <a href={`${action}${qsFor({ view: undefined })}`} aria-current={view === "grid" ? "true" : undefined}>{t("catalogue.viewGrid")}</a>
@@ -202,13 +204,6 @@ export async function CatalogueListing({ site, locale, categorySlug, searchParam
               </ul>
             )}
 
-            {listing.pageCount > 1 ? (
-              <nav className="pager" aria-label={fmt(t("catalogue.page"), { p: listing.page, n: listing.pageCount })}>
-                {listing.page > 1 ? <a className="btn btn-secondary btn-sm" rel="prev" href={`${action}${qsFor({ page: String(listing.page - 1) })}`}>{t("catalogue.previous")}</a> : <span />}
-                <span>{fmt(t("catalogue.page"), { p: listing.page, n: listing.pageCount })}</span>
-                {listing.page < listing.pageCount ? <a className="btn btn-secondary btn-sm" rel="next" href={`${action}${qsFor({ page: String(listing.page + 1) })}`}>{t("catalogue.next")}</a> : <span />}
-              </nav>
-            ) : null}
           </section>
         </div>
       </div>

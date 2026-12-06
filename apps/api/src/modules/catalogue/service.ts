@@ -3,7 +3,6 @@ import { FLAT_SLUG_PATTERN } from "@fermeditech/shared";
 import { prisma, type Tx } from "../../core/db.js";
 import { sanitizeRichText } from "../../core/sanitize.js";
 import { publicUrl, signedUrl, variantUrls } from "../../core/storage.js";
-import { isLive } from "../pages/service.js";
 
 export const AVAILABILITY = ["IN_STOCK", "LIMITED_STOCK", "OUT_OF_STOCK", "ON_REQUEST", "RENTAL_ONLY", "COMING_SOON", "DISCONTINUED"] as const;
 export const DOC_TYPES = ["MANUAL", "DATASHEET", "CERTIFICATE", "BROCHURE", "OTHER"] as const;
@@ -19,21 +18,19 @@ export const productCoreInput = z.object({
   categoryId: z.uuid(),
   modelNumber: z.string().trim().max(80).nullable().default(null),
   sku: z.string().trim().max(60).nullable().default(null).transform((v) => v || null),
-  udiDi: z.string().trim().max(80).nullable().default(null).transform((v) => v || null),
   availability: z.enum(AVAILABILITY),
-  availabilityMode: z.enum(["MANUAL", "INVENTORY"]),
   isCatalogueListed: z.boolean(),
   saleEnabled: z.boolean(),
   rentalEnabled: z.boolean(),
   maintenanceEnabled: z.boolean(),
   isFeatured: z.boolean(),
-  sortOrder: z.number().int().min(0).max(100000),
-  lowStockThreshold: z.number().int().min(0).max(10000).nullable().default(null),
+  isActive: z.boolean(),
 });
 
 export const productTranslationInput = z.object({
   name: z.string().trim().min(1).max(160),
-  slug,
+  /** Managed by the server: empty keeps the current address, or makes one from the name. */
+  slug: slug.or(z.literal("")).default(""),
   shortDescription: z.string().trim().max(300).default(""),
   fullDescription: z.string().max(50_000).default(""),
   keyFeatures: z.array(z.string().trim().min(1).max(200)).max(20).default([]),
@@ -55,16 +52,12 @@ export const translationData = (t: z.infer<typeof productTranslationInput>) => (
   seo: t.seo,
 });
 
-/** Translation completeness: name, slug, short description, SEO title, SEO description, primary image. */
+/** Translation completeness: name, short description, primary image. (Slug and SEO are managed by the server.) */
 export function productCompleteness(t: { name: string; slug: string; shortDescription: string | null; seo: unknown } | undefined, hasImage: boolean) {
   if (!t) return { percent: 0, missing: ["translation"] };
-  const s = (t.seo ?? {}) as { title?: string; description?: string };
-  const checks: Record<string, boolean> = {
-    name: Boolean(t.name), slug: Boolean(t.slug), shortDescription: Boolean(t.shortDescription),
-    seoTitle: Boolean(s.title), seoDescription: Boolean(s.description), image: hasImage,
-  };
+  const checks: Record<string, boolean> = { name: Boolean(t.name), shortDescription: Boolean(t.shortDescription), image: hasImage };
   const missing = Object.entries(checks).filter(([, ok]) => !ok).map(([k]) => k);
-  return { percent: Math.round(((6 - missing.length) / 6) * 100), missing };
+  return { percent: Math.round(((3 - missing.length) / 3) * 100), missing };
 }
 
 export const productPath = (locale: string, slug: string) => `/${locale}/${locale === "nl" ? "producten" : "products"}/${slug}`;
@@ -87,27 +80,13 @@ export function mediaUrls(m: { storageKey: string; visibility: string; variants:
   };
 }
 
-/** Where a product may be shown publicly in `locale` (docs/05 §3, D6). */
-export function liveProductWhere(locale: string, now = new Date()) {
-  return {
-    deletedAt: null,
-    needsVerification: false,
-    isCatalogueListed: true,
-    translations: {
-      some: { locale, OR: [{ status: "PUBLISHED" as const }, { status: "SCHEDULED" as const, publishAt: { lte: now } }] },
-    },
-  };
+/** Where a product is shown publicly in `locale`: active, in the catalogue, and with a text in that language. */
+export function liveProductWhere(locale: string) {
+  return { isActive: true, isCatalogueListed: true, translations: { some: { locale } } };
 }
 
-/** Derives public availability from physical units when the product is in INVENTORY mode (spec §9). */
-export async function recomputeAvailability(productId: string, tx: Tx | typeof prisma = prisma) {
-  const p = await tx.product.findUnique({ where: { id: productId } });
-  if (!p || p.availabilityMode !== "INVENTORY") return;
-  const available = await tx.inventoryUnit.count({ where: { productId, condition: "AVAILABLE" } });
-  const threshold = p.lowStockThreshold ?? 2;
-  const availability = available === 0 ? (p.rentalEnabled || p.saleEnabled ? "OUT_OF_STOCK" : "ON_REQUEST") : available <= threshold ? "LIMITED_STOCK" : "IN_STOCK";
-  if (availability !== p.availability) await tx.product.update({ where: { id: productId }, data: { availability } });
-}
+/** Whether a loaded product is shown publicly (in the catalogue). */
+export const isProductLive = (p: { isActive: boolean; isCatalogueListed: boolean }) => p.isActive && p.isCatalogueListed;
 
 /** The current file of a document, as a public URL (or signed URL for private documents). */
 export function currentFile(doc: { visibility: string; versions: { isCurrent: boolean; version: number; media: { storageKey: string; mimeType: string; sizeBytes: number } }[] }) {
@@ -121,4 +100,3 @@ export function currentFile(doc: { visibility: string; versions: { isCurrent: bo
   };
 }
 
-export { isLive };

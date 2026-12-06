@@ -33,24 +33,17 @@ enum TranslationStatus {
 }
 
 enum UserType {
-  STAFF
-  CUSTOMER
-  MANUFACTURER // portal for equipment manufacturers; accounts are created by staff, never self-registered
+  ADMIN // admin panel; every admin has full access
+  MANUFACTURER // manufacturer area (/manufacturer); one sign-in account per manufacturer, set up by an admin
 }
 
 enum UnitEventType {
   RECEIVED // unit added to stock
-  ASSIGNED // handed to a customer
+  ASSIGNED // handed to someone through a unit assignment
   RETURNED // came back from a customer
   CONDITION_CHANGED // e.g. AVAILABLE → IN_MAINTENANCE
-  MOVED // warehouse transfer
-  NOTE // staff note
+  NOTE // admin note
   EXPECTED_RETURN_CHANGED
-}
-
-enum OrgMemberRole {
-  ORG_ADMIN
-  ORG_STAFF
 }
 
 enum Availability {
@@ -61,11 +54,6 @@ enum Availability {
   RENTAL_ONLY
   COMING_SOON
   DISCONTINUED
-}
-
-enum AvailabilityMode {
-  MANUAL
-  INVENTORY
 }
 
 enum ProductDocumentType {
@@ -83,9 +71,7 @@ enum Visibility {
 
 enum UnitCondition {
   AVAILABLE
-  RESERVED
-  RENTED
-  ASSIGNED // handed to a customer through a unit assignment (manufacturer module)
+  ASSIGNED // handed to a customer through a unit assignment
   IN_MAINTENANCE
   DAMAGED
   RETIRED
@@ -93,11 +79,7 @@ enum UnitCondition {
 
 enum StockMovementType {
   RECEIPT
-  TRANSFER
-  RESERVATION
   RELEASE
-  RENTAL_OUT
-  RENTAL_RETURN
   ASSIGN_OUT
   ASSIGN_RETURN
   SALE
@@ -105,36 +87,6 @@ enum StockMovementType {
   MAINTENANCE_OUT
   WRITE_OFF
   ADJUSTMENT
-}
-
-enum OwnershipType {
-  OWNED
-  RENTED
-  LEASED
-  LOANED
-}
-
-enum RegistrationStatus {
-  SUBMITTED
-  VERIFICATION_PENDING
-  CORRECTION_REQUESTED
-  APPROVED
-  REJECTED
-}
-
-enum DeviceOperationalStatus {
-  REGISTERED
-  ACTIVE
-  UNAVAILABLE
-  RETIRED
-  ARCHIVED
-}
-
-enum DeviceMaintenanceStatus {
-  OK
-  MAINTENANCE_DUE
-  UNDER_MAINTENANCE
-  UNDER_REPAIR
 }
 
 enum ServiceRequestType {
@@ -163,7 +115,6 @@ enum InquiryType {
   HOLIDAY
   TRAINING
   CONSULTATION
-  DEVICE_REGISTRATION
 }
 
 enum EmailStatus {
@@ -175,19 +126,7 @@ enum EmailStatus {
 }
 
 enum ConsentPurpose {
-  NECESSARY
-  PREFERENCES
-  ANALYTICS
-  MARKETING
-}
-
-enum PrivacyRequestType {
-  ACCESS
-  RECTIFICATION
-  ERASURE
-  RESTRICTION
-  PORTABILITY
-  OBJECTION
+  NECESSARY // e.g. the health-data consent of a holiday request
 }
 
 // ─────────────────── Identity & Access ───────────────────
@@ -197,8 +136,7 @@ model User {
   email            String    @unique @db.Citext
   passwordHash     String    @map("password_hash")
   type             UserType
-  firstName        String    @map("first_name")
-  lastName         String    @map("last_name")
+  name             String // full name, one field (Dutch names do not split reliably)
   phone            String?
   locale           String    @default("nl")
   emailVerifiedAt  DateTime? @map("email_verified_at")
@@ -208,21 +146,16 @@ model User {
   lockedUntil      DateTime? @map("locked_until")
   lastLoginAt      DateTime? @map("last_login_at")
   isActive         Boolean   @default(true) @map("is_active")
-  marketingOptIn   Boolean   @default(false) @map("marketing_opt_in")
   createdAt        DateTime  @default(now()) @map("created_at")
   updatedAt        DateTime  @updatedAt @map("updated_at")
   deletedAt        DateTime? @map("deleted_at")
+  manufacturerId   String?       @unique @map("manufacturer_id") @db.Uuid // MANUFACTURER accounts only
+  manufacturer     Manufacturer? @relation(fields: [manufacturerId], references: [id], onDelete: Cascade)
 
-  roles          UserRole[]
-  memberships    OrganizationUser[]
   sessions       Session[]
   technician     Technician?
   auditLogs      AuditLog[]
-  customer       Customer?
-  manufacturerId String?            @map("manufacturer_id") @db.Uuid // MANUFACTURER accounts only
-  manufacturer   Manufacturer?      @relation(fields: [manufacturerId], references: [id], onDelete: Restrict)
 
-  @@index([manufacturerId])
   @@map("users")
 }
 
@@ -246,161 +179,15 @@ model Session {
 model AuthToken {
   id        String    @id @default(uuid(7)) @db.Uuid
   userId    String    @map("user_id") @db.Uuid
-  purpose   String // EMAIL_VERIFY | PASSWORD_RESET | ORG_INVITE | EMAIL_CHANGE
+  purpose   String // PASSWORD_RESET | PASSWORD_RESET_CODE (manufacturers, 6 digits) | EMAIL_CHANGE
   tokenHash String    @unique @map("token_hash")
-  payload   Json? // EMAIL_CHANGE: { newEmail }
+  payload   Json? // EMAIL_CHANGE: { newEmail }; PASSWORD_RESET_CODE: { salt, attempts }
   expiresAt DateTime  @map("expires_at")
   usedAt    DateTime? @map("used_at")
   createdAt DateTime  @default(now()) @map("created_at")
 
   @@index([userId, purpose])
   @@map("auth_tokens")
-}
-
-model Role {
-  id          String           @id @default(uuid(7)) @db.Uuid
-  key         String           @unique // e.g. super_admin, service_technician
-  name        String
-  description String?
-  isSystem    Boolean          @default(false) @map("is_system")
-  requiresMfa Boolean          @default(true) @map("requires_mfa")
-  createdAt   DateTime         @default(now()) @map("created_at")
-  updatedAt   DateTime         @updatedAt @map("updated_at")
-  permissions RolePermission[]
-  users       UserRole[]
-
-  @@map("roles")
-}
-
-model Permission {
-  id     String           @id @default(uuid(7)) @db.Uuid
-  key    String           @unique // "<module>.<action>", e.g. products.publish
-  module String
-  action String
-  roles  RolePermission[]
-
-  @@map("permissions")
-}
-
-model RolePermission {
-  roleId       String     @map("role_id") @db.Uuid
-  permissionId String     @map("permission_id") @db.Uuid
-  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
-  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
-
-  @@id([roleId, permissionId])
-  @@map("role_permissions")
-}
-
-model UserRole {
-  userId String @map("user_id") @db.Uuid
-  roleId String @map("role_id") @db.Uuid
-  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
-  role   Role   @relation(fields: [roleId], references: [id], onDelete: Restrict)
-
-  @@id([userId, roleId])
-  @@map("user_roles")
-}
-
-model Organization {
-  id        String    @id @default(uuid(7)) @db.Uuid
-  name      String
-  type      String // HOSPITAL | CLINIC | NURSING_HOME | HOME_CARE | OTHER
-  kvkNumber String?   @map("kvk_number")
-  vatNumber String?   @map("vat_number")
-  email     String?
-  phone     String?
-  isActive  Boolean   @default(true) @map("is_active")
-  createdAt DateTime  @default(now()) @map("created_at")
-  updatedAt DateTime  @updatedAt @map("updated_at")
-  deletedAt DateTime? @map("deleted_at")
-
-  members     OrganizationUser[]
-  locations   OrganizationLocation[]
-  departments Department[]
-  customers   Customer[]
-  devices     Device[]
-
-  @@map("organizations")
-}
-
-model OrganizationUser {
-  organizationId String        @map("organization_id") @db.Uuid
-  userId         String        @map("user_id") @db.Uuid
-  role           OrgMemberRole
-  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  createdAt      DateTime      @default(now()) @map("created_at")
-
-  @@id([organizationId, userId])
-  @@map("organization_users")
-}
-
-model OrganizationLocation {
-  id             String       @id @default(uuid(7)) @db.Uuid
-  organizationId String       @map("organization_id") @db.Uuid
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  name           String
-  street         String
-  postalCode     String       @map("postal_code")
-  city           String
-  country        String       @default("NL") @db.Char(2)
-  createdAt      DateTime     @default(now()) @map("created_at")
-  updatedAt      DateTime     @updatedAt @map("updated_at")
-  departments    Department[]
-  devices        Device[]
-
-  @@map("organization_locations")
-}
-
-model Department {
-  id             String                @id @default(uuid(7)) @db.Uuid
-  organizationId String                @map("organization_id") @db.Uuid
-  locationId     String?               @map("location_id") @db.Uuid
-  organization   Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  location       OrganizationLocation? @relation(fields: [locationId], references: [id], onDelete: SetNull)
-  name           String
-  devices        Device[]
-
-  @@map("departments")
-}
-
-/// CRM customer record. A customer may be an individual (linked to a user)
-/// or belong to an organization. Deduplicated on normalized email.
-model Customer {
-  id              String        @id @default(uuid(7)) @db.Uuid
-  userId          String?       @unique @map("user_id") @db.Uuid
-  user            User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
-  organizationId  String?       @map("organization_id") @db.Uuid
-  organization    Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
-  name            String
-  email           String        @db.Citext
-  phone           String?
-  street          String?
-  postalCode      String?       @map("postal_code")
-  city            String?
-  country         String?       @db.Char(2)
-  preferredLocale String        @default("nl") @map("preferred_locale")
-  notes           String?
-  createdAt       DateTime      @default(now()) @map("created_at")
-  updatedAt       DateTime      @updatedAt @map("updated_at")
-  anonymizedAt    DateTime?     @map("anonymized_at")
-  /**
-   * Pseudonymous reference (CUS-2026-000042) shown to manufacturers instead of the name.
-   */
-  reference       String?       @unique
-
-  inquiries        Inquiry[]
-  unitAssignments  UnitAssignment[]
-  devices          Device[]
-  serviceRequests  ServiceRequest[]
-  quotations       Quotation[]
-  rentalBookings   RentalBooking[]
-  holidayRequests  HolidayRequest[]
-  trainingBookings TrainingBooking[]
-
-  @@unique([email])
-  @@map("customers")
 }
 
 model AuditLog {
@@ -593,19 +380,6 @@ model MenuItemTranslation {
   @@map("menu_item_translations")
 }
 
-model Announcement {
-  id           String    @id @default(uuid(7)) @db.Uuid
-  severity     String // INFO | WARNING | URGENT
-  startsAt     DateTime? @map("starts_at")
-  endsAt       DateTime? @map("ends_at")
-  isActive     Boolean   @default(true) @map("is_active")
-  translations Json // {nl:{text,linkLabel,linkUrl}, en:{…}}
-  createdAt    DateTime  @default(now()) @map("created_at")
-  updatedAt    DateTime  @updatedAt @map("updated_at")
-
-  @@map("announcements")
-}
-
 model Faq {
   id           String           @id @default(uuid(7)) @db.Uuid
   group        String // general, holiday, devices…
@@ -639,17 +413,6 @@ model Testimonial {
   createdAt    DateTime @default(now()) @map("created_at")
 
   @@map("testimonials")
-}
-
-model Partner {
-  id        String  @id @default(uuid(7)) @db.Uuid
-  name      String
-  logoId    String  @map("logo_id") @db.Uuid
-  url       String?
-  sortOrder Int     @default(0) @map("sort_order")
-  isVisible Boolean @default(true) @map("is_visible")
-
-  @@map("partners")
 }
 
 // ─────────────────────── Media & Documents ───────────────────────
@@ -730,33 +493,22 @@ model Manufacturer {
   id                String      @id @default(uuid(7)) @db.Uuid
   name              String      @unique
   slug              String      @unique
-  website           String?
   logoId            String?     @map("logo_id") @db.Uuid
-  description       Json? // {nl, en}
-  /**
-   * Activity e-mails go here and to every active manufacturer account.
-   */
-  notificationEmail String?     @map("notification_email") @db.Citext
-  notifyLocale      String      @default("en") @map("notify_locale")
-  weeklyDigest      Boolean     @default(true) @map("weekly_digest")
-  lastDigestAt      DateTime?   @map("last_digest_at")
+  isActive          Boolean     @default(true) @map("is_active") // inactive manufacturers are hidden on the website and in new-product choices
+  // Our manufacturers are our partners (D50): their logos appear in the website's partner logo strip.
+  showLogo          Boolean     @default(false) @map("show_logo") // logos are shown in alphabetical order
   createdAt         DateTime    @default(now()) @map("created_at")
   updatedAt         DateTime    @updatedAt @map("updated_at")
   products          Product[]
-  users             User[]
-  unitEvents        UnitEvent[]
+  user              User? // sign-in account for the manufacturer area
 
   @@map("manufacturers")
 }
 
 model Category {
   id           String                @id @default(uuid(7)) @db.Uuid
-  parentId     String?               @map("parent_id") @db.Uuid
-  parent       Category?             @relation("CategoryTree", fields: [parentId], references: [id])
-  children     Category[]            @relation("CategoryTree")
   imageId      String?               @map("image_id") @db.Uuid
-  sortOrder    Int                   @default(0) @map("sort_order")
-  isVisible    Boolean               @default(true) @map("is_visible")
+  isActive     Boolean               @default(true) @map("is_active") // inactive categories are hidden on the website
   createdAt    DateTime              @default(now()) @map("created_at")
   updatedAt    DateTime              @updatedAt @map("updated_at")
   translations CategoryTranslation[]
@@ -772,7 +524,6 @@ model CategoryTranslation {
   locale      String
   name        String
   slug        String
-  description String?
   seo         Json?
 
   @@unique([categoryId, locale])
@@ -789,20 +540,15 @@ model Product {
   category           Category         @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   modelNumber        String?          @map("model_number")
   sku                String?          @unique
-  udiDi              String?          @map("udi_di") // UDI device identifier, where applicable
   availability       Availability     @default(ON_REQUEST)
-  availabilityMode   AvailabilityMode @default(MANUAL) @map("availability_mode")
   isCatalogueListed  Boolean          @default(true) @map("is_catalogue_listed") // false = repair-only supported equipment
   saleEnabled        Boolean          @default(false) @map("sale_enabled")
   rentalEnabled      Boolean          @default(false) @map("rental_enabled")
   maintenanceEnabled Boolean          @default(true) @map("maintenance_enabled")
   isFeatured         Boolean          @default(false) @map("is_featured")
-  needsVerification  Boolean          @default(true) @map("needs_verification")
-  sortOrder          Int              @default(0) @map("sort_order")
-  lowStockThreshold  Int?             @map("low_stock_threshold")
+  isActive           Boolean          @default(false) @map("is_active") // shown on the website only when active
   createdAt          DateTime         @default(now()) @map("created_at")
   updatedAt          DateTime         @updatedAt @map("updated_at")
-  deletedAt          DateTime?        @map("deleted_at")
 
   translations   ProductTranslation[]
   images         ProductImage[]
@@ -811,7 +557,6 @@ model Product {
   relatedFrom    ProductRelationship[]   @relation("RelFrom")
   relatedTo      ProductRelationship[]   @relation("RelTo")
   inventoryUnits InventoryUnit[]
-  devices        Device[]
 
   @@index([categoryId, availability])
   @@index([manufacturerId])
@@ -832,9 +577,6 @@ model ProductTranslation {
   safetyInfo        String?           @map("safety_info")
   warrantyInfo      String?           @map("warranty_info")
   seo               Json?
-  status            PublicationStatus @default(DRAFT)
-  translationStatus TranslationStatus @default(DRAFT) @map("translation_status")
-  publishAt         DateTime?         @map("publish_at")
   updatedBy         String?           @map("updated_by") @db.Uuid
   createdAt         DateTime          @default(now()) @map("created_at")
   updatedAt         DateTime          @updatedAt @map("updated_at")
@@ -870,12 +612,11 @@ model ProductDocument {
 /// Specification definitions (labels translated, values language-neutral).
 model ProductAttribute {
   id           String                  @id @default(uuid(7)) @db.Uuid
-  key          String                  @unique // weight, battery_wh, flow_continuous…
+  key          String                  @unique // weight, battery_wh, flow_continuous… made by the server from the English label; not shown in the admin
   dataType     String                  @map("data_type") // NUMBER | TEXT | BOOLEAN | ENUM
   unit         String? // kg, Wh, L/min, dB(A), W
   isFilterable Boolean                 @default(false) @map("is_filterable")
   group        String                  @default("general") // dimensions, power, oxygen, battery
-  sortOrder    Int                     @default(0) @map("sort_order")
   labels       Json // {nl, en}
   values       ProductAttributeValue[]
 
@@ -890,9 +631,6 @@ model ProductAttributeValue {
   valueNumber Decimal?         @map("value_number") @db.Decimal(12, 3)
   valueText   String?          @map("value_text")
   valueBool   Boolean?         @map("value_bool")
-  sourceDocId String?          @map("source_doc_id") @db.Uuid // manufacturer document the value was verified against
-  verifiedBy  String?          @map("verified_by") @db.Uuid
-  verifiedAt  DateTime?        @map("verified_at")
 
   @@id([productId, attributeId])
   @@index([attributeId, valueNumber])
@@ -912,31 +650,18 @@ model ProductRelationship {
 
 // ───────────────────── Inventory (physical units) ─────────────────────
 
-model Warehouse {
-  id       String          @id @default(uuid(7)) @db.Uuid
-  name     String
-  address  String?
-  isActive Boolean         @default(true) @map("is_active")
-  units    InventoryUnit[]
-
-  @@map("warehouses")
-}
-
 /// A company-owned physical unit used for sale or rental stock.
 model InventoryUnit {
   id           String                 @id @default(uuid(7)) @db.Uuid
   productId    String                 @map("product_id") @db.Uuid
   product      Product                @relation(fields: [productId], references: [id], onDelete: Restrict)
-  warehouseId  String?                @map("warehouse_id") @db.Uuid
-  warehouse    Warehouse?             @relation(fields: [warehouseId], references: [id])
   serialNumber String                 @map("serial_number")
   condition    UnitCondition          @default(AVAILABLE)
-  purpose      String                 @default("RENTAL") // RENTAL | SALE | LOAN | SPARE
+  purpose      String                 @default("LOAN") // SALE | LOAN | SPARE
   notes        String?
   createdAt    DateTime               @default(now()) @map("created_at")
   updatedAt    DateTime               @updatedAt @map("updated_at")
   movements    StockMovement[]
-  reservations EquipmentReservation[]
   assignments  UnitAssignment[]
   events       UnitEvent[]
 
@@ -950,135 +675,12 @@ model StockMovement {
   unitId          String            @map("unit_id") @db.Uuid
   unit            InventoryUnit     @relation(fields: [unitId], references: [id], onDelete: Restrict)
   type            StockMovementType
-  fromWarehouseId String?           @map("from_warehouse_id") @db.Uuid
-  toWarehouseId   String?           @map("to_warehouse_id") @db.Uuid
   reference       String? // booking/service reference
   actorId         String?           @map("actor_id") @db.Uuid
   createdAt       DateTime          @default(now()) @map("created_at")
 
   @@index([unitId, createdAt])
   @@map("stock_movements")
-}
-
-/// Overlap prevention: migration adds
-///   EXCLUDE USING gist (unit_id WITH =, tstzrange(starts_at, ends_at, '[)') WITH &&)
-///   WHERE (released_at IS NULL)
-model EquipmentReservation {
-  id         String        @id @default(uuid(7)) @db.Uuid
-  unitId     String        @map("unit_id") @db.Uuid
-  unit       InventoryUnit @relation(fields: [unitId], references: [id], onDelete: Restrict)
-  startsAt   DateTime      @map("starts_at")
-  endsAt     DateTime      @map("ends_at")
-  sourceType String        @map("source_type") // RENTAL | HOLIDAY | SERVICE_REPLACEMENT
-  sourceId   String        @map("source_id") @db.Uuid
-  releasedAt DateTime?     @map("released_at")
-  createdAt  DateTime      @default(now()) @map("created_at")
-
-  @@index([unitId, startsAt])
-  @@map("equipment_reservations")
-}
-
-// ───────────────────────── Customer devices ─────────────────────────
-
-model Device {
-  id                        String                  @id @default(uuid(7)) @db.Uuid
-  customerId                String                  @map("customer_id") @db.Uuid
-  customer                  Customer                @relation(fields: [customerId], references: [id], onDelete: Restrict)
-  organizationId            String?                 @map("organization_id") @db.Uuid
-  organization              Organization?           @relation(fields: [organizationId], references: [id])
-  locationId                String?                 @map("location_id") @db.Uuid
-  location                  OrganizationLocation?   @relation(fields: [locationId], references: [id])
-  departmentId              String?                 @map("department_id") @db.Uuid
-  department                Department?             @relation(fields: [departmentId], references: [id])
-  productId                 String?                 @map("product_id") @db.Uuid // null when the model is not in the catalogue
-  product                   Product?                @relation(fields: [productId], references: [id])
-  manufacturerName          String                  @map("manufacturer_name")
-  modelName                 String                  @map("model_name")
-  serialNumber              String                  @map("serial_number")
-  serialNormalized          String                  @map("serial_normalized") // upper-case, no spaces/dashes
-  udi                       String?
-  assetReference            String?                 @map("asset_reference")
-  ownershipType             OwnershipType           @map("ownership_type")
-  supplier                  String?
-  purchaseDate              DateTime?               @map("purchase_date") @db.Date
-  installationDate          DateTime?               @map("installation_date") @db.Date
-  warrantyUntil             DateTime?               @map("warranty_until") @db.Date
-  lastMaintenanceAt         DateTime?               @map("last_maintenance_at") @db.Date
-  nextMaintenanceAt         DateTime?               @map("next_maintenance_at") @db.Date
-  registrationStatus        RegistrationStatus      @default(SUBMITTED) @map("registration_status")
-  operationalStatus         DeviceOperationalStatus @default(REGISTERED) @map("operational_status")
-  maintenanceStatus         DeviceMaintenanceStatus @default(OK) @map("maintenance_status")
-  condition                 String?
-  qrToken                   String?                 @unique @map("qr_token") // random, issued on approval
-  qrIssuedAt                DateTime?               @map("qr_issued_at")
-  reference                 String?                 @unique // DEV-2026-000012
-  customerNotes             String?                 @map("customer_notes")
-  maintenanceIntervalMonths Int?                    @map("maintenance_interval_months")
-  assignedTechnicianId      String?                 @map("assigned_technician_id") @db.Uuid
-  createdAt                 DateTime                @default(now()) @map("created_at")
-  updatedAt                 DateTime                @updatedAt @map("updated_at")
-  archivedAt                DateTime?               @map("archived_at")
-
-  statusHistory    DeviceStatusHistory[]
-  ownershipHistory DeviceOwnershipHistory[]
-  serviceRequests  ServiceRequest[]
-  schedules        MaintenanceSchedule[]
-
-  @@unique([manufacturerName, serialNormalized]) // duplicate serial protection per manufacturer
-  @@index([customerId])
-  @@index([organizationId])
-  @@index([nextMaintenanceAt])
-  @@map("devices")
-}
-
-model DeviceStatusHistory {
-  id        String   @id @default(uuid(7)) @db.Uuid
-  deviceId  String   @map("device_id") @db.Uuid
-  device    Device   @relation(fields: [deviceId], references: [id], onDelete: Cascade)
-  field     String // registration | operational | maintenance
-  fromValue String?  @map("from_value")
-  toValue   String   @map("to_value")
-  note      String?
-  actorId   String?  @map("actor_id") @db.Uuid
-  createdAt DateTime @default(now()) @map("created_at")
-
-  @@index([deviceId, createdAt])
-  @@map("device_status_history")
-}
-
-model DeviceOwnershipHistory {
-  id             String   @id @default(uuid(7)) @db.Uuid
-  deviceId       String   @map("device_id") @db.Uuid
-  device         Device   @relation(fields: [deviceId], references: [id], onDelete: Cascade)
-  fromCustomerId String?  @map("from_customer_id") @db.Uuid
-  toCustomerId   String   @map("to_customer_id") @db.Uuid
-  reason         String?
-  actorId        String?  @map("actor_id") @db.Uuid
-  createdAt      DateTime @default(now()) @map("created_at")
-
-  @@map("device_ownership_history")
-}
-
-model MaintenanceSchedule {
-  id             String    @id @default(uuid(7)) @db.Uuid
-  deviceId       String    @map("device_id") @db.Uuid
-  device         Device    @relation(fields: [deviceId], references: [id], onDelete: Cascade)
-  kind           String // MAINTENANCE | INSPECTION | WARRANTY_EXPIRY | DOCUMENT_EXPIRY
-  dueAt          DateTime  @map("due_at") @db.Date
-  intervalMonths Int?      @map("interval_months")
-  completedAt    DateTime? @map("completed_at")
-
-  @@index([dueAt, completedAt])
-  @@map("maintenance_schedules")
-}
-
-/// Idempotency for reminder jobs: one row per (subject, kind, due date, offset).
-model ReminderDispatch {
-  id        String   @id @default(uuid(7)) @db.Uuid
-  dedupeKey String   @unique @map("dedupe_key")
-  createdAt DateTime @default(now()) @map("created_at")
-
-  @@map("reminder_dispatches")
 }
 
 // ───────────────────────── Services ─────────────────────────
@@ -1101,10 +703,9 @@ model ServiceRequest {
   type                ServiceRequestType
   status              String // validated against packages/shared/workflows
   priority            Priority           @default(NORMAL)
-  customerId          String             @map("customer_id") @db.Uuid
-  customer            Customer           @relation(fields: [customerId], references: [id], onDelete: Restrict)
-  deviceId            String?            @map("device_id") @db.Uuid
-  device              Device?            @relation(fields: [deviceId], references: [id])
+  contactName         String              @map("contact_name")
+  contactEmail        String              @map("contact_email") @db.Citext
+  contactPhone        String?             @map("contact_phone")
   inquiryId           String?            @unique @map("inquiry_id") @db.Uuid
   manufacturerName    String?            @map("manufacturer_name")
   modelName           String?            @map("model_name")
@@ -1132,7 +733,7 @@ model ServiceRequest {
   reports       ServiceReport[]
 
   @@index([type, status, priority])
-  @@index([customerId])
+  @@index([contactEmail])
   @@map("service_requests")
 }
 
@@ -1187,131 +788,6 @@ model ServiceReport {
   @@map("service_reports")
 }
 
-// ─────────────────────── Sales & Rental ───────────────────────
-
-model Quotation {
-  id            String          @id @default(uuid(7)) @db.Uuid
-  reference     String          @unique // QUO-2026-000012
-  customerId    String          @map("customer_id") @db.Uuid
-  customer      Customer        @relation(fields: [customerId], references: [id], onDelete: Restrict)
-  sourceType    String          @map("source_type") // SALES | RENTAL | SERVICE | HOLIDAY | TRAINING | CONSULTATION
-  sourceId      String?         @map("source_id") @db.Uuid
-  status        String // DRAFT → PENDING_APPROVAL → SENT → ACCEPTED | DECLINED | EXPIRED
-  currency      String          @default("EUR") @db.Char(3)
-  validUntil    DateTime        @map("valid_until") @db.Date
-  subtotalCents Int             @map("subtotal_cents")
-  discountCents Int             @default(0) @map("discount_cents")
-  vatCents      Int             @map("vat_cents")
-  totalCents    Int             @map("total_cents")
-  approvedBy    String?         @map("approved_by") @db.Uuid
-  pdfMediaId    String?         @map("pdf_media_id") @db.Uuid
-  pdfKey        String?         @map("pdf_key") // private storage key of the PDF frozen when sent
-  version       Int             @default(1)
-  parentId      String?         @map("parent_id") @db.Uuid // previous version when revised
-  title         String          @default("")
-  introText     String?         @map("intro_text")
-  internalNote  String?         @map("internal_note")
-  publicToken   String?         @unique @map("public_token") // link for customers without a portal account
-  createdBy     String?         @map("created_by") @db.Uuid
-  sentAt        DateTime?       @map("sent_at")
-  decidedAt     DateTime?       @map("decided_at")
-  decisionName  String?         @map("decision_name") // who accepted/declined (typed name)
-  decisionNote  String?         @map("decision_note")
-  locale        String          @default("nl")
-  createdAt     DateTime        @default(now()) @map("created_at")
-  updatedAt     DateTime        @updatedAt @map("updated_at")
-  items         QuotationItem[]
-
-  @@index([customerId])
-  @@index([status, validUntil])
-  @@index([sourceType, sourceId])
-  @@map("quotations")
-}
-
-model QuotationItem {
-  id             String    @id @default(uuid(7)) @db.Uuid
-  quotationId    String    @map("quotation_id") @db.Uuid
-  quotation      Quotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
-  productId      String?   @map("product_id") @db.Uuid
-  description    String
-  quantity       Int
-  unitPriceCents Int       @map("unit_price_cents")
-  vatRateBp      Int       @map("vat_rate_bp") // basis points, e.g. 2100 = 21 %
-  unit           String    @default("PIECE") // PIECE | HOUR | DAY | WEEK | MONTH
-  discountBp     Int       @default(0) @map("discount_bp")
-  sortOrder      Int       @default(0) @map("sort_order")
-
-  @@map("quotation_items")
-}
-
-model RentalBooking {
-  id               String                @id @default(uuid(7)) @db.Uuid
-  reference        String                @unique // RNT-2026-000034
-  customerId       String                @map("customer_id") @db.Uuid
-  customer         Customer              @relation(fields: [customerId], references: [id], onDelete: Restrict)
-  inquiryId        String?               @unique @map("inquiry_id") @db.Uuid
-  status           String // REQUESTED → QUOTED → CONFIRMED → OUT → RETURNED → INSPECTED → CLOSED | CANCELLED
-  startsAt         DateTime              @map("starts_at")
-  endsAt           DateTime              @map("ends_at")
-  depositCents     Int?                  @map("deposit_cents")
-  deliveryAddress  Json?                 @map("delivery_address")
-  agreementMediaId String?               @map("agreement_media_id") @db.Uuid
-  deliveryMethod   String                @default("DELIVERY") @map("delivery_method") // DELIVERY | PICKUP
-  customerNotes    String?               @map("customer_notes")
-  internalNotes    String?               @map("internal_notes")
-  locale           String                @default("nl")
-  source           String                @default("website") // website | portal | staff
-  createdAt        DateTime              @default(now()) @map("created_at")
-  updatedAt        DateTime              @updatedAt @map("updated_at")
-  items            RentalItem[]
-  returns          RentalReturn[]
-  history          RentalStatusHistory[]
-
-  @@index([status, startsAt])
-  @@index([customerId])
-  @@map("rental_bookings")
-}
-
-model RentalStatusHistory {
-  id         String        @id @default(uuid(7)) @db.Uuid
-  bookingId  String        @map("booking_id") @db.Uuid
-  booking    RentalBooking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
-  fromStatus String?       @map("from_status")
-  toStatus   String        @map("to_status")
-  note       String?
-  isInternal Boolean       @default(true) @map("is_internal")
-  actorId    String?       @map("actor_id") @db.Uuid
-  createdAt  DateTime      @default(now()) @map("created_at")
-
-  @@index([bookingId, createdAt])
-  @@map("rental_status_history")
-}
-
-model RentalItem {
-  id         String        @id @default(uuid(7)) @db.Uuid
-  bookingId  String        @map("booking_id") @db.Uuid
-  booking    RentalBooking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
-  productId  String        @map("product_id") @db.Uuid
-  unitId     String?       @map("unit_id") @db.Uuid // allocated unit (reservation row holds the time range)
-  rateCents  Int?          @map("rate_cents")
-  ratePeriod String?       @map("rate_period") // DAY | WEEK | MONTH
-
-  @@map("rental_items")
-}
-
-model RentalReturn {
-  id          String        @id @default(uuid(7)) @db.Uuid
-  bookingId   String        @map("booking_id") @db.Uuid
-  booking     RentalBooking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
-  unitId      String        @map("unit_id") @db.Uuid
-  returnedAt  DateTime      @map("returned_at")
-  inspection  Json?
-  damage      String?
-  inspectedBy String?       @map("inspected_by") @db.Uuid
-
-  @@map("rental_returns")
-}
-
 // ───────────────────────── Holiday oxygen ─────────────────────────
 
 model ServiceDestination {
@@ -1330,11 +806,12 @@ model ServiceDestination {
 model HolidayRequest {
   id                  String                 @id @default(uuid(7)) @db.Uuid
   reference           String                 @unique // HOL-2026-000078
-  customerId          String                 @map("customer_id") @db.Uuid
-  customer            Customer               @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  contactName         String              @map("contact_name")
+  contactEmail        String              @map("contact_email") @db.Citext
+  contactPhone        String?             @map("contact_phone")
   inquiryId           String?                @unique @map("inquiry_id") @db.Uuid
   status              String
-  destinationCountry  String                 @map("destination_country") @db.Char(2)
+  destinationCountry  String?                @map("destination_country") @db.Char(2) // not asked on the website form any more
   destinationCity     String                 @map("destination_city")
   destinationAddress  Json                   @map("destination_address")
   accommodationType   String?                @map("accommodation_type")
@@ -1356,11 +833,10 @@ model HolidayRequest {
   createdAt           DateTime               @default(now()) @map("created_at")
   updatedAt           DateTime               @updatedAt @map("updated_at")
   schedules           DeliverySchedule[]
-  documents           TravelDocument[]
   history             HolidayStatusHistory[]
 
   @@index([status, travelFrom])
-  @@index([customerId])
+  @@index([contactEmail])
   @@map("holiday_requests")
 }
 
@@ -1392,144 +868,7 @@ model DeliverySchedule {
   @@map("delivery_schedules")
 }
 
-model TravelDocument {
-  id        String         @id @default(uuid(7)) @db.Uuid
-  requestId String         @map("request_id") @db.Uuid
-  request   HolidayRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
-  kind      String // FIT_TO_FLY | CUSTOMS_DECLARATION | EQUIPMENT_ID | OTHER
-  mediaId   String?        @map("media_id") @db.Uuid // uploaded file (always PRIVATE)
-  fileKey   String?        @map("file_key") // generated file in private storage
-  locale    String         @default("en")
-  generated Boolean        @default(false) // true = generated customs doc from verified device data
-  createdBy String?        @map("created_by") @db.Uuid
-  createdAt DateTime       @default(now()) @map("created_at")
-
-  @@map("travel_documents")
-}
-
 // ───────────────────────── Training ─────────────────────────
-
-model TrainingCourse {
-  id                        String                @id @default(uuid(7)) @db.Uuid
-  category                  String
-  durationMins              Int?                  @map("duration_mins")
-  format                    String // ON_SITE | CLASSROOM | ONLINE
-  isPublished               Boolean               @default(false) @map("is_published")
-  priceCents                Int?                  @map("price_cents") // per participant, excl. VAT; null = on request (Q9)
-  vatRateBp                 Int                   @default(2100) @map("vat_rate_bp")
-  certificateValidityMonths Int?                  @map("certificate_validity_months")
-  onSiteAvailable           Boolean               @default(true) @map("on_site_available") // can be booked at the customer's location
-  sortOrder                 Int                   @default(0) @map("sort_order")
-  createdAt                 DateTime              @default(now()) @map("created_at")
-  updatedAt                 DateTime              @updatedAt @map("updated_at")
-  translations              TrainingTranslation[]
-  sessions                  TrainingSession[]
-
-  @@map("training_courses")
-}
-
-model TrainingTranslation {
-  id              String         @id @default(uuid(7)) @db.Uuid
-  courseId        String         @map("course_id") @db.Uuid
-  course          TrainingCourse @relation(fields: [courseId], references: [id], onDelete: Cascade)
-  locale          String
-  title           String
-  slug            String
-  description     String?
-  objectives      Json?
-  audience        String?
-  certificateText String?        @map("certificate_text")
-  seo             Json?
-
-  @@unique([courseId, locale])
-  @@unique([locale, slug])
-  @@map("training_translations")
-}
-
-model Trainer {
-  id       String            @id @default(uuid(7)) @db.Uuid
-  name     String
-  bio      Json?
-  isActive Boolean           @default(true) @map("is_active")
-  sessions TrainingSession[]
-
-  @@map("trainers")
-}
-
-model TrainingSession {
-  id        String            @id @default(uuid(7)) @db.Uuid
-  courseId  String            @map("course_id") @db.Uuid
-  course    TrainingCourse    @relation(fields: [courseId], references: [id], onDelete: Restrict)
-  trainerId String?           @map("trainer_id") @db.Uuid
-  trainer   Trainer?          @relation(fields: [trainerId], references: [id])
-  startsAt  DateTime          @map("starts_at")
-  endsAt    DateTime          @map("ends_at")
-  location  String?
-  capacity  Int?
-  language  String            @default("nl")
-  status    String            @default("SCHEDULED") // SCHEDULED | CANCELLED | COMPLETED
-  isPrivate Boolean           @default(false) @map("is_private") // on-site session for one customer, not listed publicly
-  notes     String?
-  bookings  TrainingBooking[]
-
-  @@index([courseId, startsAt])
-  @@map("training_sessions")
-}
-
-model TrainingBooking {
-  id               String           @id @default(uuid(7)) @db.Uuid
-  reference        String           @unique
-  customerId       String           @map("customer_id") @db.Uuid
-  customer         Customer         @relation(fields: [customerId], references: [id], onDelete: Restrict)
-  sessionId        String?          @map("session_id") @db.Uuid
-  session          TrainingSession? @relation(fields: [sessionId], references: [id])
-  courseId         String?          @map("course_id") @db.Uuid // on-site requests without a session yet
-  status           String // REQUESTED | WAITLISTED | CONFIRMED | COMPLETED | CANCELLED
-  kind             String           @default("SESSION") // SESSION | ON_SITE
-  organizationName String?          @map("organization_name")
-  preferredDates   String?          @map("preferred_dates")
-  notes            String?
-  locale           String           @default("nl")
-  privacyAckAt     DateTime?        @map("privacy_ack_at")
-  participants     Participant[]
-  createdAt        DateTime         @default(now()) @map("created_at")
-  updatedAt        DateTime         @default(now()) @updatedAt @map("updated_at")
-
-  @@index([sessionId, status])
-  @@index([customerId])
-  @@map("training_bookings")
-}
-
-model Participant {
-  id          String               @id @default(uuid(7)) @db.Uuid
-  bookingId   String               @map("booking_id") @db.Uuid
-  booking     TrainingBooking      @relation(fields: [bookingId], references: [id], onDelete: Cascade)
-  name        String
-  email       String?
-  role        String? // job title / function
-  attendedAt  DateTime?            @map("attended_at")
-  result      String? // assessor note
-  passedAt    DateTime?            @map("passed_at") // practical test passed
-  certificate TrainingCertificate?
-
-  @@map("participants")
-}
-
-model TrainingCertificate {
-  id            String      @id @default(uuid(7)) @db.Uuid
-  participantId String      @unique @map("participant_id") @db.Uuid
-  participant   Participant @relation(fields: [participantId], references: [id], onDelete: Restrict)
-  number        String      @unique
-  approvedBy    String      @map("approved_by") @db.Uuid // issued only after completion + approval
-  issuedAt      DateTime    @default(now()) @map("issued_at")
-  validUntil    DateTime?   @map("valid_until")
-  verifyToken   String      @unique @map("verify_token") // public verification link /c/<token>
-  fileKey       String?     @map("file_key")
-  revokedAt     DateTime?   @map("revoked_at")
-  mediaId       String?     @map("media_id") @db.Uuid
-
-  @@map("training_certificates")
-}
 
 // ───────────────────────── CRM ─────────────────────────
 
@@ -1538,10 +877,12 @@ model Inquiry {
   reference    String              @unique // INQ-2026-000456
   type         InquiryType
   source       String // page key / form id
-  status       String // NEW → IN_PROGRESS → AWAITING_CUSTOMER → RESOLVED → CLOSED
+  status       String // NEW | RESOLVED | CLOSED | SPAM | INVALID (set by an admin)
   priority     Priority            @default(NORMAL)
-  customerId   String              @map("customer_id") @db.Uuid
-  customer     Customer            @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  contactName         String              @map("contact_name")
+  contactEmail        String              @map("contact_email") @db.Citext
+  contactPhone        String?             @map("contact_phone")
+  contactAddress      Json?               @map("contact_address") // { street, postalCode, city, country }
   assignedTo   String?             @map("assigned_to") @db.Uuid
   subject      String?
   message      String?
@@ -1588,7 +929,7 @@ model InquiryAttachment {
 
 /// Per-type, per-year counters for human-readable references.
 model ReferenceCounter {
-  prefix String // SRV, BRK, HOL, RNT, QUO, INQ, TRN, DEV
+  prefix String // SRV, BRK, HOL, INQ, ASG
   year   Int
   value  Int
 
@@ -1596,57 +937,11 @@ model ReferenceCounter {
   @@map("reference_counters")
 }
 
-// ─────────────────────── Blog / Knowledge ───────────────────────
-
-model BlogPost {
-  id                    String            @id @default(uuid(7)) @db.Uuid
-  authorId              String?           @map("author_id") @db.Uuid
-  categoryKey           String            @map("category_key")
-  featuredImageId       String?           @map("featured_image_id") @db.Uuid
-  requiresMedicalReview Boolean           @default(false) @map("requires_medical_review")
-  isFeatured            Boolean           @default(false) @map("is_featured")
-  tags                  String[]          @default([])
-  createdAt             DateTime          @default(now()) @map("created_at")
-  updatedAt             DateTime          @updatedAt @map("updated_at")
-  deletedAt             DateTime?         @map("deleted_at")
-  translations          BlogTranslation[]
-
-  @@map("blog_posts")
-}
-
-model BlogTranslation {
-  id               String            @id @default(uuid(7)) @db.Uuid
-  postId           String            @map("post_id") @db.Uuid
-  post             BlogPost          @relation(fields: [postId], references: [id], onDelete: Cascade)
-  locale           String
-  title            String
-  slug             String
-  excerpt          String?
-  body             String // sanitized rich text
-  sources          Json? // references for medical/regulatory articles
-  reviewedBy       String?           @map("reviewed_by") @db.Uuid
-  reviewedAt       DateTime?         @map("reviewed_at")
-  status           PublicationStatus @default(DRAFT)
-  publishAt        DateTime?         @map("publish_at")
-  publishedAt      DateTime?         @map("published_at") // first publication (shown as the article date)
-  contentChangedAt DateTime          @default(now()) @map("content_changed_at") // a review older than this is stale
-  aiGeneratedAt    DateTime?         @map("ai_generated_at")
-  updatedBy        String?           @map("updated_by") @db.Uuid
-  seo              Json?
-  createdAt        DateTime          @default(now()) @map("created_at")
-  updatedAt        DateTime          @default(now()) @updatedAt @map("updated_at")
-
-  @@unique([postId, locale])
-  @@unique([locale, slug])
-  @@index([locale, status, publishAt])
-  @@map("blog_translations")
-}
-
 // ─────────────────────── Communication ───────────────────────
 
 model EmailTemplate {
   id           String                     @id @default(uuid(7)) @db.Uuid
-  key          String                     @unique // inquiry.ack, device.approved, maintenance.reminder…
+  key          String                     @unique // service.received, quotation.sent, auth.password_reset…
   variables    Json // allow-list of variable names
   translations EmailTemplateTranslation[]
 
@@ -1690,18 +985,6 @@ model EmailLog {
   @@map("email_logs")
 }
 
-model Notification {
-  id        String    @id @default(uuid(7)) @db.Uuid
-  userId    String    @map("user_id") @db.Uuid
-  kind      String
-  payload   Json
-  readAt    DateTime? @map("read_at")
-  createdAt DateTime  @default(now()) @map("created_at")
-
-  @@index([userId, readAt])
-  @@map("notifications")
-}
-
 // ─────────────────────── Privacy & SEO ───────────────────────
 
 model ConsentRecord {
@@ -1714,31 +997,6 @@ model ConsentRecord {
 
   @@index([subjectKey, purpose, createdAt])
   @@map("consent_records")
-}
-
-model PrivacyRequest {
-  id              String             @id @default(uuid(7)) @db.Uuid
-  reference       String             @unique
-  type            PrivacyRequestType
-  email           String             @db.Citext
-  customerId      String?            @map("customer_id") @db.Uuid
-  status          String // RECEIVED → IDENTITY_VERIFIED → IN_PROGRESS → COMPLETED | REJECTED
-  dueAt           DateTime           @map("due_at") // statutory deadline (1 month)
-  resolution      String?
-  name            String?
-  details         String?
-  locale          String             @default("nl")
-  source          String             @default("website") // website | portal | staff
-  verifyTokenHash String?            @unique @map("verify_token_hash")
-  verifiedAt      DateTime?          @map("verified_at")
-  exportKey       String?            @map("export_key") // private JSON export
-  handledBy       String?            @map("handled_by") @db.Uuid
-  completedAt     DateTime?          @map("completed_at")
-  createdAt       DateTime           @default(now()) @map("created_at")
-  updatedAt       DateTime           @updatedAt @map("updated_at")
-
-  @@index([status, dueAt])
-  @@map("privacy_requests")
 }
 
 model RetentionPolicy {
@@ -1755,38 +1013,6 @@ model RetentionPolicy {
   @@map("retention_policies")
 }
 
-model Redirect {
-  id         String    @id @default(uuid(7)) @db.Uuid
-  fromPath   String    @unique @map("from_path")
-  toPath     String    @map("to_path")
-  statusCode Int       @default(301) @map("status_code")
-  hits       Int       @default(0)
-  source     String    @default("MANUAL") // MANUAL | AUTO (address change) | IMPORT (migration)
-  note       String?
-  lastHitAt  DateTime? @map("last_hit_at")
-  createdAt  DateTime  @default(now()) @map("created_at")
-  updatedAt  DateTime  @default(now()) @updatedAt @map("updated_at")
-
-  @@index([toPath])
-  @@map("redirects")
-}
-
-model AnalyticsEvent {
-  id           BigInt   @id @default(autoincrement())
-  sessionId    String   @map("session_id") // random, rotates daily, no PII
-  type         String // pageview | download | form_submit | search
-  path         String
-  locale       String
-  referrerHost String?  @map("referrer_host")
-  device       String? // mobile | tablet | desktop
-  meta         Json?
-  createdAt    DateTime @default(now()) @map("created_at")
-
-  @@index([type, createdAt])
-  @@index([path, createdAt])
-  @@map("analytics_events")
-}
-
 /// A physical unit handed to one customer. At most one open assignment per unit (partial unique index
 /// unit_assignments_one_open in the migration).
 model UnitAssignment {
@@ -1794,8 +1020,12 @@ model UnitAssignment {
   reference        String         @unique // ASG-2026-000001
   unitId           String         @map("unit_id") @db.Uuid
   unit             InventoryUnit  @relation(fields: [unitId], references: [id], onDelete: Restrict)
-  customerId       String         @map("customer_id") @db.Uuid
-  customer         Customer       @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  contactName      String         @map("contact_name") // who has the unit
+  contactEmail     String?        @map("contact_email") @db.Citext
+  contactPhone     String?        @map("contact_phone")
+  contactStreet    String?        @map("contact_street") // where the unit is: street and number (admins only)
+  contactPostalCode String?       @map("contact_postal_code")
+  contactCity      String?        @map("contact_city") // the only location detail manufacturers and the AI see
   assignedAt       DateTime       @default(now()) @map("assigned_at")
   assignedBy       String?        @map("assigned_by") @db.Uuid
   expectedReturnAt DateTime?      @map("expected_return_at") @db.Date
@@ -1808,35 +1038,28 @@ model UnitAssignment {
   updatedAt        DateTime       @updatedAt @map("updated_at")
   events           UnitEvent[]
 
-  @@index([customerId])
+  @@index([contactName])
   @@index([unitId, assignedAt])
   @@map("unit_assignments")
 }
 
-/// Complete activity history of a unit (what the admin timeline and manufacturer e-mails show).
+/// Complete activity history of a unit (shown on the admin timeline).
 model UnitEvent {
   id             String          @id @default(uuid(7)) @db.Uuid
   unitId         String          @map("unit_id") @db.Uuid
   unit           InventoryUnit   @relation(fields: [unitId], references: [id], onDelete: Cascade)
-  manufacturerId String          @map("manufacturer_id") @db.Uuid
-  manufacturer   Manufacturer    @relation(fields: [manufacturerId], references: [id], onDelete: Restrict)
   productId      String          @map("product_id") @db.Uuid
   assignmentId   String?         @map("assignment_id") @db.Uuid
   assignment     UnitAssignment? @relation(fields: [assignmentId], references: [id], onDelete: SetNull)
   type           UnitEventType
   /**
-   * Structured details: conditions, warehouses, dates, notes. Never contains customer names.
+   * Structured details: conditions, dates, notes. Never contains customer names.
    */
   data           Json            @default("{}")
   actorId        String?         @map("actor_id") @db.Uuid
-  /**
-   * When the manufacturer was e-mailed about it (null = not sent, e.g. a staff-only note).
-   */
-  notifiedAt     DateTime?       @map("notified_at")
   createdAt      DateTime        @default(now()) @map("created_at")
 
   @@index([unitId, createdAt])
-  @@index([manufacturerId, createdAt])
   @@index([productId, createdAt])
   @@map("unit_events")
 }

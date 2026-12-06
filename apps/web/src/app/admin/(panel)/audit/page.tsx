@@ -1,9 +1,9 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { api, errorText } from "@/lib/admin-api";
-import { Alert, Dialog, Empty, fmtDate, Pagination, SkeletonRows } from "@/components/admin/ui";
+import { Alert, Dialog, Empty, fmtDate, Pagination, Select, SkeletonRows } from "@/components/admin/ui";
 
-interface Log { id: number; action: string; entityType: string; entityId: string; changes: unknown; ip: string | null; createdAt: string; actor: { firstName: string; lastName: string; email: string } | null }
+interface Log { id: number; action: string; entityType: string; entityId: string; changes: unknown; ip: string | null; createdAt: string; actor: { name: string; email: string } | null }
 
 export default function AuditPage() {
   const [data, setData] = useState<{ items: Log[]; total: number; pageCount: number } | null>(null);
@@ -27,16 +27,15 @@ export default function AuditPage() {
       <div className="page-header">
         <div>
           <h1>Audit log</h1>
-          <p>Every privileged change, with who made it and when. Passwords and secrets are redacted.</p>
         </div>
       </div>
       {error ? <Alert tone="danger">{error}</Alert> : null}
       <div className="toolbar">
         <input type="search" aria-label="Search actions" placeholder="Search action or record id…" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} />
-        <select aria-label="Record type" value={entityType} onChange={(e) => { setEntityType(e.target.value); setPage(1); }}>
+        <Select aria-label="Record type" value={entityType} onChange={(e) => { setEntityType(e.target.value); setPage(1); }}>
           <option value="">All record types</option>
-          {["page", "page_translation", "menu", "setting", "media", "user", "role", "language", "translation_string", "announcement"].map((t) => <option key={t} value={t}>{t.replace(/_/g, " ")}</option>)}
-        </select>
+          {["page", "page_translation", "menu", "setting", "media", "user", "language", "translation_string"].map((t) => <option key={t} value={t}>{t.replace(/_/g, " ")}</option>)}
+        </Select>
       </div>
       {!data ? <SkeletonRows /> : data.items.length === 0 ? <div className="card"><Empty title="No entries" /></div> : (
         <>
@@ -47,7 +46,7 @@ export default function AuditPage() {
                 {data.items.map((l) => (
                   <tr key={l.id}>
                     <td className="small" style={{ whiteSpace: "nowrap" }}>{fmtDate(l.createdAt)}</td>
-                    <td className="small">{l.actor ? `${l.actor.firstName} ${l.actor.lastName}` : "System"}</td>
+                    <td className="small">{l.actor ? l.actor.name : "System"}</td>
                     <td className="mono">{l.action}</td>
                     <td className="small muted mono">{l.entityType} · {l.entityId.slice(0, 13)}</td>
                     <td>{l.changes ? <button className="btn btn-ghost btn-sm" onClick={() => setDetail(l)}>Details</button> : null}</td>

@@ -34,7 +34,6 @@ export default function LanguagesPage() {
       <div className="page-header">
         <div>
           <h1>Languages</h1>
-          <p>The default language is used for visitors without a preference and as fallback for interface texts. Legal and medical pages never fall back.</p>
         </div>
       </div>
       {error ? <Alert tone="danger">{error}</Alert> : null}

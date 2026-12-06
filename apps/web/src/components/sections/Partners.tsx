@@ -17,7 +17,7 @@ export function PartnerLogos({ partners, style, title, intro, pauseLabels, compa
   if (!partners.length) return null;
   const logo = (p: Partner, hidden = false) => {
     const img = <img src={p.logo.small} alt={hidden ? "" : p.name} loading="lazy" decoding="async" width={p.logo.width ?? 200} height={p.logo.height ?? 60} />;
-    return p.url && !hidden ? <a href={p.url} target="_blank" rel="noopener noreferrer" className="partner-logo" title={p.name}>{img}</a> : <span className="partner-logo" title={hidden ? undefined : p.name}>{img}</span>;
+    return <span className="partner-logo" title={hidden ? undefined : p.name}>{img}</span>;
   };
   const id = `partners-${compact ? "strip" : "block"}`;
   return (

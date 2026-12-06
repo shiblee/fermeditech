@@ -21,7 +21,7 @@ adminMenusRouter.get(
       where: { deletedAt: null },
       include: { translations: { select: { locale: true, title: true, slug: true, status: true } } },
     });
-    const categories = await prisma.category.findMany({ orderBy: { sortOrder: "asc" }, include: { translations: true } });
+    const categories = await prisma.category.findMany({ include: { translations: true } });
     res.json({
       locales: await enabledLocales(),
       categories: categories.map((c) => ({ id: c.id, translations: c.translations.map((t) => ({ locale: t.locale, name: t.name })) })),

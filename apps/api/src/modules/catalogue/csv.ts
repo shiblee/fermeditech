@@ -1,16 +1,4 @@
-// Minimal RFC 4180 CSV reader/writer (quoted fields, embedded commas/quotes/newlines, ; or , delimiter).
-// Cells starting with = + - @ are prefixed with ' on export to prevent spreadsheet formula injection.
-
-const FORMULA = /^[=+\-@\t\r]/;
-
-function cell(v: string) {
-  const safe = FORMULA.test(v) ? `'${v}` : v;
-  return /[",\n\r;]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
-}
-
-export function rowsToCsv(columns: string[], rows: Record<string, string>[]) {
-  return [columns.join(","), ...rows.map((r) => columns.map((c) => cell(r[c] ?? "")).join(","))].join("\r\n");
-}
+// Minimal RFC 4180 CSV reader (quoted fields, embedded commas/quotes/newlines, ; or , delimiter).
 
 export function csvToRows(text: string): Record<string, string>[] {
   const src = text.replace(/^﻿/, "");

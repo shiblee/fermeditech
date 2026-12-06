@@ -9,16 +9,16 @@ export interface ProductCardData {
   id: string; name: string; slug: string; path: string; shortDescription: string | null; manufacturer: string; modelNumber: string | null;
   availability: string; saleEnabled: boolean; rentalEnabled: boolean; isFeatured: boolean; category: { name: string; slug: string } | null; image: ImageSet | null;
 }
-export interface CategoryData { id: string; parentId: string | null; name: string; slug: string; description: string | null; seo: { title?: string; description?: string } | null; productCount: number; path: string; alternates: Alternate[] }
+export interface CategoryData { id: string; name: string; slug: string; seo: { title?: string; description?: string } | null; productCount: number; path: string; alternates: Alternate[] }
 export interface Listing {
   items: ProductCardData[]; total: number; page: number; pageSize: number; pageCount: number;
   facets: { manufacturers: { name: string; slug: string; count: number }[]; availability: { value: string; count: number }[]; specs: { key: string; dataType: string; unit: string | null; label: string; min?: number; max?: number; count?: number }[] };
-  category: { id: string; name: string; slug: string; description: string | null; seo: { title?: string; description?: string } | null } | null;
+  category: { id: string; name: string; slug: string; seo: { title?: string; description?: string } | null } | null;
 }
 export interface ProductDetail {
   id: string; name: string; slug: string; shortDescription: string | null; fullDescription: string | null; keyFeatures: string[];
   intendedUse: string | null; safetyInfo: string | null; warrantyInfo: string | null; seo: { title?: string; description?: string; robots?: string } | null; updatedAt: string;
-  manufacturer: { name: string; website: string | null }; modelNumber: string | null; sku: string | null; availability: string;
+  manufacturer: { name: string }; modelNumber: string | null; sku: string | null; availability: string;
   saleEnabled: boolean; rentalEnabled: boolean; maintenanceEnabled: boolean;
   category: { name: string; slug: string; path: string } | null; images: ImageSet[];
   documents: { id: string; type: string; title: string; language: string | null; file: { url: string; sizeBytes: number; mimeType: string } | null }[];
@@ -72,4 +72,10 @@ export async function getSupported(locale: string) {
   return r.status === 200 ? r.data.items : [];
 }
 
+/** A specification value in the visitor's language: numbers and the decimals inside text values ("20.7 × 8.3") use the locale's separator. */
+export function fmtSpec(v: string | number, locale: string) {
+  if (typeof v === "number") return v.toLocaleString(locale);
+  const sep = (1.5).toLocaleString(locale).charAt(1);
+  return sep === "." ? v : v.replace(/(\d)\.(\d)/g, `$1${sep}$2`);
+}
 export const fmtSize = (bytes: number) => (bytes > 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);

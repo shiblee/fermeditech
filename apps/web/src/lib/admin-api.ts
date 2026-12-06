@@ -1,6 +1,7 @@
 "use client";
-// Browser-side API client for the admin panel. Same-origin (/api is rewritten to the API),
+// Browser-side API client for the admin panel and the manufacturer pages. Same-origin (/api is rewritten to the API),
 // sends the CSRF token on state-changing requests and normalises errors.
+import { loginPathForBrowser } from "./manufacturer-auth";
 
 export class ApiError extends Error {
   constructor(public status: number, public code: string, message: string, public details?: unknown) {
@@ -13,9 +14,6 @@ function csrfToken(): string {
   return m ? decodeURIComponent(m[1]!) : "";
 }
 
-const PORTAL_PUBLIC = ["/portal/login", "/portal/register", "/portal/verify", "/portal/forgot-password", "/portal/reset-password", "/portal/invite", "/portal/confirm-email"];
-
-const MANUFACTURER_PUBLIC = ["/manufacturer/login", "/manufacturer/accept-invite", "/manufacturer/forgot-password", "/manufacturer/reset-password"];
 
 export async function api<T = any>(path: string, init: { method?: string; body?: unknown; form?: FormData } = {}): Promise<T> {
   const method = init.method ?? (init.body !== undefined || init.form ? "POST" : "GET");
@@ -33,13 +31,13 @@ export async function api<T = any>(path: string, init: { method?: string; body?:
   if (!res.ok) {
     const e = data.error ?? {};
     const err = new ApiError(res.status, e.code ?? "ERROR", e.message ?? `Request failed (${res.status})`, e.details);
-    if (typeof window !== "undefined" && location.pathname.startsWith("/manufacturer")) {
-      if (err.code === "UNAUTHENTICATED" && !MANUFACTURER_PUBLIC.some((p) => location.pathname.startsWith(p))) location.href = `/manufacturer/login?next=${encodeURIComponent(location.pathname)}`;
-    } else if (typeof window !== "undefined" && location.pathname.startsWith("/portal")) {
-      // Portal pages handle EMAIL_UNVERIFIED themselves; an expired session goes back to the portal login.
-      if (err.code === "UNAUTHENTICATED" && !PORTAL_PUBLIC.some((p) => location.pathname.startsWith(p))) location.href = `/portal/login?next=${encodeURIComponent(location.pathname)}`;
-    } else if (typeof window !== "undefined" && (err.code === "UNAUTHENTICATED" || err.code === "MFA_REQUIRED" || err.code === "MFA_SETUP_REQUIRED")) {
+    // An expired admin session goes back to the admin sign-in page.
+    if (typeof window !== "undefined" && location.pathname.startsWith("/admin") && (err.code === "UNAUTHENTICATED" || err.code === "MFA_REQUIRED" || err.code === "MFA_SETUP_REQUIRED")) {
       if (!location.pathname.startsWith("/admin/login") && !location.pathname.startsWith("/admin/reset-password") && !location.pathname.startsWith("/admin/confirm-email")) location.href = `/admin/login?next=${encodeURIComponent(location.pathname)}`;
+    }
+    // Manufacturer area: without a manufacturer session, back to the sign-in page on the website.
+    if (typeof window !== "undefined" && location.pathname.startsWith("/manufacturer") && (err.code === "UNAUTHENTICATED" || err.code === "FORBIDDEN")) {
+      location.href = loginPathForBrowser();
     }
     throw err;
   }
@@ -56,8 +54,7 @@ export function errorText(e: unknown): string {
 }
 
 export interface Me {
-  user: { id: string; email: string; type: string; firstName: string; lastName: string; locale: string; emailVerified: boolean } | null;
-  roles: string[];
+  user: { id: string; email: string; type: string; name: string; locale: string; emailVerified: boolean } | null;
   permissions: string[];
   mfa: { required: boolean; enabled: boolean; passed: boolean };
 }

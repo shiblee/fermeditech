@@ -2,7 +2,7 @@
 import { use, useCallback, useEffect, useState } from "react";
 import { api, errorText } from "@/lib/admin-api";
 import { useCan } from "@/components/admin/AdminShell";
-import { Alert, fmtDate, SkeletonRows, Tabs, TextField, useToast } from "@/components/admin/ui";
+import { Alert, fmtDate, SkeletonRows, Tabs, TextField, useConfirm, useToast } from "@/components/admin/ui";
 
 interface D { key: string; variables: string[]; hasAction: boolean; locales: Record<string, { default: { subject: string; body: string }; current: { subject: string; body: string } | null; updatedAt: string | null }> }
 
@@ -10,6 +10,7 @@ export default function TemplateEditor({ params }: { params: Promise<{ key: stri
   const { key } = use(params);
   const can = useCan();
   const toast = useToast();
+  const askConfirm = useConfirm();
   const [d, setD] = useState<D | null>(null);
   const [lang, setLang] = useState("nl");
   const [f, setF] = useState({ subject: "", body: "" });
@@ -53,7 +54,7 @@ export default function TemplateEditor({ params }: { params: Promise<{ key: stri
             <div className="btn-row">
               <button className="btn btn-primary" onClick={async () => { try { await api(`/admin/email-templates/${key}/${lang}`, { method: "PUT", body: f }); toast("Saved"); await load(); } catch (e) { setError(errorText(e)); } }}>Save</button>
               <button className="btn btn-secondary" onClick={async () => { try { await api(`/admin/email-templates/${key}/${lang}/preview`, { body: { sendTest: true } }); toast("Test e-mail sent to you"); } catch (e) { toast(errorText(e), true); } }}>Send me a test</button>
-              {loc.current ? <button className="btn btn-ghost" onClick={async () => { if (confirm("Restore the default text?")) { await api(`/admin/email-templates/${key}/${lang}`, { method: "DELETE" }); toast("Default restored"); await load(); } }}>Restore default</button> : null}
+              {loc.current ? <button className="btn btn-ghost" onClick={async () => { if (await askConfirm({ title: "Restore the default text?", message: <p>Your changes to this e-mail are replaced by the default text.</p>, confirmLabel: "Restore default" })) { await api(`/admin/email-templates/${key}/${lang}`, { method: "DELETE" }); toast("Default restored"); await load(); } }}>Restore default</button> : null}
             </div>
           </fieldset>
         </section>

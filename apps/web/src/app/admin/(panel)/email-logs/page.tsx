@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, errorText } from "@/lib/admin-api";
 import { useCan } from "@/components/admin/AdminShell";
-import { Alert, Empty, fmtDate, Pagination, SkeletonRows, useToast } from "@/components/admin/ui";
+import { Alert, Empty, fmtDate, Pagination, Select, SkeletonRows, useToast } from "@/components/admin/ui";
 
 interface Row { id: string; recipient: string; templateKey: string; locale: string; subject: string | null; status: string; retryCount: number; failureReason: string | null; sentAt: string | null; createdAt: string; relatedType: string | null }
 const TONE: Record<string, string> = { QUEUED: "info", SENDING: "info", SENT: "success", FAILED: "danger", SKIPPED: "neutral" };
@@ -22,14 +22,14 @@ export default function EmailLogs() {
   useEffect(() => { const h = setTimeout(load, 200); return () => clearTimeout(h); }, [load]);
   return (
     <>
-      <div className="page-header"><div><h1>E-mail log</h1><p>Every transactional e-mail with its delivery status. Message contents are not stored.</p></div></div>
+      <div className="page-header"><div><h1>E-mail log</h1></div></div>
       {data?.transport === "outbox" ? <Alert tone="warning">No mail server is configured (SMTP_URL). E-mails are written to the development outbox folder and not delivered.</Alert> : null}
       {error ? <Alert tone="danger">{error}</Alert> : null}
       <div className="toolbar">
         <input type="search" aria-label="Search e-mails" placeholder="Recipient, template or subject…" value={f.q} onChange={(e) => { setF({ ...f, q: e.target.value }); setPage(1); }} />
-        <select aria-label="Status" value={f.status} onChange={(e) => { setF({ ...f, status: e.target.value }); setPage(1); }}>
+        <Select aria-label="Status" value={f.status} onChange={(e) => { setF({ ...f, status: e.target.value }); setPage(1); }}>
           <option value="">Any status</option>{["QUEUED", "SENT", "FAILED"].map((s) => <option key={s} value={s}>{s.toLowerCase()}{data?.counts[s] ? ` (${data.counts[s]})` : ""}</option>)}
-        </select>
+        </Select>
       </div>
       {!data ? <SkeletonRows /> : data.items.length === 0 ? <div className="card"><Empty icon="mail" title="No e-mails yet" /></div> : (
         <>

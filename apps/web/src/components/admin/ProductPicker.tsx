@@ -2,6 +2,7 @@
 // Pick products (ordered) for page sections or related products.
 import { useEffect, useState } from "react";
 import { api } from "@/lib/admin-api";
+import { Select } from "./ui";
 
 interface Opt { id: string; name: string; manufacturer: string; live: boolean }
 
@@ -9,12 +10,12 @@ export function ProductPicker({ label, value, onChange, exclude, max = 12 }: { l
   const [options, setOptions] = useState<Opt[]>([]);
   const [q, setQ] = useState("");
   useEffect(() => {
-    api<{ items: { id: string; manufacturer: string; needsVerification: boolean; translations: Record<string, { name: string; status: string } | null> }[] }>("/admin/products?pageSize=100&listing=catalogue").then((r) =>
+    api<{ items: { id: string; manufacturer: string; isActive: boolean; translations: Record<string, { name: string } | null> }[] }>("/admin/products?pageSize=100&listing=catalogue").then((r) =>
       setOptions(r.items.filter((p) => p.id !== exclude).map((p) => ({
         id: p.id,
         name: p.translations.nl?.name ?? Object.values(p.translations).find(Boolean)?.name ?? "?",
         manufacturer: p.manufacturer,
-        live: !p.needsVerification && Object.values(p.translations).some((t) => t?.status === "PUBLISHED"),
+        live: p.isActive,
       }))),
     );
   }, [exclude]);
@@ -46,10 +47,10 @@ export function ProductPicker({ label, value, onChange, exclude, max = 12 }: { l
       {value.length < max ? (
         <div style={{ display: "flex", gap: 8 }}>
           <input type="search" placeholder="Search products…" aria-label="Search products to add" value={q} onChange={(e) => setQ(e.target.value)} />
-          <select aria-label="Add product" value="" onChange={(e) => e.target.value && onChange([...value, e.target.value])}>
+          <Select aria-label="Add product" value="" onChange={(e) => e.target.value && onChange([...value, e.target.value])}>
             <option value="">Add…</option>
             {available.slice(0, 50).map((o) => <option key={o.id} value={o.id}>{o.name} ({o.manufacturer})</option>)}
-          </select>
+          </Select>
         </div>
       ) : null}
     </fieldset>

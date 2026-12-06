@@ -1,6 +1,6 @@
-// Admin, portal and manufacturer screens, signed in (axe WCAG 2.2 AA + no errors). Needs the test accounts:
+// Admin screens, signed in (axe WCAG 2.2 AA + no errors). Needs the test accounts:
 //   npm run e2e:users --workspace @fermeditech/api -- ../web/e2e/.users.json
-// The staff account is a read-only Auditor, so these tests cannot change data.
+// The tests only open screens (GET), so they change no data.
 import { existsSync, readFileSync } from "node:fs";
 import { generateSync } from "otplib";
 import { expect, test, type Page } from "@playwright/test";
@@ -12,31 +12,21 @@ const users = existsSync(FILE) ? JSON.parse(readFileSync(FILE, "utf8")) : null;
 const ORIGIN = process.env.E2E_ORIGIN ?? "http://localhost:3100";
 
 const ADMIN = [
-  "/admin", "/admin/announcements", "/admin/assignments", "/admin/attributes", "/admin/audit", "/admin/blog", "/admin/categories", "/admin/customers",
-  "/admin/destinations", "/admin/devices", "/admin/documents", "/admin/email-logs", "/admin/email-templates", "/admin/holiday",
-  "/admin/inquiries", "/admin/inventory", "/admin/languages", "/admin/manufacturers", "/admin/media", "/admin/menus",
-  "/admin/organizations", "/admin/pages", "/admin/partners", "/admin/privacy", "/admin/products", "/admin/quotations",
-  "/admin/redirects", "/admin/rentals", "/admin/rentals/calendar", "/admin/reports", "/admin/retention", "/admin/roles",
-  "/admin/service", "/admin/settings", "/admin/technicians", "/admin/training", "/admin/translations", "/admin/users",
+  "/admin", "/admin/attributes", "/admin/audit", "/admin/categories",
+  "/admin/documents", "/admin/email-logs", "/admin/email-templates", "/admin/holiday",
+  "/admin/inquiries", "/admin/advice", "/admin/certificates", "/admin/languages", "/admin/manufacturers", "/admin/media", "/admin/menus",
+  "/admin/pages", "/admin/products",
+  "/admin/retention",
+  "/admin/service", "/admin/service/new", "/admin/breakdowns", "/admin/settings", "/admin/translations",
 ];
-const PORTAL = [
-  "/portal", "/portal/devices", "/portal/devices/new", "/portal/holiday", "/portal/notifications", "/portal/profile",
-  "/portal/quotations", "/portal/rentals", "/portal/rentals/new", "/portal/service", "/portal/service/new", "/portal/training",
-];
-
-const MANUFACTURER = ["/manufacturer", "/manufacturer/products", "/manufacturer/units", "/manufacturer/settings"];
-
-async function signIn(page: Page, who: "staff" | "customer" | "manufacturer") {
-  const u = users[who];
-  let captcha: { token: string; answer: string } | undefined;
-  if (who === "staff") {
-    const c = await (await page.request.get("/api/auth/captcha")).json();
-    captcha = { token: c.token, answer: String(c.question.split("+").reduce((t: number, x: string) => t + Number(x.trim()), 0)) };
-  }
+async function signIn(page: Page) {
+  const u = users.admin;
+  const c = await (await page.request.get("/api/auth/captcha")).json();
+  const captcha = { token: c.token, answer: String(c.question.split("+").reduce((t: number, x: string) => t + Number(x.trim()), 0)) };
   const login = await page.request.post("/api/auth/login", { headers: { Origin: ORIGIN }, data: { email: u.email, password: u.password, captcha } });
   expect(login.status(), await login.text()).toBe(200);
   const body = await login.json();
-  if (who === "staff" && body.mfa !== "NOT_REQUIRED") {
+  if (body.mfa !== "NOT_REQUIRED") {
     const { csrf } = body;
     const v = await page.request.post("/api/auth/mfa/verify", { headers: { Origin: ORIGIN, "x-csrf-token": csrf }, data: { code: generateSync({ secret: u.mfaSecret }) } });
     expect(v.status(), await v.text()).toBe(200);
@@ -72,20 +62,7 @@ test.describe("signed in", () => {
 
   test("admin screens are accessible and load without errors", async ({ page }) => {
     test.setTimeout(10 * 60_000);
-    await signIn(page, "staff");
+    await signIn(page);
     await checkScreens(page, ADMIN);
-  });
-
-  test("portal screens are accessible and load without errors @mobile", async ({ page }) => {
-    test.setTimeout(10 * 60_000);
-    await signIn(page, "customer");
-    await checkScreens(page, PORTAL);
-  });
-
-  test("manufacturer portal screens are accessible and load without errors @mobile", async ({ page }) => {
-    test.skip(!users.manufacturer, "test accounts are from before the manufacturer portal: run npm run e2e:users again");
-    test.setTimeout(5 * 60_000);
-    await signIn(page, "manufacturer");
-    await checkScreens(page, MANUFACTURER);
   });
 });

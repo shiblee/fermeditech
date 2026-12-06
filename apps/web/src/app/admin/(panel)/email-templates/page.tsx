@@ -12,7 +12,7 @@ export default function EmailTemplates() {
   const groups = [...new Set(items?.map((i) => i.group) ?? [])];
   return (
     <>
-      <div className="page-header"><div><h1>E-mail templates</h1><p>The messages customers receive. Change the wording per language; the layout, buttons and footer are added automatically.</p></div><a className="btn btn-secondary" href="/admin/email-logs">E-mail log</a></div>
+      <div className="page-header"><div><h1>E-mail templates</h1></div><a className="btn btn-secondary" href="/admin/email-logs">E-mail log</a></div>
       {error ? <Alert tone="danger">{error}</Alert> : null}
       {!items ? <SkeletonRows /> : groups.map((g) => (
         <section key={g} className="card">

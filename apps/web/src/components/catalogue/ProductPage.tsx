@@ -1,5 +1,5 @@
 import { headers } from "next/headers";
-import { fmtSize, listingSegment, type ProductDetail } from "@/lib/catalogue";
+import { fmtSize, fmtSpec, listingSegment, type ProductDetail } from "@/lib/catalogue";
 import type { SiteData } from "@/lib/types";
 import { telHref, tr } from "@/lib/format";
 import { siteUrl } from "@/lib/server-api";
@@ -8,7 +8,6 @@ import { Icon } from "../Icon";
 import { AvailabilityBadge, ProductCard } from "./ProductCard";
 import { Gallery } from "./Gallery";
 import { fmt, infoMailto } from "./CatalogueListing";
-import { RentalRequestForm } from "./RentalRequestForm";
 
 export async function ProductPage({ site, locale, product: p }: { site: SiteData; locale: string; product: ProductDetail }) {
   const t = tr(site.strings);
@@ -22,12 +21,10 @@ export async function ProductPage({ site, locale, product: p }: { site: SiteData
   // Request buttons open the site's own forms; e-mail links remain only as a fallback.
   const formLink = (type: string, subjectKey: string) => site.systemPaths.contact ? `${site.systemPaths.contact}?type=${type}&product=${p.id}&subject=${encodeURIComponent(t(subjectKey).replace("{name}", p.name))}#contactformulier` : mail(subjectKey);
   const serviceLink = site.systemPaths.service ? `${site.systemPaths.service}#service-aanvragen` : formLink("MAINTENANCE", "product.maintenanceSubject");
-  const rentOnline = p.rentalEnabled && Boolean(site.settings.features?.rentalInquiries);
-  const labels = Object.fromEntries(Object.entries(site.strings).filter(([k]) => k.startsWith("form.") || k.startsWith("svc.") || k.startsWith("rent.")));
   const langName = (code: string | null) => (code ? t(`language.${code}`) : null);
   const specGroups = [...new Set(p.specs.map((s) => s.group))];
   const fmtValue = (v: unknown, unit: string | null) =>
-    typeof v === "boolean" ? (v ? "✓" : "—") : `${typeof v === "number" ? v.toLocaleString(locale) : v}${unit && unit !== "%" ? ` ${unit}` : unit ?? ""}`;
+    typeof v === "boolean" ? (v ? "✓" : "—") : `${typeof v === "number" || typeof v === "string" ? fmtSpec(v, locale) : v}${unit && unit !== "%" ? ` ${unit}` : unit ?? ""}`;
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -110,7 +107,7 @@ export async function ProductPage({ site, locale, product: p }: { site: SiteData
             </dl>
             <div className="product-cta">
               {formLink("SALES_QUOTE", "product.quoteSubject") ? <a className="btn btn-primary" href={formLink("SALES_QUOTE", "product.quoteSubject")}>{t("product.requestQuote")}</a> : null}
-              {rentOnline ? <a className="btn btn-secondary" href="#huren">{t("product.requestRental")}</a> : p.rentalEnabled && formLink("RENTAL", "product.rentalSubject") ? <a className="btn btn-secondary" href={formLink("RENTAL", "product.rentalSubject")}>{t("product.requestRental")}</a> : null}
+              {p.rentalEnabled && formLink("RENTAL", "product.rentalSubject") ? <a className="btn btn-secondary" href={formLink("RENTAL", "product.rentalSubject")}>{t("product.requestRental")}</a> : null}
               {p.maintenanceEnabled && serviceLink ? <a className="btn btn-secondary" href={serviceLink}>{t("product.requestMaintenance")}</a> : null}
               {contact.customerServicePhone ? (
                 <a className="btn btn-ghost-dark" href={telHref(contact.customerServicePhone)}><Icon name="phone" />{t("product.contactExpert")}: {contact.customerServicePhone}</a>
@@ -159,11 +156,6 @@ export async function ProductPage({ site, locale, product: p }: { site: SiteData
           {hasMain ? docsAside : null}
         </div>
 
-        {rentOnline ? (
-          <section className="section-tight" id="huren">
-            <RentalRequestForm productId={p.id} productName={p.name} labels={labels} locale={locale} privacyHref={site.systemPaths.privacy} />
-          </section>
-        ) : null}
         {p.related.length ? (
           <section className="section-tight" aria-labelledby="pr">
             <h2 id="pr">{t("product.related")}</h2>

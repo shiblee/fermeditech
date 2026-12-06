@@ -1,19 +1,19 @@
 "use client";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { slugify } from "@fermeditech/shared";
 import { api, errorText } from "@/lib/admin-api";
 import { useCan } from "@/components/admin/AdminShell";
 import { AVAIL_LABEL } from "@/components/admin/catalogue-constants";
-import { Alert, Dialog, Empty, Pagination, SelectField, SkeletonRows, StatusBadge, TextField, useToast } from "@/components/admin/ui";
+import { Alert, Dialog, Empty, MultiSelect, Pagination, SelectField, SkeletonRows, TextField, useToast } from "@/components/admin/ui";
 
 interface Row {
-  id: string; manufacturer: string; category: string; modelNumber: string | null; sku: string | null; availability: string; availabilityMode: string;
-  saleEnabled: boolean; rentalEnabled: boolean; isFeatured: boolean; isCatalogueListed: boolean; needsVerification: boolean; deletedAt: string | null;
+  id: string; manufacturer: string; category: string; modelNumber: string | null; sku: string | null; availability: string;
+  saleEnabled: boolean; rentalEnabled: boolean; isFeatured: boolean; isCatalogueListed: boolean; isActive: boolean;
   documents: number; units: number; image: string | null;
-  translations: Record<string, { name: string; status: string; completeness: number } | null>;
+  translations: Record<string, { name: string } | null>;
 }
-interface Opt { id: string; name: string }
+interface Opt { id: string; name: string; isActive?: boolean }
+type Filter = "categoryId" | "manufacturerId" | "active" | "listing";
 
 
 function ProductsInner() {
@@ -21,14 +21,14 @@ function ProductsInner() {
   const toast = useToast();
   const router = useRouter();
   const sp = useSearchParams();
-  const [f, setF] = useState({ q: sp.get("q") ?? "", categoryId: "", manufacturerId: "", availability: "", status: "", verification: sp.get("verification") ?? "", listing: "", deleted: "" });
+  const [q, setQ] = useState(sp.get("q") ?? "");
+  const [f, setF] = useState<Record<Filter, string[]>>({ categoryId: [], manufacturerId: sp.getAll("manufacturerId"), active: sp.get("active") ? [sp.get("active")!] : [], listing: [] }); // ?manufacturerId=… from Manufacturers
   const [page, setPage] = useState(1);
-  const [data, setData] = useState<{ items: Row[]; total: number; pageCount: number; locales: string[] } | null>(null);
+  const [data, setData] = useState<{ items: Row[]; total: number; pageCount: number; locales: string[]; facets: Record<Filter, Record<string, number>> } | null>(null);
   const [cats, setCats] = useState<Opt[]>([]);
   const [makers, setMakers] = useState<Opt[]>([]);
-  const [sel, setSel] = useState<Set<string>>(new Set());
   const [creating, setCreating] = useState(false);
-  const [form, setForm] = useState({ manufacturerId: "", categoryId: "", locale: "nl", name: "", slug: "" });
+  const [form, setForm] = useState({ manufacturerId: "", categoryId: "", locale: "nl", name: "" });
   const [importing, setImporting] = useState(false);
   const [csv, setCsv] = useState("");
   const [plan, setPlan] = useState<{ plan: { row: number; sku: string; action: string; error?: string }[]; summary: { create: number; update: number; errors: number } } | null>(null);
@@ -36,9 +36,10 @@ function ProductsInner() {
 
   const load = useCallback(() => {
     const qs = new URLSearchParams({ page: String(page), pageSize: "25" });
-    for (const [k, v] of Object.entries(f)) if (v) qs.set(k, v);
-    api(`/admin/products?${qs}`).then((d) => { setData(d); setSel(new Set()); }).catch((e) => setError(errorText(e)));
-  }, [f, page]);
+    if (q) qs.set("q", q);
+    for (const [k, v] of Object.entries(f)) if (v.length) qs.set(k, v.join(","));
+    api(`/admin/products?${qs}`).then(setData).catch((e) => setError(errorText(e)));
+  }, [q, f, page]);
   useEffect(() => {
     const t = setTimeout(load, 200);
     return () => clearTimeout(t);
@@ -48,18 +49,9 @@ function ProductsInner() {
     api<{ items: Opt[] }>("/admin/manufacturers").then((r) => setMakers(r.items));
   }, []);
 
-  const setFilter = (patch: Partial<typeof f>) => { setF({ ...f, ...patch }); setPage(1); };
-  const toggle = (id: string) => setSel((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
-  const bulk = async (body: Record<string, unknown>) => {
-    try {
-      const r = await api<{ updated: number; skipped: number; results?: { ok: boolean; error?: string }[] }>("/admin/products/bulk", { body: { ...body, ids: [...sel] } });
-      const reasons = [...new Set((r.results ?? []).filter((x) => !x.ok).map((x) => x.error))].join("; ");
-      toast(`${r.updated} updated${r.skipped ? `, ${r.skipped} skipped${reasons ? ` (${reasons})` : ""}` : ""}`, r.skipped > 0 && r.updated === 0);
-      load();
-    } catch (e) {
-      toast(errorText(e), true);
-    }
-  };
+  const setFilter = (k: Filter, v: string[]) => { setF({ ...f, [k]: v }); setPage(1); };
+  /** Options with the number of products each one matches (given the other filters). */
+  const counted = (k: Filter, opts: { value: string; label: string }[]) => opts.map((o) => ({ ...o, count: data?.facets[k][o.value] ?? 0 }));
   const create = async () => {
     try {
       const r = await api<{ id: string }>("/admin/products", { body: form });
@@ -86,17 +78,14 @@ function ProductsInner() {
   };
 
   const all = data?.items ?? [];
-  const allSelected = all.length > 0 && all.every((r) => sel.has(r.id));
 
   return (
     <>
       <div className="page-header">
         <div>
           <h1>Products</h1>
-          <p>Catalogue entries (models). Products appear on the website only after verification and publication per language.</p>
         </div>
         <div className="btn-row">
-          {can("products.export") ? <a className="btn btn-secondary" href="/api/admin/products/export/csv">Export CSV</a> : null}
           {can("products.import") ? <button className="btn btn-secondary" onClick={() => { setImporting(true); setPlan(null); setError(""); }}>Import CSV</button> : null}
           {can("products.create") ? <button className="btn btn-primary" onClick={() => { setError(""); setCreating(true); }}>New product</button> : null}
         </div>
@@ -104,38 +93,12 @@ function ProductsInner() {
       {error && !creating && !importing ? <Alert tone="danger">{error}</Alert> : null}
 
       <div className="toolbar">
-        <input type="search" placeholder="Name, model, SKU or manufacturer…" aria-label="Search products" value={f.q} onChange={(e) => setFilter({ q: e.target.value })} />
-        <select aria-label="Category" value={f.categoryId} onChange={(e) => setFilter({ categoryId: e.target.value })}><option value="">All categories</option>{cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
-        <select aria-label="Manufacturer" value={f.manufacturerId} onChange={(e) => setFilter({ manufacturerId: e.target.value })}><option value="">All manufacturers</option>{makers.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select>
-        <select aria-label="Verification" value={f.verification} onChange={(e) => setFilter({ verification: e.target.value })}><option value="">Any verification</option><option value="pending">Needs verification</option><option value="verified">Verified</option></select>
-        <select aria-label="Status" value={f.status} onChange={(e) => setFilter({ status: e.target.value })}><option value="">Any status</option><option value="PUBLISHED">Published</option><option value="DRAFT">Draft</option><option value="IN_REVIEW">In review</option></select>
-        <select aria-label="Listing" value={f.listing} onChange={(e) => setFilter({ listing: e.target.value })}><option value="">Catalogue + repair-only</option><option value="catalogue">Catalogue</option><option value="service">Repair-only (supported equipment)</option></select>
-        <label className="check"><input type="checkbox" checked={f.deleted === "1"} onChange={(e) => setFilter({ deleted: e.target.checked ? "1" : "" })} /> Deleted</label>
+        <input type="search" placeholder="Name, model, SKU or manufacturer…" aria-label="Search products" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} />
+        <MultiSelect label="Category" allLabel="All categories" value={f.categoryId} onChange={(v) => setFilter("categoryId", v)} options={counted("categoryId", cats.map((c) => ({ value: c.id, label: c.name })))} />
+        <MultiSelect label="Manufacturer" allLabel="All manufacturers" value={f.manufacturerId} onChange={(v) => setFilter("manufacturerId", v)} options={counted("manufacturerId", makers.map((m) => ({ value: m.id, label: m.name })))} />
+        <MultiSelect label="Status" allLabel="Active and inactive" keepOrder value={f.active} onChange={(v) => setFilter("active", v)} options={counted("active", [{ value: "1", label: "Active" }, { value: "0", label: "Inactive" }])} />
+        <MultiSelect label="Listing" allLabel="Catalogue + repair-only" keepOrder value={f.listing} onChange={(v) => setFilter("listing", v)} options={counted("listing", [{ value: "catalogue", label: "Catalogue" }, { value: "service", label: "Repair-only (supported equipment)" }])} />
       </div>
-
-      {sel.size ? (
-        <div className="card" style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", padding: 12, marginBottom: 12 }} role="region" aria-label="Bulk actions">
-          <strong>{sel.size} selected</strong>
-          {can("products.approve") ? <button className="btn btn-secondary btn-sm" onClick={() => { if (confirm(`Confirm that the data of ${sel.size} product(s) has been checked against manufacturer documentation?`)) bulk({ action: "verify" }); }}>Mark verified</button> : null}
-          {can("products.publish") ? data?.locales.map((l) => (
-            <span key={l} className="btn-row">
-              <button className="btn btn-success btn-sm" onClick={() => bulk({ action: "publish", locale: l })}>Publish {l.toUpperCase()}</button>
-              <button className="btn btn-secondary btn-sm" onClick={() => bulk({ action: "unpublish", locale: l })}>Unpublish {l.toUpperCase()}</button>
-            </span>
-          )) : null}
-          {can("products.manage") ? (
-            <>
-              <select aria-label="Set availability" value="" onChange={(e) => e.target.value && bulk({ action: "availability", value: e.target.value })} style={{ width: "auto" }}>
-                <option value="">Set availability…</option>
-                {Object.entries(AVAIL_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-              </select>
-              <button className="btn btn-secondary btn-sm" onClick={() => bulk({ action: "featured", value: true })}>Feature</button>
-              <button className="btn btn-secondary btn-sm" onClick={() => bulk({ action: "featured", value: false })}>Unfeature</button>
-            </>
-          ) : null}
-          <button className="btn btn-ghost btn-sm" onClick={() => setSel(new Set())}>Clear</button>
-        </div>
-      ) : null}
 
       {!data ? <SkeletonRows /> : all.length === 0 ? <div className="card"><Empty title="No products found">Change the filters or create a product.</Empty></div> : (
         <>
@@ -143,12 +106,12 @@ function ProductsInner() {
             <table className="data">
               <thead>
                 <tr>
-                  <th scope="col"><input type="checkbox" aria-label="Select all on this page" checked={allSelected} onChange={() => setSel(allSelected ? new Set() : new Set(all.map((r) => r.id)))} /></th>
                   <th scope="col">Product</th>
                   <th scope="col">Category</th>
                   <th scope="col">Availability</th>
-                  {data.locales.map((l) => <th key={l} scope="col">{l.toUpperCase()}</th>)}
-                  <th scope="col">Data</th>
+                  <th scope="col">Offered for</th>
+                  <th scope="col">Status</th>
+                  <th scope="col"><span className="visually-hidden">Actions</span></th>
                 </tr>
               </thead>
               <tbody>
@@ -156,24 +119,22 @@ function ProductsInner() {
                   const name = p.translations.nl?.name ?? Object.values(p.translations).find(Boolean)?.name ?? "(untitled)";
                   return (
                     <tr key={p.id}>
-                      <td><input type="checkbox" aria-label={`Select ${name}`} checked={sel.has(p.id)} onChange={() => toggle(p.id)} /></td>
                       <td>
                         <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
                           <span className="media-thumb" style={{ width: 56, height: 42, borderRadius: 6, flex: "none" }}>{p.image ? <img src={p.image} alt="" /> : null}</span>
                           <span>
-                            <a href={`/admin/products/${p.id}`} style={{ fontWeight: 600 }}>{name}</a>
+                            <span style={{ fontWeight: 600 }}>{name}</span>
                             {p.isFeatured ? <span className="badge badge-info" style={{ marginLeft: 6 }}>Featured</span> : null}
                             <div className="muted small">{p.manufacturer}{p.modelNumber ? ` · ${p.modelNumber}` : ""}{p.sku ? ` · ${p.sku}` : ""}{!p.isCatalogueListed ? " · repair-only" : ""}</div>
-                            {can("inventory.view") ? <a className="small" href={`/admin/assignments/products/${p.id}`}>Units, assignments &amp; history{p.units ? ` (${p.units})` : ""}</a> : null}
+                            {can("inventory.view") ? <a className="small" href={`/admin/products/${p.id}/units`}>Units, assignments &amp; history{p.units ? ` (${p.units})` : ""}</a> : null}
                           </span>
                         </div>
                       </td>
                       <td className="small">{p.category}</td>
-                      <td className="small">{AVAIL_LABEL[p.availability]}{p.availabilityMode === "INVENTORY" ? <div className="muted">from inventory ({p.units})</div> : null}</td>
-                      {data.locales.map((l) => (
-                        <td key={l}><StatusBadge status={p.translations[l]?.status} />{p.translations[l] ? <div className="muted small">{p.translations[l]!.completeness}%</div> : null}</td>
-                      ))}
-                      <td>{p.deletedAt ? <span className="badge badge-danger">Deleted</span> : p.needsVerification ? <span className="badge badge-warning">Verify</span> : <span className="badge badge-success">Verified</span>}</td>
+                      <td className="small">{AVAIL_LABEL[p.availability]}</td>
+                      <td className="small">{[p.saleEnabled ? "Sale" : "", p.rentalEnabled ? "Rental" : ""].filter(Boolean).join(" · ") || <span className="muted">—</span>}</td>
+                      <td>{p.isActive ? <span className="badge badge-success">Active</span> : <span className="badge badge-neutral">Inactive</span>}</td>
+                      <td style={{ textAlign: "right" }}><a className="btn btn-secondary btn-sm" href={`/admin/products/${p.id}`}>View details</a></td>
                     </tr>
                   );
                 })}
@@ -186,15 +147,14 @@ function ProductsInner() {
 
       <Dialog open={creating} onClose={() => setCreating(false)} title="New product" footer={<>
         <button className="btn btn-secondary" onClick={() => setCreating(false)}>Cancel</button>
-        <button className="btn btn-primary" disabled={!form.manufacturerId || !form.categoryId || !form.name || !form.slug} onClick={create}>Create draft</button>
+        <button className="btn btn-primary" disabled={!form.manufacturerId || !form.categoryId || !form.name} onClick={create}>Create product</button>
       </>}>
         {error ? <Alert tone="danger">{error}</Alert> : null}
-        <SelectField label="Manufacturer" value={form.manufacturerId} onChange={(manufacturerId) => setForm({ ...form, manufacturerId })} options={[{ value: "", label: "Choose…" }, ...makers.map((m) => ({ value: m.id, label: m.name }))]} hint="Missing? Add it under Manufacturers first." />
+        <SelectField label="Manufacturer" value={form.manufacturerId} onChange={(manufacturerId) => setForm({ ...form, manufacturerId })} options={[{ value: "", label: "Choose…" }, ...makers.filter((m) => m.isActive !== false).map((m) => ({ value: m.id, label: m.name }))]} hint="Only active manufacturers are listed. Missing? Add or activate it under Manufacturers." />
         <SelectField label="Category" value={form.categoryId} onChange={(categoryId) => setForm({ ...form, categoryId })} options={[{ value: "", label: "Choose…" }, ...cats.map((c) => ({ value: c.id, label: c.name }))]} />
         <SelectField label="First language" value={form.locale} onChange={(locale) => setForm({ ...form, locale })} options={(data?.locales ?? ["nl", "en"]).map((l) => ({ value: l, label: l.toUpperCase() }))} />
-        <TextField label="Product name" value={form.name} required onChange={(name) => setForm({ ...form, name, slug: slugify(name) })} max={160} />
-        <TextField label="Address (slug)" value={form.slug} required onChange={(slug) => setForm({ ...form, slug })} />
-        <p className="muted small">New products start as a draft that needs verification.</p>
+        <TextField label="Product name" value={form.name} required onChange={(name) => setForm({ ...form, name })} max={160} />
+        <p className="muted small">New products start inactive. Activate them to show them on the website.</p>
       </Dialog>
 
       <Dialog open={importing} onClose={() => setImporting(false)} title="Import products from CSV" wide footer={<>
@@ -203,7 +163,6 @@ function ProductsInner() {
         <button className="btn btn-primary" disabled={!plan || plan.summary.errors > 0} onClick={() => runImport(false)}>Import</button>
       </>}>
         {error ? <Alert tone="danger">{error}</Alert> : null}
-        <p className="muted small">Use the columns of <a href="/api/admin/products/export/csv">Export CSV</a>. Rows are matched on SKU. New products are created as drafts that need verification; live translations are never overwritten.</p>
         <div className="field">
           <label htmlFor="csvfile">CSV file</label>
           <input id="csvfile" type="file" accept=".csv,text/csv" onChange={async (e) => { const file = e.target.files?.[0]; if (file) { setCsv(await file.text()); setPlan(null); } }} />

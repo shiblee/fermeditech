@@ -9,3 +9,9 @@ export function telHref(phone: string): string {
 
 /** Translation lookup with a visible key fallback (missing keys are reported in Admin → Localization). */
 export const tr = (strings: Record<string, string>) => (key: string) => strings[key] ?? key;
+
+/** Initials for an avatar from a full name: first letter of the first and last word ("Jan de Vries" → "JV"). */
+export function nameInitials(name: string) {
+  const w = name.trim().split(/\s+/).filter(Boolean);
+  return `${w[0]?.[0] ?? ""}${w.length > 1 ? w[w.length - 1]![0] : ""}`.toUpperCase();
+}

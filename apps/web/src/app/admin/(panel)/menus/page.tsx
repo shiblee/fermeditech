@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { api, errorText } from "@/lib/admin-api";
 import { useCan } from "@/components/admin/AdminShell";
 import { Icon } from "@/components/Icon";
-import { Alert, Checkbox, SkeletonRows, Tabs, useToast } from "@/components/admin/ui";
+import { Alert, Checkbox, Select, SkeletonRows, Tabs, useConfirm, useToast } from "@/components/admin/ui";
 
 interface Item {
   linkType: "PAGE" | "ROUTE" | "CATEGORY" | "EXTERNAL" | "NONE";
@@ -34,6 +34,7 @@ const toTree = (flat: Data["menus"][number]["items"]): Item[] => {
 export default function MenusPage() {
   const can = useCan();
   const toast = useToast();
+  const askConfirm = useConfirm();
   const [data, setData] = useState<Data | null>(null);
   const [active, setActive] = useState("header");
   const [items, setItems] = useState<Item[]>([]);
@@ -62,8 +63,8 @@ export default function MenusPage() {
   };
   const pageStatus = (id: string | null, locale: string) => data.pages.find((x) => x.id === id)?.translations.find((t) => t.locale === locale)?.status;
 
-  const select = (key: string) => {
-    if (dirty && !confirm("Discard unsaved changes to this menu?")) return;
+  const select = async (key: string) => {
+    if (dirty && !(await askConfirm({ title: "Discard unsaved changes?", message: <p>Your unsaved changes to this menu are lost.</p>, confirmLabel: "Discard", tone: "danger" }))) return;
     setActive(key);
     setItems(toTree(data.menus.find((m) => m.key === key)?.items ?? []));
     setDirty(false);
@@ -71,7 +72,7 @@ export default function MenusPage() {
   };
   const set = (next: Item[]) => { setItems(next); setDirty(true); };
   const catName = (id: string | null) => data.categories.find((c) => c.id === id)?.translations.find((t) => t.locale === "nl")?.name ?? "(missing category)";
-  const ROUTE_LABEL: Record<string, string> = { products: "Product catalogue", manuals: "Product manuals", portal: "Customer portal", search: "Search" };
+  const ROUTE_LABEL: Record<string, string> = { products: "Product catalogue", manuals: "Product manuals", search: "Search" };
   const blank = (): Item => ({ linkType: "PAGE", pageId: data.pages[0]?.id ?? null, routeKey: null, categoryId: null, isVisible: true, translations: Object.fromEntries(data.locales.map((l) => [l, { label: "", url: "", isVisible: true }])), children: [] });
 
   const save = async () => {
@@ -124,38 +125,38 @@ export default function MenusPage() {
           <div className="grid grid-3">
             <div className="field">
               <label htmlFor={fid("type")}>Link type</label>
-              <select id={fid("type")} value={item.linkType} onChange={(e) => { const linkType = e.target.value as Item["linkType"]; update({ linkType, routeKey: linkType === "ROUTE" ? item.routeKey ?? "products" : item.routeKey, categoryId: linkType === "CATEGORY" ? item.categoryId ?? data.categories[0]?.id ?? null : item.categoryId }); }}>
+              <Select id={fid("type")} value={item.linkType} onChange={(e) => { const linkType = e.target.value as Item["linkType"]; update({ linkType, routeKey: linkType === "ROUTE" ? item.routeKey ?? "products" : item.routeKey, categoryId: linkType === "CATEGORY" ? item.categoryId ?? data.categories[0]?.id ?? null : item.categoryId }); }}>
                 <option value="PAGE">Page</option>
                 <option value="ROUTE">Catalogue / manuals</option>
                 <option value="CATEGORY">Product category</option>
                 {depth === 0 ? <option value="NONE">Dropdown group (no link)</option> : null}
                 <option value="EXTERNAL">External / phone / e-mail</option>
-              </select>
+              </Select>
             </div>
             {item.linkType === "PAGE" ? (
               <div className="field" style={{ gridColumn: "span 2" }}>
                 <label htmlFor={fid("page")}>Page</label>
-                <select id={fid("page")} value={item.pageId ?? ""} onChange={(e) => update({ pageId: e.target.value })}>
+                <Select id={fid("page")} value={item.pageId ?? ""} onChange={(e) => update({ pageId: e.target.value })}>
                   {data.pages.map((p) => <option key={p.id} value={p.id}>{pageLabel(p.id)}</option>)}
-                </select>
+                </Select>
                 <span className="hint">Shown only in languages where the page is published{data.locales.map((l) => ` · ${l.toUpperCase()}: ${pageStatus(item.pageId, l)?.toLowerCase() ?? "missing"}`).join("")}</span>
               </div>
             ) : null}
             {item.linkType === "ROUTE" ? (
               <div className="field" style={{ gridColumn: "span 2" }}>
                 <label htmlFor={fid("route")}>Section</label>
-                <select id={fid("route")} value={item.routeKey ?? ""} onChange={(e) => update({ routeKey: e.target.value })}>
+                <Select id={fid("route")} value={item.routeKey ?? ""} onChange={(e) => update({ routeKey: e.target.value })}>
                   {data.routeKeys.filter((k) => k === "products" || k === "manuals").map((k) => <option key={k} value={k}>{ROUTE_LABEL[k] ?? k}</option>)}
-                </select>
+                </Select>
                 <span className="hint">Shown only when there is published content.</span>
               </div>
             ) : null}
             {item.linkType === "CATEGORY" ? (
               <div className="field" style={{ gridColumn: "span 2" }}>
                 <label htmlFor={fid("category")}>Category</label>
-                <select id={fid("category")} value={item.categoryId ?? ""} onChange={(e) => update({ categoryId: e.target.value })}>
+                <Select id={fid("category")} value={item.categoryId ?? ""} onChange={(e) => update({ categoryId: e.target.value })}>
                   {data.categories.map((c) => <option key={c.id} value={c.id}>{c.translations.find((t) => t.locale === "nl")?.name ?? "?"}</option>)}
-                </select>
+                </Select>
                 <span className="hint">Shown only while the category has published products.</span>
               </div>
             ) : null}
@@ -188,7 +189,6 @@ export default function MenusPage() {
       <div className="page-header">
         <div>
           <h1>Navigation menus</h1>
-          <p>Labels are managed per language. Items linking to unpublished pages are hidden automatically.</p>
         </div>
         {editable ? <button className="btn btn-primary" disabled={!dirty} onClick={save}>{dirty ? "Save menu" : "Saved"}</button> : null}
       </div>

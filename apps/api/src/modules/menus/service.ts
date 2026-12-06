@@ -32,17 +32,14 @@ export async function publicMenus(locale: string) {
   const pagePath = new Map(pageTranslations.filter((t) => isLive(t, now)).map((t) => [t.pageId, localePath(locale, t.slug)]));
 
   // Catalogue routes and category links are shown only when there is live content behind them.
-  const live = liveProductWhere(locale, now);
+  const live = liveProductWhere(locale);
   const [liveProducts, liveManuals, categories] = await Promise.all([
     prisma.product.count({ where: live }),
     prisma.productDocument.count({ where: { document: { type: "MANUAL", status: "PUBLISHED", visibility: "PUBLIC" }, product: live } }),
-    prisma.category.findMany({ where: { isVisible: true }, include: { translations: { where: { locale } }, _count: { select: { products: { where: live } } } } }),
+    prisma.category.findMany({ where: { isActive: true }, include: { translations: { where: { locale } }, _count: { select: { products: { where: live } } } } }),
   ]);
   const categoryHref = new Map(categories.filter((c) => c.translations[0] && c._count.products > 0).map((c) => [c.id, categoryPath(locale, c.translations[0]!.slug)]));
-  const features = ((await prisma.setting.findUnique({ where: { key: "features" } }))?.value ?? {}) as Record<string, boolean>;
-  const blogOn = Boolean(features.blog);
-  const liveArticles = blogOn ? await prisma.blogTranslation.count({ where: { locale, status: "PUBLISHED", post: { deletedAt: null } } }) : 0;
-  const routeHasContent: Record<string, boolean> = { products: liveProducts > 0, manuals: liveManuals > 0, blog: liveArticles > 0 };
+  const routeHasContent: Record<string, boolean> = { products: liveProducts > 0, manuals: liveManuals > 0 };
 
   const out: Record<string, PublicMenuItem[]> = {};
   for (const menu of menus) {

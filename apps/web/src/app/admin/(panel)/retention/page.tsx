@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, errorText } from "@/lib/admin-api";
 import { useCan } from "@/components/admin/AdminShell";
-import { Alert, Dialog, SkeletonRows, TextField, Checkbox, useToast } from "@/components/admin/ui";
+import { Alert, Checkbox, Dialog, SkeletonRows, TextField, useConfirm, useToast } from "@/components/admin/ui";
 
 interface P { entity: string; label: string; description: string; legalBasis: string; action: string; retainDays: number; defaultDays: number; minDays: number; isActive: boolean; lastRunAt: string | null; lastResult: { count: number } | null; dueNow: number }
 const period = (d: number) => (d % 365 === 0 ? `${d / 365} year${d === 365 ? "" : "s"}` : d % 30 === 0 && d >= 60 ? `${d / 30} months` : `${d} days`);
@@ -10,6 +10,7 @@ const period = (d: number) => (d % 365 === 0 ? `${d / 365} year${d === 365 ? "" 
 export default function Retention() {
   const can = useCan();
   const toast = useToast();
+  const askConfirm = useConfirm();
   const [items, setItems] = useState<P[] | null>(null);
   const [error, setError] = useState("");
   const [edit, setEdit] = useState<P | null>(null);
@@ -21,7 +22,7 @@ export default function Retention() {
 
   const run = async (entity?: string) => {
     const p = items?.find((i) => i.entity === entity);
-    if (!confirm(entity ? `Apply "${p?.label}" now? ${p?.dueNow} record(s) will be ${p?.action === "DELETE" ? "deleted" : "anonymised"}. This cannot be undone.` : "Apply all active policies now? This cannot be undone.")) return;
+    if (!(await askConfirm({ title: entity ? `Apply "${p?.label}" now?` : "Apply all active policies now?", message: <p>{entity ? `${p?.dueNow} record(s) will be ${p?.action === "DELETE" ? "deleted" : "anonymised"}.` : "Records that are due are deleted or anonymised."} <strong>This cannot be undone.</strong></p>, confirmLabel: "Apply now", tone: "danger" }))) return;
     setBusy(entity ?? "all");
     try { await api("/admin/retention/run", { body: entity ? { entity } : {} }); toast("Retention applied"); await load(); } catch (e) { toast(errorText(e), true); } finally { setBusy(""); }
   };
@@ -29,7 +30,7 @@ export default function Retention() {
   return (
     <>
       <div className="page-header">
-        <div><h1>Data retention</h1><p>How long personal data is kept. Policies run automatically once a day. Quotations and device service history are kept for legal reasons and are not listed.</p></div>
+        <div><h1>Data retention</h1></div>
         {can("privacy.manage") ? <button className="btn btn-secondary" disabled={!!busy} onClick={() => run()}>Run all now</button> : null}
       </div>
       {error ? <Alert tone="danger">{error}</Alert> : null}

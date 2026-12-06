@@ -3,7 +3,7 @@ import { telHref, tr } from "@/lib/format";
 import { Icon } from "../Icon";
 import { Hero } from "./Hero";
 import { FeaturedProducts, SupportedEquipment } from "./CatalogueSections";
-import { ContactFormSection, HolidayRequestSection, MapSection, PartnersSection, PrivacyRequestSection, ServiceRequestSection, TrainingCatalogueSection } from "./SiteSections";
+import { CertificatesSection, ContactFormSection, HolidayRequestSection, MapSection, PartnersSection, ServiceRequestSection } from "./SiteSections";
 
 /** Renders the predefined page-builder sections. Unknown types are skipped (never break the page). */
 export function Sections({ sections, site, heroIsPageHeading = false }: { sections: PublicSection[]; site: SiteData; heroIsPageHeading?: boolean }) {
@@ -156,10 +156,6 @@ export function Sections({ sections, site, heroIsPageHeading = false }: { sectio
             return <SupportedEquipment key={s.id} data={d} site={site} />;
           case "contactForm":
             return <ContactFormSection key={s.id} data={d} site={site} />;
-          case "privacyRequestForm":
-            return <PrivacyRequestSection key={s.id} data={d} site={site} />;
-          case "trainingCatalogue":
-            return <TrainingCatalogueSection key={s.id} data={d} site={site} />;
           case "holidayRequestForm":
             return <HolidayRequestSection key={s.id} data={d} site={site} />;
           case "serviceRequestForm":
@@ -168,6 +164,8 @@ export function Sections({ sections, site, heroIsPageHeading = false }: { sectio
             return <MapSection key={s.id} data={d} site={site} />;
           case "partners":
             return <PartnersSection key={s.id} data={d} site={site} />;
+          case "certificates":
+            return <CertificatesSection key={s.id} data={d} site={site} />;
           default:
             return null;
         }
@@ -219,6 +217,18 @@ function ContactInfo({ data, site }: { data: { title: string; showEmergency: boo
               <br />
               {address.postalCode} {address.city}
             </address>
+            {address.street ? (
+              <a
+                className="btn btn-secondary btn-sm contact-route"
+                href={site.settings.location
+                  ? `https://www.openstreetmap.org/directions?route=%3B${site.settings.location.lat}%2C${site.settings.location.lng}`
+                  : `https://www.openstreetmap.org/search?query=${encodeURIComponent(`${address.street}, ${address.postalCode} ${address.city}`)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <Icon name="mapPin" />{t("map.route")}
+              </a>
+            ) : null}
           </div>
         </div>
       </div>

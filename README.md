@@ -7,9 +7,9 @@ Multilingual (NL/EN) medical-technology website, CMS and admin platform for Ferm
 | 1. Discovery & architecture | Done ([docs/](docs/README.md)) |
 | 2. Website, CMS & multilingual system | Done ([status](docs/10-phase-2-status.md)) |
 | 3. Product catalogue, documents & inventory | Done ([status](docs/11-phase-3-status.md)) |
-| 4. Customer portal, devices & e-mail | Done ([status](docs/12-phase-4-status.md)) |
-| 5. Service, sales, rental, holiday oxygen & training | Done ([status](docs/13-phase-5-status.md)) |
-| 6. Knowledge centre, SEO, e-mail, analytics, privacy, staged edits, AI drafts | Done ([status](docs/14-phase-6-status.md)) |
+| 4. Customer portal, devices & e-mail | Done ([status](docs/12-phase-4-status.md)); portal and devices removed later (D48) |
+| 5. Service, sales, rental, holiday oxygen & training | Done ([status](docs/13-phase-5-status.md)); quotations and rentals removed later (D52) |
+| 6. Knowledge centre, SEO, e-mail, analytics, privacy, staged edits, AI drafts | Done ([status](docs/14-phase-6-status.md)); knowledge centre and redirects removed later (D52) |
 | 7. Production readiness: retention, S3 + virus scanning, migration, deployment | In progress: built; audits and launch tasks open ([status](docs/15-phase-7-status.md)) |
 
 ## Stack
@@ -47,7 +47,7 @@ npm run dev:web
 ```
 
 - Website: http://localhost:3100 (redirects to `/nl`)
-- Customer portal: http://localhost:3100/portal. Registration and device registration are switched on under Admin → Settings → Features. Without `SMTP_URL`, e-mails (verification links and so on) go to `apps/api/storage/mail-outbox` and the links are printed in the API log.
+- E-mails: without `SMTP_URL` they go to `apps/api/storage/mail-outbox` and the links are printed in the API log. Customers have no accounts: they send requests through the website and get updates by e-mail.
 - Admin: http://localhost:3100/admin. The seed writes the first Super Administrator login to `apps/api/.admin-credentials`. At first sign-in you set up two-factor authentication with an authenticator app. Delete that file afterwards.
 
 ## Production

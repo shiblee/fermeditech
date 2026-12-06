@@ -6,7 +6,7 @@ import { BLOCK_DEFAULTS, BLOCK_LABELS, BLOCK_TYPES, ICONS, type BlockType } from
 import { Icon } from "../Icon";
 import { ImageField } from "./MediaPicker";
 import { RichTextEditor } from "./RichTextEditor";
-import { Checkbox, Dialog, SelectField, TextField } from "./ui";
+import { Checkbox, Dialog, SelectField, TextField, useConfirm } from "./ui";
 import { ProductPicker } from "./ProductPicker";
 
 export interface SectionDraft {
@@ -113,14 +113,6 @@ const FIELDS: Record<BlockType, FieldDef[]> = {
       { value: "RENTAL", label: "Rental" }, { value: "MAINTENANCE", label: "Maintenance" }, { value: "TRAINING", label: "Training" }, { value: "CONSULTATION", label: "Consultation / advice" },
     ] },
   ],
-  privacyRequestForm: [
-    { key: "title", label: "Heading", kind: "text", max: 120 },
-    { key: "intro", label: "Introduction", kind: "textarea", max: 600 },
-  ],
-  trainingCatalogue: [
-    { key: "title", label: "Heading", kind: "text", max: 120 },
-    { key: "intro", label: "Introduction", kind: "textarea", max: 600 },
-  ],
   holidayRequestForm: [
     { key: "title", label: "Heading", kind: "text", max: 120 },
     { key: "intro", label: "Introduction", kind: "textarea", max: 600 },
@@ -138,6 +130,10 @@ const FIELDS: Record<BlockType, FieldDef[]> = {
     { key: "title", label: "Heading", kind: "text", max: 120 },
     { key: "intro", label: "Introduction", kind: "textarea", max: 400 },
     { key: "showAddress", label: "Show address, opening hours and directions next to the map", kind: "bool" },
+  ],
+  certificates: [
+    { key: "title", label: "Heading", kind: "text", max: 120 },
+    { key: "intro", label: "Introduction", kind: "textarea", max: 600 },
   ],
   partners: [
     { key: "title", label: "Heading", kind: "text", max: 120 },
@@ -240,6 +236,7 @@ const fromLocalInput = (v: string) => (v ? new Date(v).toISOString() : null);
 export function SectionEditor({ sections, onChange, locale, readOnly }: { sections: SectionDraft[]; onChange: (s: SectionDraft[]) => void; locale: string; readOnly?: boolean }) {
   const [open, setOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const askConfirm = useConfirm();
   const [dragKey, setDragKey] = useState<string | null>(null);
   const [overKey, setOverKey] = useState<string | null>(null);
 
@@ -291,7 +288,7 @@ export function SectionEditor({ sections, onChange, locale, readOnly }: { sectio
                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => move(i, i - 1)} disabled={i === 0} aria-label={`Move section ${i + 1} up`}>↑</button>
                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => move(i, i + 1)} disabled={i === sections.length - 1} aria-label={`Move section ${i + 1} down`}>↓</button>
                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => update(s.key, { isVisible: !s.isVisible })}>{s.isVisible ? "Hide" : "Show"}</button>
-                <button type="button" className="btn btn-danger btn-sm" onClick={() => { if (confirm("Remove this section?")) onChange(sections.filter((x) => x.key !== s.key)); }}>Remove</button>
+                <button type="button" className="btn btn-danger btn-sm" onClick={async () => { if (await askConfirm({ title: "Remove section?", message: <p>The section is removed from this page when you save.</p>, confirmLabel: "Remove", tone: "danger" })) onChange(sections.filter((x) => x.key !== s.key)); }}>Remove</button>
               </div>
             ) : null}
           </div>

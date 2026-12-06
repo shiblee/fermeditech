@@ -6,7 +6,8 @@ import { prisma } from "../../core/db.js";
 import type { Prisma } from "../../generated/prisma/client.js";
 import { ah, badRequest } from "../../core/errors.js";
 import { enabledLocales } from "../languages/service.js";
-import { AVAILABILITY, categoryPath, currentFile, isLive, liveProductWhere, mediaUrls, productPath } from "./service.js";
+import { AVAILABILITY, categoryPath, currentFile, isProductLive, liveProductWhere, mediaUrls, productPath } from "./service.js";
+import { byGroupAndLabel } from "./taxonomy.routes.js";
 
 export const publicCatalogueRouter = Router();
 
@@ -18,23 +19,38 @@ async function localeOf(v: unknown) {
 
 const cache = (res: { set: (k: string, v: string) => void }) => res.set("Cache-Control", "public, max-age=30, stale-while-revalidate=120");
 
+/** Position of each category in the header Products menu. */
+async function categoryMenuOrder() {
+  const items = await prisma.menuItem.findMany({
+    where: { menu: { key: "header" }, linkType: "CATEGORY", categoryId: { not: null } },
+    orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
+    select: { categoryId: true },
+  });
+  const order = new Map<string, number>();
+  for (const i of items) if (!order.has(i.categoryId!)) order.set(i.categoryId!, order.size);
+  return order;
+}
+
 publicCatalogueRouter.get(
   "/categories",
   ah(async (req, res) => {
     const locale = await localeOf(req.query.locale);
     const live = liveProductWhere(locale);
-    const rows = await prisma.category.findMany({
-      where: { isVisible: true },
-      orderBy: { sortOrder: "asc" },
-      include: { translations: true, _count: { select: { products: { where: live } } } },
-    });
+    const [rows, menuOrder] = await Promise.all([
+      prisma.category.findMany({ where: { isActive: true }, include: { translations: true, _count: { select: { products: { where: live } } } } }),
+      categoryMenuOrder(),
+    ]);
+    // Same sequence as the Products menu (managed under Menus); categories not in the menu follow alphabetically.
+    const rank = (id: string) => menuOrder.get(id) ?? Number.MAX_SAFE_INTEGER;
+    const nameIn = (c: (typeof rows)[number]) => c.translations.find((x) => x.locale === locale)?.name ?? "";
+    rows.sort((a, b) => rank(a.id) - rank(b.id) || nameIn(a).localeCompare(nameIn(b), locale));
     cache(res);
     res.json({
       items: rows.flatMap((c) => {
         const t = c.translations.find((x) => x.locale === locale);
         if (!t) return [];
         return [{
-          id: c.id, parentId: c.parentId, name: t.name, slug: t.slug, description: t.description, seo: t.seo, productCount: c._count.products,
+          id: c.id, name: t.name, slug: t.slug, seo: t.seo, productCount: c._count.products,
           path: categoryPath(locale, t.slug),
           alternates: c.translations.map((o) => ({ locale: o.locale, path: categoryPath(o.locale, o.slug) })),
         }];
@@ -67,6 +83,7 @@ const loadProducts = (where: object, take?: number, skip?: number) =>
       translations: true,
       images: { orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }], take: 1 },
     },
+    orderBy: { createdAt: "asc" }, // products are shown in the order they were added
   });
 
 async function cards(rows: ProductRow[], locale: string) {
@@ -110,15 +127,15 @@ publicCatalogueRouter.get(
       : {};
     // Facets are computed with every filter except their own (standard faceted search).
     const scope = { ...base, ...search, ...(category ? { categoryId: category.categoryId } : {}) };
-    // Specification filters (verified values only): spec_<key>=true for yes/no, spec_<key>_max=<n> for numbers.
-    const filterable = await prisma.productAttribute.findMany({ where: { isFilterable: true }, orderBy: { sortOrder: "asc" } });
+    // Specification filters: spec_<key>=true for yes/no, spec_<key>_max=<n> for numbers.
+    const filterable = await (await prisma.productAttribute.findMany({ where: { isFilterable: true } })).sort(byGroupAndLabel(locale));
     const specConditions: Prisma.ProductWhereInput[] = filterable.flatMap((a): Prisma.ProductWhereInput[] => {
       if (a.dataType === "BOOLEAN" && req.query[`spec_${a.key}`] === "true") {
-        return [{ attributes: { some: { attributeId: a.id, valueBool: true, verifiedAt: { not: null } } } }];
+        return [{ attributes: { some: { attributeId: a.id, valueBool: true } } }];
       }
       const max = Number(req.query[`spec_${a.key}_max`]);
       if (a.dataType === "NUMBER" && req.query[`spec_${a.key}_max`] && Number.isFinite(max)) {
-        return [{ attributes: { some: { attributeId: a.id, valueNumber: { lte: max }, verifiedAt: { not: null } } } }];
+        return [{ attributes: { some: { attributeId: a.id, valueNumber: { lte: max } } } }];
       }
       return [];
     });
@@ -132,11 +149,11 @@ publicCatalogueRouter.get(
     const [total, all, manuFacet, availFacet] = await Promise.all([
       prisma.product.count({ where }),
       loadProducts(where),
-      prisma.product.findMany({ where: { ...scope, ...purpose, ...(availability.length ? { availability: { in: availability } } : {}) }, select: { manufacturer: { select: { name: true, slug: true } } } }),
+      prisma.product.findMany({ where: { ...scope, ...purpose, ...(availability.length ? { availability: { in: availability } } : {}) }, select: { manufacturer: { select: { name: true, slug: true, isActive: true } } } }),
       prisma.product.groupBy({ by: ["availability"], _count: true, where: { ...scope, ...purpose, ...(manufacturers.length ? { manufacturer: { slug: { in: manufacturers } } } : {}) } }),
     ]);
     const specValues = filterable.length
-      ? await prisma.productAttributeValue.findMany({ where: { attributeId: { in: filterable.map((a) => a.id) }, verifiedAt: { not: null }, product: scope } })
+      ? await prisma.productAttributeValue.findMany({ where: { attributeId: { in: filterable.map((a) => a.id) }, product: scope } })
       : [];
     const specFacets = filterable.flatMap((a) => {
       const vals = specValues.filter((v) => v.attributeId === a.id);
@@ -151,12 +168,13 @@ publicCatalogueRouter.get(
     const sorted = all.sort((a, b) =>
       f.sort === "name" ? name(a).localeCompare(name(b), locale)
         : f.sort === "manufacturer" ? a.manufacturer.name.localeCompare(b.manufacturer.name) || name(a).localeCompare(name(b), locale)
-          : Number(b.isFeatured) - Number(a.isFeatured) || a.sortOrder - b.sortOrder,
+          : Number(b.isFeatured) - Number(a.isFeatured) || a.createdAt.getTime() - b.createdAt.getTime(),
     );
     const pageRows = sorted.slice((f.page - 1) * f.pageSize, f.page * f.pageSize);
     const manuCounts = new Map<string, { name: string; slug: string; count: number }>();
     for (const m of manuFacet) {
-      const e = manuCounts.get(m.manufacturer.slug) ?? { ...m.manufacturer, count: 0 };
+      if (!m.manufacturer.isActive) continue; // inactive manufacturers are not offered as a filter
+      const e = manuCounts.get(m.manufacturer.slug) ?? { name: m.manufacturer.name, slug: m.manufacturer.slug, count: 0 };
       e.count++;
       manuCounts.set(m.manufacturer.slug, e);
     }
@@ -172,7 +190,7 @@ publicCatalogueRouter.get(
         availability: availFacet.map((a) => ({ value: a.availability, count: a._count })),
         specs: specFacets,
       },
-      category: category ? { id: category.categoryId, name: category.name, slug: category.slug, description: category.description, seo: category.seo } : null,
+      category: category ? { id: category.categoryId, name: category.name, slug: category.slug, seo: category.seo } : null,
     });
   }),
 );
@@ -193,22 +211,22 @@ publicCatalogueRouter.get(
             translations: true,
             images: { orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }] },
             documents: { orderBy: { sortOrder: "asc" }, include: { document: { include: { versions: { include: { media: true } } } } } },
-            attributes: { where: { verifiedAt: { not: null } }, include: { attribute: true } },
+            attributes: { include: { attribute: true } },
             relatedFrom: { include: { to: { include: { manufacturer: true, category: { include: { translations: true } }, translations: true, images: { orderBy: [{ isPrimary: "desc" }], take: 1 } } } } },
           },
         },
       },
     });
     const p = t?.product;
-    if (!t || !p || p.deletedAt || p.needsVerification || !p.isCatalogueListed || !isLive(t, now)) {
+    if (!t || !p || !isProductLive(p)) {
       const other = await prisma.productTranslation.findMany({ where: { slug }, include: { product: { include: { translations: true } } } });
-      const availableIn = other.flatMap((o) => o.product.translations.filter((x) => x.locale !== locale && isLive(x, now) && !o.product.needsVerification && !o.product.deletedAt)
+      const availableIn = other.flatMap((o) => o.product.translations.filter((x) => x.locale !== locale && isProductLive(o.product))
         .map((x) => ({ locale: x.locale, path: productPath(x.locale, x.slug), title: x.name })));
       res.status(404).json({ error: { code: "NOT_FOUND", message: "Product not found" }, availableIn });
       return;
     }
     const media = new Map((await prisma.media.findMany({ where: { id: { in: p.images.map((i) => i.mediaId) } } })).map((m) => [m.id, m]));
-    const relatedLive = p.relatedFrom.filter((r) => !r.to.deletedAt && !r.to.needsVerification && r.to.isCatalogueListed && r.to.translations.some((x) => x.locale === locale && isLive(x, now)));
+    const relatedLive = p.relatedFrom.filter((r) => isProductLive(r.to) && r.to.translations.some((x) => x.locale === locale));
     const cat = p.category.translations.find((x) => x.locale === locale);
     cache(res);
     res.json({
@@ -216,7 +234,7 @@ publicCatalogueRouter.get(
         id: p.id, name: t.name, slug: t.slug, shortDescription: t.shortDescription, fullDescription: t.fullDescription,
         keyFeatures: (t.keyFeatures as string[] | null) ?? [], intendedUse: t.intendedUse, safetyInfo: t.safetyInfo, warrantyInfo: t.warrantyInfo,
         seo: t.seo, updatedAt: t.updatedAt,
-        manufacturer: { name: p.manufacturer.name, website: p.manufacturer.website },
+        manufacturer: { name: p.manufacturer.name },
         modelNumber: p.modelNumber, sku: p.sku, availability: p.availability,
         saleEnabled: p.saleEnabled, rentalEnabled: p.rentalEnabled, maintenanceEnabled: p.maintenanceEnabled,
         category: cat ? { name: cat.name, slug: cat.slug, path: categoryPath(locale, cat.slug) } : null,
@@ -225,13 +243,13 @@ publicCatalogueRouter.get(
           .filter((d) => d.document.status === "PUBLISHED" && d.document.visibility === "PUBLIC")
           .map((d) => ({ id: d.document.id, type: d.document.type, title: (d.document.title as Record<string, string>)[locale] || Object.values(d.document.title as Record<string, string>)[0], language: d.document.locale, file: currentFile(d.document) })),
         specs: p.attributes
-          .sort((a, b) => a.attribute.group.localeCompare(b.attribute.group) || a.attribute.sortOrder - b.attribute.sortOrder)
+          .sort((a, b) => byGroupAndLabel(locale)(a.attribute, b.attribute))
           .map((a) => ({
             group: a.attribute.group, label: (a.attribute.labels as Record<string, string>)[locale] ?? a.attribute.key, unit: a.attribute.unit,
             value: a.valueNumber !== null ? Number(a.valueNumber) : a.valueBool !== null ? a.valueBool : a.valueText,
           })),
         related: await cards(relatedLive.map((r) => r.to), locale),
-        alternates: p.translations.filter((x) => isLive(x, now)).map((x) => ({ locale: x.locale, path: productPath(x.locale, x.slug) })),
+        alternates: p.translations.map((x) => ({ locale: x.locale, path: productPath(x.locale, x.slug) })),
       },
     });
   }),
@@ -247,12 +265,12 @@ publicCatalogueRouter.get(
       include: {
         manufacturer: true, category: { include: { translations: true } }, translations: true,
         images: { orderBy: [{ isPrimary: "desc" }], take: 1 },
-        attributes: { where: { verifiedAt: { not: null } }, include: { attribute: true } },
+        attributes: { include: { attribute: true } },
       },
     });
     const base = await cards(rows, locale);
-    const attrs = new Map<string, { key: string; label: string; unit: string | null; group: string; sort: number }>();
-    for (const r of rows) for (const a of r.attributes) attrs.set(a.attribute.key, { key: a.attribute.key, label: (a.attribute.labels as Record<string, string>)[locale] ?? a.attribute.key, unit: a.attribute.unit, group: a.attribute.group, sort: a.attribute.sortOrder });
+    const attrs = new Map<string, { key: string; label: string; unit: string | null; group: string }>();
+    for (const r of rows) for (const a of r.attributes) attrs.set(a.attribute.key, { key: a.attribute.key, label: (a.attribute.labels as Record<string, string>)[locale] ?? a.attribute.key, unit: a.attribute.unit, group: a.attribute.group });
     res.json({
       items: ids.flatMap((id) => {
         const c = base.find((b) => b.id === id);
@@ -260,7 +278,7 @@ publicCatalogueRouter.get(
         if (!c || !r) return [];
         return [{ ...c, specs: Object.fromEntries(r.attributes.map((a) => [a.attribute.key, a.valueNumber !== null ? Number(a.valueNumber) : a.valueBool ?? a.valueText])) }];
       }),
-      attributes: [...attrs.values()].sort((a, b) => a.group.localeCompare(b.group) || a.sort - b.sort),
+      attributes: [...attrs.values()].sort((a, b) => a.group.localeCompare(b.group) || a.label.localeCompare(b.label, locale)),
     });
   }),
 );
@@ -274,7 +292,7 @@ publicCatalogueRouter.get(
     let rows = await loadProducts({ ...liveProductWhere(locale), ...(ids.length ? { id: { in: ids } } : { isFeatured: true }) }, ids.length ? undefined : limit);
     // No products chosen and none marked "featured": show the first live catalogue products instead.
     if (!ids.length && rows.length === 0) rows = await loadProducts(liveProductWhere(locale), limit);
-    const ordered = ids.length ? ids.flatMap((id) => rows.filter((r) => r.id === id)) : rows.sort((a, b) => Number(b.isFeatured) - Number(a.isFeatured) || a.sortOrder - b.sortOrder);
+    const ordered = ids.length ? ids.flatMap((id) => rows.filter((r) => r.id === id)) : rows.sort((a, b) => Number(b.isFeatured) - Number(a.isFeatured) || a.createdAt.getTime() - b.createdAt.getTime());
     cache(res);
     res.json({ items: await cards(ordered, locale) });
   }),
@@ -303,22 +321,43 @@ publicCatalogueRouter.get(
   }),
 );
 
-/** Equipment we maintain/repair, independent of what is for sale (spec §7.6). Names only; verified records. */
+/** Certificates shown on the Certificates page: published, public and not expired, newest first. */
+publicCatalogueRouter.get(
+  "/certificates",
+  ah(async (req, res) => {
+    const locale = await localeOf(req.query.locale);
+    const rows = await prisma.document.findMany({
+      where: { type: "CERTIFICATE", status: "PUBLISHED", visibility: "PUBLIC", OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] },
+      orderBy: { createdAt: "desc" },
+      include: { versions: { include: { media: true } } },
+    });
+    cache(res);
+    res.json({
+      items: rows.map((d) => ({
+        id: d.id,
+        title: (d.title as Record<string, string>)[locale] || Object.values(d.title as Record<string, string>).find(Boolean) || "",
+        expiresAt: d.expiresAt, file: currentFile(d),
+      })).filter((d) => d.file),
+    });
+  }),
+);
+
+/** Equipment we maintain/repair, independent of what is for sale (spec §7.6). Names only; active products. */
 publicCatalogueRouter.get(
   "/supported",
   ah(async (req, res) => {
     const locale = await localeOf(req.query.locale);
     const rows = await prisma.product.findMany({
-      where: { deletedAt: null, needsVerification: false, maintenanceEnabled: true, translations: { some: { locale } } },
+      where: { isActive: true, maintenanceEnabled: true, translations: { some: { locale } } },
       include: { manufacturer: true, category: { include: { translations: { where: { locale } } } }, translations: true },
-      orderBy: { sortOrder: "asc" },
+      orderBy: { createdAt: "asc" },
     });
     const now = new Date();
     cache(res);
     res.json({
       items: rows.map((p) => {
         const t = p.translations.find((x) => x.locale === locale)!;
-        const live = p.isCatalogueListed && isLive(t, now);
+        const live = p.isCatalogueListed;
         return { id: p.id, name: t.name, manufacturer: p.manufacturer.name, category: p.category.translations[0]?.name ?? "", path: live ? productPath(locale, t.slug) : null };
       }),
     });
@@ -328,10 +367,10 @@ publicCatalogueRouter.get(
 /** All live product URLs for the sitemap. */
 export async function productSitemapEntries() {
   const locales = await enabledLocales();
-  const rows = await prisma.product.findMany({ where: { deletedAt: null, needsVerification: false, isCatalogueListed: true }, include: { translations: true } });
+  const rows = await prisma.product.findMany({ where: { isActive: true, isCatalogueListed: true }, include: { translations: true } });
   const now = new Date();
   return rows.flatMap((p) => {
-    const live = p.translations.filter((t) => locales.includes(t.locale) && isLive(t, now) && !String((t.seo as { robots?: string } | null)?.robots ?? "").startsWith("noindex"));
+    const live = p.translations.filter((t) => locales.includes(t.locale) && !String((t.seo as { robots?: string } | null)?.robots ?? "").startsWith("noindex"));
     return live.map((t) => ({ path: productPath(t.locale, t.slug), lastModified: t.updatedAt, alternates: live.map((o) => ({ locale: o.locale, path: productPath(o.locale, o.slug) })) }));
   });
 }

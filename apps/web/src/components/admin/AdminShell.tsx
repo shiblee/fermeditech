@@ -1,10 +1,11 @@
 "use client";
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { api, type Me } from "@/lib/admin-api";
+import { nameInitials } from "@/lib/format";
 import { Icon } from "../Icon";
 import { Wordmark } from "../site/Brand";
-import { SkeletonRows, ToastProvider } from "./ui";
+import { ConfirmProvider, SkeletonRows, ToastProvider } from "./ui";
 
 const MeCtx = createContext<Me | null>(null);
 export const useMe = () => useContext(MeCtx)!;
@@ -13,49 +14,22 @@ export const useCan = () => {
   return (permission: string) => me.permissions.includes(permission);
 };
 
+type NavItem = { href: string; label: string; icon: string; perm: string };
+
+// Administration pages open from the account menu in the top bar, not from the sidebar.
+const ADMIN_MENU: NavItem[] = [
+  { href: "/admin/settings", label: "Settings", icon: "wrench", perm: "settings.view" },
+  { href: "/admin/retention", label: "Data retention", icon: "clock", perm: "privacy.view" },
+  { href: "/admin/email-templates", label: "E-mail templates", icon: "mail", perm: "email_templates.view" },
+  { href: "/admin/email-logs", label: "E-mail log", icon: "mail", perm: "email_logs.view" },
+  { href: "/admin/audit", label: "Audit log", icon: "clock", perm: "audit_logs.view" },
+];
+
 // Only modules that are built are listed; later phases add theirs (no dead links).
-const NAV: { group: string; items: { href: string; label: string; icon: string; perm: string }[] }[] = [
+const NAV: { group: string; items: NavItem[] }[] = [
   { group: "", items: [
     { href: "/admin", label: "Dashboard", icon: "pulse", perm: "dashboard.view" },
-    { href: "/admin/reports", label: "Reports", icon: "pulse", perm: "reports.view" },
   ] },
-  {
-    group: "Website",
-    items: [
-      { href: "/admin/pages", label: "Pages & homepage", icon: "book", perm: "pages.view" },
-      { href: "/admin/menus", label: "Navigation menus", icon: "menu", perm: "menus.view" },
-      { href: "/admin/blog", label: "Knowledge centre", icon: "book", perm: "blog.view" },
-      { href: "/admin/announcements", label: "Announcements", icon: "alert", perm: "announcements.view" },
-      { href: "/admin/partners", label: "Partner logos", icon: "award", perm: "partners.view" },
-      { href: "/admin/media", label: "Media library", icon: "clipboard", perm: "media.view" },
-      { href: "/admin/redirects", label: "Redirects", icon: "arrowRight", perm: "redirects.view" },
-    ],
-  },
-  {
-    group: "Service",
-    items: [
-      { href: "/admin/service", label: "Service & breakdowns", icon: "wrench", perm: "service_requests.view" },
-      { href: "/admin/technicians", label: "Technicians", icon: "users", perm: "technicians.view" },
-      { href: "/admin/holiday", label: "Holiday oxygen", icon: "plane", perm: "holiday.view" },
-      { href: "/admin/training", label: "Training", icon: "graduation", perm: "training.view" },
-    ],
-  },
-  {
-    group: "Sales",
-    items: [
-      { href: "/admin/quotations", label: "Quotations", icon: "clipboard", perm: "quotations.view" },
-      { href: "/admin/rentals", label: "Rentals", icon: "truck", perm: "rentals.view" },
-    ],
-  },
-  {
-    group: "Customers",
-    items: [
-      { href: "/admin/inquiries", label: "Inquiries", icon: "mail", perm: "inquiries.view" },
-      { href: "/admin/customers", label: "Customers", icon: "users", perm: "customers.view" },
-      { href: "/admin/organizations", label: "Organizations", icon: "building", perm: "organizations.view" },
-      { href: "/admin/devices", label: "Customer devices", icon: "device", perm: "devices.view" },
-    ],
-  },
   {
     group: "Products",
     items: [
@@ -63,9 +37,23 @@ const NAV: { group: string; items: { href: string; label: string; icon: string; 
       { href: "/admin/categories", label: "Categories", icon: "menu", perm: "categories.view" },
       { href: "/admin/manufacturers", label: "Manufacturers", icon: "award", perm: "manufacturers.view" },
       { href: "/admin/attributes", label: "Specifications", icon: "clipboard", perm: "attributes.view" },
-      { href: "/admin/documents", label: "Document library", icon: "book", perm: "documents.view" },
-      { href: "/admin/inventory", label: "Inventory", icon: "truck", perm: "inventory.view" },
-      { href: "/admin/assignments", label: "Assignments & history", icon: "pulse", perm: "inventory.view" },
+      { href: "/admin/documents", label: "Product manuals", icon: "book", perm: "documents.view" },
+      { href: "/admin/certificates", label: "Certificates", icon: "award", perm: "documents.view" },
+    ],
+  },
+  {
+    group: "Service",
+    items: [
+      { href: "/admin/service", label: "Maintenance and repair", icon: "wrench", perm: "service_requests.view" },
+      { href: "/admin/holiday", label: "Holiday oxygen", icon: "plane", perm: "holiday.view" },
+      { href: "/admin/breakdowns", label: "Breakdowns", icon: "alert", perm: "breakdowns.view" },
+      { href: "/admin/advice", label: "Tailored advice", icon: "lightbulb", perm: "inquiries.view" },
+    ],
+  },
+  {
+    group: "Inquiries",
+    items: [
+      { href: "/admin/inquiries", label: "Contact", icon: "mail", perm: "inquiries.view" },
     ],
   },
   {
@@ -75,20 +63,56 @@ const NAV: { group: string; items: { href: string; label: string; icon: string; 
       { href: "/admin/languages", label: "Languages", icon: "globe", perm: "languages.view" },
     ],
   },
-  {
-    group: "Administration",
-    items: [
-      { href: "/admin/settings", label: "Settings", icon: "wrench", perm: "settings.view" },
-      { href: "/admin/users", label: "Admin users", icon: "users", perm: "users.view" },
-      { href: "/admin/roles", label: "Roles & permissions", icon: "shield", perm: "roles.view" },
-      { href: "/admin/privacy", label: "Privacy requests", icon: "shield", perm: "privacy.view" },
-      { href: "/admin/retention", label: "Data retention", icon: "clock", perm: "privacy.view" },
-      { href: "/admin/email-templates", label: "E-mail templates", icon: "mail", perm: "email_templates.view" },
-      { href: "/admin/email-logs", label: "E-mail log", icon: "mail", perm: "email_logs.view" },
-      { href: "/admin/audit", label: "Audit log", icon: "clock", perm: "audit_logs.view" },
-    ],
-  },
 ];
+
+function AccountMenu({ me, initials, isActive }: { me: Me; initials: string; isActive: (href: string) => boolean }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const pathname = usePathname();
+  const items = ADMIN_MENU.filter((i) => me.permissions.includes(i.perm));
+
+  useEffect(() => setOpen(false), [pathname]);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => { document.removeEventListener("mousedown", onDown); document.removeEventListener("keydown", onKey); };
+  }, [open]);
+
+  const chip = (
+    <>
+      <span className="avatar" aria-hidden="true">{initials}</span>
+      <span>
+        <strong>{me.user!.name}</strong>
+        <br />
+        <span className="muted small">Super admin</span>
+      </span>
+    </>
+  );
+  if (!items.length) return <div className="user-chip">{chip}</div>;
+  return (
+    <div className="account-menu" ref={ref}>
+      <button type="button" className="user-chip" aria-haspopup="true" aria-expanded={open} aria-controls="account-menu" onClick={() => setOpen((o) => !o)}>
+        {chip}
+        <Icon name="chevronDown" />
+      </button>
+      {open ? (
+        <ul id="account-menu" className="account-menu-list">
+          {items.map((i) => (
+            <li key={i.href}>
+              <a href={i.href} aria-current={isActive(i.href) ? "page" : undefined}>
+                <Icon name={i.icon} />
+                {i.label}
+              </a>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
 
 export function AdminShell({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<Me | null>(null);
@@ -99,7 +123,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     api<Me>("/auth/me").then((m) => {
-      if (!m.user || m.user.type !== "STAFF" || (m.mfa.required && !m.mfa.passed)) {
+      if (!m.user || m.user.type !== "ADMIN" || (m.mfa.required && !m.mfa.passed)) {
         router.replace(`/admin/login?next=${encodeURIComponent(pathname)}`);
       } else setMe(m);
     });
@@ -114,11 +138,12 @@ export function AdminShell({ children }: { children: ReactNode }) {
     await api("/auth/logout", { method: "POST" });
     router.replace("/admin/login");
   };
-  const initials = `${me.user!.firstName[0] ?? ""}${me.user!.lastName[0] ?? ""}`.toUpperCase();
+  const initials = nameInitials(me.user!.name);
 
   return (
     <MeCtx.Provider value={me}>
       <ToastProvider>
+      <ConfirmProvider>
         <div className="shell" data-collapsed={collapsed} data-mobile-open={mobileOpen}>
           <aside className="sidebar" aria-label="Admin navigation">
             <a href="/admin" className="brand">
@@ -147,12 +172,6 @@ export function AdminShell({ children }: { children: ReactNode }) {
                 );
               })}
             </nav>
-            <div className="bottom">
-              <a className="nav" href="/nl" target="_blank" rel="noopener">
-                <Icon name="globe" />
-                <span className="label">View website</span>
-              </a>
-            </div>
           </aside>
           <div>
             <header className="topbar">
@@ -160,20 +179,14 @@ export function AdminShell({ children }: { children: ReactNode }) {
                 <Icon name="menu" />
               </button>
               <div className="spacer" />
-              <div className="user-chip">
-                <span className="avatar" aria-hidden="true">{initials}</span>
-                <span>
-                  <strong>{me.user!.firstName} {me.user!.lastName}</strong>
-                  <br />
-                  <span className="muted small">{me.roles.join(", ")}</span>
-                </span>
-              </div>
+              <AccountMenu me={me} initials={initials} isActive={isActive} />
               <button type="button" className="btn btn-secondary btn-sm" onClick={logout}>Sign out</button>
             </header>
             <main className="content" id="main">{children}</main>
             <footer className="admin-copyright">© {new Date().getFullYear()} Fermeditech B.V. All rights reserved.</footer>
           </div>
         </div>
+      </ConfirmProvider>
       </ToastProvider>
     </MeCtx.Provider>
   );

@@ -10,14 +10,14 @@ export const app = createApp();
 export const ORIGIN = "http://localhost:3100";
 export const PASSWORD = "Correct-horse-battery-9";
 
-export async function staffUser(email: string, roleKey: string) {
+/** Creates an admin account (every admin has full access) with two-factor sign-in enrolled. */
+export async function adminUser(email: string) {
   const secret = generateSecret();
-  const role = await prisma.role.findUniqueOrThrow({ where: { key: roleKey } });
   await prisma.user.deleteMany({ where: { email } });
   await prisma.user.create({
     data: {
-      email, type: "STAFF", firstName: "Test", lastName: roleKey, passwordHash: await argon2.hash(PASSWORD),
-      mfaSecretEnc: encrypt(secret), mfaEnabledAt: new Date(), roles: { create: { roleId: role.id } },
+      email, type: "ADMIN", name: "Test Admin", passwordHash: await argon2.hash(PASSWORD),
+      mfaSecretEnc: encrypt(secret), mfaEnabledAt: new Date(),
     },
   });
   return secret;

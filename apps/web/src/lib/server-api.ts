@@ -28,23 +28,32 @@ export async function getSitemapEntries(): Promise<{ path: string; lastModified:
   return (await res.json()).entries;
 }
 
-/** True when the visitor is signed-in staff (used to preview the site while Coming Soon mode is on). */
-export async function isStaffPreview(): Promise<boolean> {
+/** True when the visitor is a signed-in admin (used to preview the site while Coming Soon mode is on). */
+export async function isAdminPreview(): Promise<boolean> {
   const jar = await cookies();
   const sid = jar.get("ft_sid")?.value;
   if (!sid) return false;
   const res = await fetch(`${API}/api/auth/me`, { headers: { cookie: `ft_sid=${sid}` }, cache: "no-store" });
   if (!res.ok) return false;
   const me = await res.json();
-  return me.user?.type === "STAFF" && (!me.mfa.required || me.mfa.passed);
+  return me.user?.type === "ADMIN" && (!me.mfa.required || me.mfa.passed);
 }
 
 export const siteUrl = () => (process.env.SITE_URL ?? "http://localhost:3100").replace(/\/$/, "");
 
-export interface Partner { id: string; name: string; url: string; logo: { url: string; small: string; width: number | null; height: number | null } }
+export interface Partner { id: string; name: string; logo: { url: string; small: string; width: number | null; height: number | null } }
 
 export async function getPartners(locale: string): Promise<Partner[]> {
-  const res = await fetch(`${API}/api/public/partners?locale=${encodeURIComponent(locale)}`, { next: { revalidate: REVALIDATE, tags: ["site"] } });
+  const res = await fetch(`${API}/api/public/partner-logos?locale=${encodeURIComponent(locale)}`, { next: { revalidate: REVALIDATE, tags: ["site"] } });
+  if (!res.ok) return [];
+  return (await res.json()).items;
+}
+
+export interface Certificate { id: string; title: string; expiresAt: string | null; file: { url: string; sizeBytes: number } | null }
+
+/** Certificates managed in Admin → Certificates (published, public, not expired). */
+export async function getCertificates(locale: string): Promise<Certificate[]> {
+  const res = await fetch(`${API}/api/public/catalogue/certificates?locale=${encodeURIComponent(locale)}`, { next: { revalidate: REVALIDATE, tags: ["site"] } });
   if (!res.ok) return [];
   return (await res.json()).items;
 }

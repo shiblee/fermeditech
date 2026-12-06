@@ -1,143 +1,170 @@
 "use client";
+// An inquiry from the website contact form: the message, who sent it, its status and the history of every status change.
 import { use, useCallback, useEffect, useState } from "react";
-import { WORKFLOWS } from "@fermeditech/shared";
 import { api, errorText } from "@/lib/admin-api";
 import { useCan } from "@/components/admin/AdminShell";
-import { Alert, fmtDate, SelectField, SkeletonRows, TextField, useToast } from "@/components/admin/ui";
-
-const STATUS_LABEL: Record<string, string> = { NEW: "New", IN_PROGRESS: "In progress", AWAITING_CUSTOMER: "Awaiting customer", RESOLVED: "Resolved", CONVERTED: "Converted", CLOSED: "Closed", SPAM: "Spam" };
-const NOTE_LABEL: Record<string, string> = { NOTE: "Note", CALL: "Phone call", EMAIL_OUT: "E-mail sent", EMAIL_IN: "E-mail received", STATUS: "Status" };
+import { Alert, Checkbox, fmtDate, SelectField, SkeletonRows, TextField, useToast } from "@/components/admin/ui";
+import { Icon } from "@/components/Icon";
+import { INQUIRY_STATUSES, INQUIRY_STATUS_LABEL, INQUIRY_STATUS_TONE, statusLabel } from "@/lib/inquiry-status";
 
 interface Detail {
-  id: string; reference: string; type: string; status: string; priority: string; subject: string | null; message: string | null; locale: string; source: string;
-  createdAt: string; privacyAckAt: string; assignedTo: string | null; followUpAt: string | null; tags: string[];
-  payload: Record<string, string> | null; customer: { id: string; name: string; email: string; phone: string | null };
-  product: { id: string; name: string } | null; otherInquiries: number;
-  staff: { id: string; firstName: string; lastName: string }[];
-  notes: { id: string; kind: string; body: string; actor: string | null; createdAt: string }[];
+  id: string; reference: string; type: string; status: string; subject: string | null; message: string | null; locale: string; source: string; createdAt: string;
+  payload: Record<string, string> | null; contact: { name: string; email: string; phone: string | null };
+  product: { id: string; name: string } | null;
+  history: { id: string; from: string | null; to: string; note: string | null; notified: boolean; at: string; by: string | null }[];
 }
+
+const NOTE_MAX = 2000;
 
 export default function InquiryDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const can = useCan();
   const toast = useToast();
   const [d, setD] = useState<Detail | null>(null);
-  const [note, setNote] = useState({ body: "", kind: "NOTE" });
-  const [meta, setMeta] = useState({ assignedTo: "", priority: "NORMAL", followUpAt: "", tags: "" });
   const [error, setError] = useState("");
+  const [to, setTo] = useState("");
+  const [note, setNote] = useState("");
+  const [notify, setNotify] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   const load = useCallback(async () => {
     const r = await api<Detail>(`/admin/inquiries/${id}`);
-    setD(r);
-    setMeta({ assignedTo: r.assignedTo ?? "", priority: r.priority, followUpAt: r.followUpAt ? r.followUpAt.slice(0, 10) : "", tags: r.tags.join(", ") });
+    setD(r); setTo(r.status);
   }, [id]);
   useEffect(() => { load().catch((e) => setError(errorText(e))); }, [load]);
 
-  if (!d) return error ? <Alert tone="danger">{error}</Alert> : <SkeletonRows rows={8} />;
-  const next = (WORKFLOWS.inquiry.transitions as Record<string, readonly string[]>)[d.status] ?? [];
+  if (!d) return error ? <Alert tone="danger">{error}</Alert> : <SkeletonRows rows={6} />;
   const p = d.payload ?? {};
+  const name = p.name || d.contact.name;
+  const phone = p.phone || d.contact.phone || "";
 
-  const run = async (fn: () => Promise<unknown>, ok: string) => {
-    setError("");
-    try { await fn(); toast(ok); await load(); } catch (e) { setError(errorText(e)); }
+  const canChange = can("inquiries.edit");
+  const changed = to !== d.status;
+  const canSave = canChange && !saving && (changed || note.trim().length > 0);
+  const save = async () => {
+    setSaving(true); setError("");
+    try {
+      await api(`/admin/inquiries/${id}/status`, { method: "PUT", body: { status: to, note: note.trim(), notifyCustomer: notify } });
+      toast(`${changed ? `Status set to ${statusLabel(to)}` : "Note saved"}${notify ? " · e-mail sent to the sender" : ""}`);
+      setNote(""); setNotify(false);
+      await load();
+    } catch (e) { setError(errorText(e)); } finally { setSaving(false); }
   };
+
+  const rows: [string, React.ReactNode][] = [
+    ["Name", name || "—"],
+    ["E-mail", <a key="e" href={`mailto:${d.contact.email}`}>{d.contact.email}</a>],
+    ["Phone", phone ? <a key="p" href={`tel:${phone.replace(/[^+0-9]/g, "")}`}>{phone}</a> : "—"],
+    ...(p.organization ? [["Organization", p.organization] as [string, React.ReactNode]] : []),
+    ...(p.address || p.postalCode ? [["Address", [p.address, p.postalCode].filter(Boolean).join(", ")] as [string, React.ReactNode]] : []),
+    ...(d.product ? [["Product", <a key="pr" href={`/admin/products/${d.product.id}`}>{d.product.name}</a>] as [string, React.ReactNode]] : []),
+    ["Language", d.locale.toUpperCase()],
+    ["Received", fmtDate(d.createdAt)],
+  ];
 
   return (
     <>
       <div className="page-header">
         <div>
-          <p className="small"><a href="/admin/inquiries">← All inquiries</a></p>
+          <p className="small">{d.type === "CONSULTATION" ? <a href="/admin/advice">← Tailored advice</a> : <a href="/admin/inquiries">← All contact messages</a>}</p>
           <h1><span className="mono">{d.reference}</span> · {d.subject}</h1>
-          <p>Received {fmtDate(d.createdAt)} via {d.source} · {d.locale.toUpperCase()} · privacy statement accepted {fmtDate(d.privacyAckAt)}</p>
         </div>
-        <span className="badge badge-info" style={{ fontSize: ".9375rem" }}>{STATUS_LABEL[d.status] ?? d.status}</span>
+        <span className={`badge badge-${INQUIRY_STATUS_TONE[d.status] ?? "neutral"}`} style={{ fontSize: ".9375rem" }}>{INQUIRY_STATUS_LABEL[d.status] ?? d.status}</span>
       </div>
       {error ? <Alert tone="danger">{error}</Alert> : null}
       <div className="split">
-        <div>
+        <div style={{ display: "grid", gap: 16, alignContent: "start" }}>
           <section className="card">
             <h2>Message</h2>
-            <p style={{ whiteSpace: "pre-wrap" }}>{d.message}</p>
-            {d.product ? <p className="small">Product: <a href={`/admin/products/${d.product.id}`}>{d.product.name}</a></p> : null}
+            <p style={{ whiteSpace: "pre-wrap", margin: 0 }}>{d.message}</p>
           </section>
+          <StatusHistory d={d} />
+        </div>
+        <div style={{ display: "grid", gap: 16, alignContent: "start" }}>
+          {canChange ? (
+            <section className="card" aria-labelledby="change-status">
+              <h2 id="change-status">Change status</h2>
+              <SelectField label="Status" value={to} onChange={setTo} keepOrder
+                options={INQUIRY_STATUSES.map((s) => ({ value: s, label: `${INQUIRY_STATUS_LABEL[s]}${s === d.status ? " (current)" : ""}` }))} />
+              <TextField label="Note (optional)" value={note} onChange={setNote} multiline rows={3} max={NOTE_MAX}
+                placeholder={changed ? `Why it is now ${statusLabel(to).toLowerCase()}…` : "Add a note to the history…"} />
+              <Checkbox label="Send this update to the sender by e-mail" checked={notify} onChange={setNotify}
+                hint={notify ? `${d.contact.email} receives the new status${note.trim() ? " and your note" : ""}.` : "Otherwise it is only saved in the history."} />
+              <button className="btn btn-primary" style={{ width: "100%", marginTop: 12 }} disabled={!canSave} onClick={() => void save()}>
+                {saving ? "Saving…" : changed ? `Set to ${statusLabel(to)}${notify ? " and e-mail" : ""}` : notify ? "Save note and e-mail" : "Save note"}
+              </button>
+            </section>
+          ) : null}
           <section className="card">
-            <h2>History</h2>
-            {can("inquiries.edit") ? (
-              <div style={{ marginBottom: 16 }}>
-                <div className="grid grid-3">
-                  <SelectField label="Type" value={note.kind} onChange={(kind) => setNote({ ...note, kind })} options={["NOTE", "CALL", "EMAIL_OUT", "EMAIL_IN"].map((k) => ({ value: k, label: NOTE_LABEL[k]! }))} />
-                </div>
-                <TextField label="Internal note" value={note.body} onChange={(body) => setNote({ ...note, body })} multiline rows={3} max={4000} hint="Internal only. Not sent to the customer." />
-                <button className="btn btn-primary btn-sm" disabled={!note.body.trim()} onClick={() => run(async () => { await api(`/admin/inquiries/${id}/notes`, { body: note }); setNote({ body: "", kind: "NOTE" }); }, "Note added")}>Add to history</button>
-              </div>
-            ) : null}
-            {d.notes.length === 0 ? <p className="muted">No history yet.</p> : (
-              <ol style={{ listStyle: "none", padding: 0, margin: 0 }}>
-                {d.notes.map((n) => (
-                  <li key={n.id} style={{ borderLeft: "3px solid var(--color-border-strong)", padding: "4px 0 12px 14px", marginBottom: 8 }}>
-                    <div className="small muted"><strong>{NOTE_LABEL[n.kind] ?? n.kind}</strong> · {n.actor ?? "System"} · {fmtDate(n.createdAt)}</div>
-                    <div style={{ whiteSpace: "pre-wrap" }}>{n.body}</div>
-                  </li>
-                ))}
-              </ol>
-            )}
+            <h2>From</h2>
+            <dl className="inquiry-facts">
+              {rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+            </dl>
           </section>
         </div>
-        <aside>
-          <section className="card">
-            <h2>Contact</h2>
-            <p style={{ margin: 0 }}><strong>{d.customer.name}</strong>{p.organization ? <><br />{p.organization}</> : null}</p>
-            <p><a href={`mailto:${d.customer.email}?subject=${encodeURIComponent(`${d.reference}: ${d.subject ?? ""}`)}`}>{d.customer.email}</a>{p.phone ? <><br /><a href={`tel:${p.phone}`}>{p.phone}</a></> : null}</p>
-            {p.address || p.postalCode ? <p className="small">{p.address}{p.address && p.postalCode ? ", " : ""}{p.postalCode}</p> : null}
-            {d.otherInquiries ? <p className="small muted">{d.otherInquiries} other inquir{d.otherInquiries === 1 ? "y" : "ies"} from this customer.</p> : null}
-          </section>
-          {can("inquiries.transition") && ["NEW", "IN_PROGRESS", "AWAITING_CUSTOMER"].includes(d.status) && (can("service_requests.create") || can("quotations.create")) ? (
-            <section className="card">
-              <h2>Convert</h2>
-              <p className="small muted">Create the follow-up record with this customer and message. The inquiry is marked converted and links to it.</p>
-              <div style={{ display: "grid", gap: 8 }}>
-                {can("service_requests.create") ? (
-                  <div className="btn-row">
-                    <select aria-label="Service type" id="cv-type" defaultValue={d.type === "BREAKDOWN" || d.type === "REPAIR" ? d.type : "MAINTENANCE"} style={{ width: "auto" }}>
-                      {["MAINTENANCE", "REPAIR", "BREAKDOWN", "INSPECTION", "INSTALLATION"].map((t) => <option key={t} value={t}>{t.toLowerCase()}</option>)}
-                    </select>
-                    <button className="btn btn-secondary btn-sm" onClick={() => run(async () => {
-                      const r = await api<{ path: string }>(`/admin/inquiries/${id}/convert`, { body: { to: "SERVICE", serviceType: (document.getElementById("cv-type") as HTMLSelectElement).value } });
-                      location.href = r.path;
-                    }, "Service request created")}>To service request</button>
-                  </div>
-                ) : null}
-                {can("quotations.create") ? <button className="btn btn-secondary btn-sm" onClick={() => run(async () => { const r = await api<{ path: string }>(`/admin/inquiries/${id}/convert`, { body: { to: "QUOTATION" } }); location.href = r.path; }, "Draft quotation created")}>To draft quotation</button> : null}
-              </div>
-            </section>
-          ) : null}
-          {can("inquiries.transition") && next.length ? (
-            <section className="card">
-              <h2>Status</h2>
-              <div style={{ display: "grid", gap: 8 }}>
-                {next.filter((s) => s !== "CONVERTED").map((s) => (
-                  <button key={s} className={`btn ${s === "SPAM" ? "btn-danger" : s === "RESOLVED" || s === "CLOSED" ? "btn-success" : "btn-secondary"}`} onClick={() => run(() => api(`/admin/inquiries/${id}/transition`, { body: { to: s } }), `Moved to ${STATUS_LABEL[s]}`)}>
-                    {s === "IN_PROGRESS" && d.status === "NEW" ? "Start handling" : `Mark as ${STATUS_LABEL[s]?.toLowerCase()}`}
-                  </button>
-                ))}
-              </div>
-            </section>
-          ) : null}
-          <section className="card">
-            <h2>Handling</h2>
-            <fieldset disabled={!can("inquiries.edit")} style={{ border: 0, padding: 0, margin: 0 }}>
-              <SelectField label="Assigned to" value={meta.assignedTo} onChange={(assignedTo) => setMeta({ ...meta, assignedTo })} options={[{ value: "", label: "Unassigned" }, ...d.staff.map((s) => ({ value: s.id, label: `${s.firstName} ${s.lastName}` }))]} />
-              <SelectField label="Priority" value={meta.priority} onChange={(priority) => setMeta({ ...meta, priority })} options={["LOW", "NORMAL", "HIGH", "URGENT"].map((v) => ({ value: v, label: v.toLowerCase() }))} />
-              <div className="field"><label htmlFor="fu">Follow up on</label><input id="fu" type="date" value={meta.followUpAt} onChange={(e) => setMeta({ ...meta, followUpAt: e.target.value })} /></div>
-              <TextField label="Tags (comma-separated)" value={meta.tags} onChange={(tags) => setMeta({ ...meta, tags })} />
-              <button className="btn btn-primary btn-sm" onClick={() => run(() => api(`/admin/inquiries/${id}`, { method: "PUT", body: {
-                assignedTo: meta.assignedTo || null, priority: meta.priority, followUpAt: meta.followUpAt ? new Date(meta.followUpAt).toISOString() : null,
-                tags: meta.tags.split(",").map((t) => t.trim()).filter(Boolean),
-              } }), "Saved")}>Save</button>
-            </fieldset>
-          </section>
-        </aside>
       </div>
     </>
+  );
+}
+
+const ago = (iso: string) => {
+  const s = Math.round((Date.now() - new Date(iso).getTime()) / 1000);
+  if (s < 60) return "just now";
+  const [n, u] = s < 3600 ? [Math.floor(s / 60), "minute"] : s < 86400 ? [Math.floor(s / 3600), "hour"] : s < 2592000 ? [Math.floor(s / 86400), "day"] : [Math.floor(s / 2592000), "month"];
+  return `${n} ${u}${n === 1 ? "" : "s"} ago`;
+};
+const span = (fromIso: string, toIso: string) => {
+  const m = Math.max(0, Math.round((new Date(toIso).getTime() - new Date(fromIso).getTime()) / 60000));
+  if (m < 1) return "less than a minute";
+  if (m < 60) return `${m} min`;
+  const h = Math.round(m / 60);
+  return h < 48 ? `${h} h` : `${Math.round(h / 24)} days`;
+};
+const initials = (name: string) => name.split(/\s+/).map((x) => x[0]).join("").slice(0, 2).toUpperCase();
+const Badge = ({ status }: { status: string }) => <span className={`badge badge-${INQUIRY_STATUS_TONE[status] ?? "neutral"}`}>{statusLabel(status)}</span>;
+
+/** Every status change and note, newest first, ending with the moment the message arrived. */
+function StatusHistory({ d }: { d: Detail }) {
+  const changes = [...d.history].reverse();
+  const total = changes.length + 1;
+  return (
+    <section className="card" aria-labelledby="status-history">
+      <div className="status-log-head">
+        <h2 id="status-history">Status history</h2>
+        <span className="muted small">{total} entr{total === 1 ? "y" : "ies"}</span>
+      </div>
+      <ol className="status-log">
+        {changes.map((h, i) => {
+          const previousAt = changes[i + 1]?.at ?? d.createdAt;
+          const noteOnly = h.from === h.to;
+          return (
+            <li key={h.id} data-tone={noteOnly ? "neutral" : INQUIRY_STATUS_TONE[h.to] ?? "neutral"}>
+              <span className="status-log-dot" aria-hidden="true">{noteOnly ? "✎" : h.by ? initials(h.by) : "?"}</span>
+              <div className="status-log-body">
+                <div className="status-log-change">
+                  {noteOnly ? <strong className="small">Note added</strong>
+                    : <>{h.from ? <><Badge status={h.from} /><span className="status-log-arrow" aria-label="changed to">→</span></> : null}<Badge status={h.to} /></>}
+                  {h.notified ? <span className="badge badge-success svc-mailed"><Icon name="mail" /> E-mailed to sender</span> : null}
+                </div>
+                {h.note ? <p className="svc-note">{h.note}</p> : null}
+                <div className="small">
+                  {h.by ? <>By <strong>{h.by}</strong></> : "By the system"}
+                  {!noteOnly && h.from ? <span className="muted"> · was {statusLabel(h.from)} for {span(previousAt, h.at)}</span> : null}
+                </div>
+                <time className="small muted" dateTime={h.at} title={fmtDate(h.at)}>{ago(h.at)} · {fmtDate(h.at)}</time>
+              </div>
+            </li>
+          );
+        })}
+        <li data-tone="info" className="status-log-start">
+          <span className="status-log-dot" aria-hidden="true">✉</span>
+          <div className="status-log-body">
+            <div className="status-log-change"><Badge status="NEW" /><strong className="small">Message received</strong></div>
+            <div className="small">Sent through the contact form</div>
+            <time className="small muted" dateTime={d.createdAt} title={fmtDate(d.createdAt)}>{ago(d.createdAt)} · {fmtDate(d.createdAt)}</time>
+          </div>
+        </li>
+      </ol>
+    </section>
   );
 }

@@ -1,5 +1,5 @@
 import { prisma } from "../../core/db.js";
-import { techTextColor, tint, DEFAULT_BRAND } from "@fermeditech/shared";
+import { COMPANY, techTextColor, tint, DEFAULT_BRAND } from "@fermeditech/shared";
 import { PUBLIC_KEYS, TEXTS_SCHEMA } from "./schema.js";
 
 export async function getSettingsMap(keys?: readonly string[]) {
@@ -19,14 +19,13 @@ export async function getTexts(locale: string, fallbackLocale: string) {
 
 export async function getPublicSettings(locale: string, defaultLocale: string) {
   const map = await getSettingsMap(PUBLIC_KEYS);
-  const colors = { ...DEFAULT_BRAND, ...(map["branding.colors"] ?? {}) };
+  // The brand colours are fixed (DEFAULT_BRAND); they are not an admin setting.
+  const colors = DEFAULT_BRAND;
   return {
-    company: map["general.company"],
-    address: map["general.address"],
-    location: map["general.location"] ?? null,
-    display: { partners: map["display.partners"] ?? { sitewide: true } },
+    company: { name: COMPANY.name, legalName: COMPANY.legalName, kvkNumber: COMPANY.kvkNumber, vatNumber: COMPANY.vatNumber },
+    address: COMPANY.address,
+    location: COMPANY.location,
     contact: map["business.contact"],
-    social: map["social"],
     features: map["features"],
     branding: { ...colors, techText: techTextColor(colors.tech), light: tint(colors.tech, 0.9) },
     texts: await getTexts(locale, defaultLocale),

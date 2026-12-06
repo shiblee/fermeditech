@@ -1,5 +1,9 @@
 # 07 — Feature Coverage Matrix, Workflows & Roadmap
 
+> **Update 2026-12-06 (D52):** the Knowledge centre, announcements, redirects, quotations and rentals (with equipment reservations and holiday travel documents) were removed completely, and Reports moved into the Dashboard. Parts of this document that describe those features are kept for history only.
+
+> **Update 2026-12-06 (D48):** there are no customer accounts any more. The customer portal, customer devices (with QR pages and reminders), organizations, notifications and the login history were removed, with their tables. Each request stores the sender's name, e-mail and phone itself. Parts of this document that describe those features are kept for history only.
+
 ## 1. Feature coverage matrix
 
 Status: ✅ built (phases 2–5) · ✅🔨 designed, to build in the named phase · ❓ needs client decision (see 09)
@@ -12,7 +16,7 @@ Status: ✅ built (phases 2–5) · ✅🔨 designed, to build in the named phas
 | 7.7 | Testimonials with consent | — | Consent date required | testimonials | 2 | ✅🔨 |
 | 8 | Catalogue: categories, filters, search, grid/list, compare, shareable URLs | 19 popups | Full catalogue | products(+tr), categories(+tr), manufacturers, attributes | 3 | ✅🔨 |
 | 8.4 | Product detail: gallery, specs, manuals, CTAs, related | Popup + PDF | Dedicated SSR page | product_images/_documents/_relationships | 3 | ✅🔨 |
-| 8.5 | Product admin: drafts, duplicate, bulk edit, CSV import/export, scheduling, soft delete | — | Full CRUD | status per translation, deleted_at | 3 | ✅🔨 |
+| 8.5 | Product admin: active/inactive switch, bulk edit, CSV import, soft delete (D34) | — | Full CRUD | is_active, deleted_at | 3 | ✅🔨 |
 | 8.2 | Initial catalogue: 19 products + supported equipment | Yes | Imported as DRAFT + `needs_verification` | seed | 3 | ✅🔨 |
 | 9 | Inventory: units, warehouses, movements, availability derivation, low stock | — | Yes | inventory_units, stock_movements, warehouses | 3 | ✅🔨 |
 | 10 | Maintenance & repair requests, technicians, appointments, reports, checklist | Text only | Full workflow | service_requests + 5 tables | 5 | ✅ |
@@ -39,7 +43,7 @@ Status: ✅ built (phases 2–5) · ✅🔨 designed, to build in the named phas
 | 27 | SEO: SSR, hreflang, sitemaps, JSON-LD, redirects, robots | Basic WP | Yes | seo JSON, redirects | 2/6 | ✅🔨 |
 | 28 | Analytics (consent-aware, first-party) + operational BI | — | Yes | analytics_events + reports | 6 | ✅🔨 |
 | 29 | Optional AI (off by default, human approval) | — | Yes | settings.features.ai | 6 | 🔨 |
-| 30 | Global settings, branding with contrast guard, feature flags | — | Yes | settings | 2 | ✅🔨 |
+| 30 | Global settings, feature flags (brand colours fixed: D40) | — | Yes | settings | 2 | ✅🔨 |
 | 31 | Security controls (OWASP ASVS L2 target) | — | Yes | sessions, auth_tokens, audit_logs | all | ✅🔨 |
 | 32 | GDPR: consent, DSR workflows, retention, anonymisation | Outdated policy | Yes | consent_records, privacy_requests, retention_policies | 6–7 | ✅🔨 ❓ legal |
 | 33 | WCAG 2.2 AA | Unknown | Yes | — | all | 🔨 |

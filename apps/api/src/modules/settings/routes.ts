@@ -1,6 +1,5 @@
 import { Router } from "express";
 import { z } from "zod";
-import { DEFAULT_BRAND } from "@fermeditech/shared";
 import { prisma } from "../../core/db.js";
 import { ah, badRequest } from "../../core/errors.js";
 import { assertCan, requirePermission } from "../../core/rbac.js";
@@ -16,7 +15,6 @@ adminSettingsRouter.get(
   requirePermission("settings.view"),
   ah(async (_req, res) => {
     const values = await getSettingsMap(SETTING_KEYS);
-    values["branding.colors"] = { ...DEFAULT_BRAND, ...(values["branding.colors"] ?? {}) };
     const texts = await prisma.settingTranslation.findMany({ where: { settingKey: "general.texts" } });
     res.json({ values, texts: Object.fromEntries(texts.map((t) => [t.locale, t.value])) });
   }),

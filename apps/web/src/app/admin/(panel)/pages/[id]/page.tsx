@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { api, errorText } from "@/lib/admin-api";
 import { useCan } from "@/components/admin/AdminShell";
 import { SectionEditor, type SectionDraft } from "@/components/admin/SectionEditor";
-import { Alert, Dialog, fmtDate, SelectField, SkeletonRows, StatusBadge, Tabs, TextField, useToast } from "@/components/admin/ui";
+import { Alert, Dialog, fmtDate, Select, SelectField, SkeletonRows, StatusBadge, Tabs, TextField, useConfirm, useToast } from "@/components/admin/ui";
 
 interface Translation {
   id: string;
@@ -44,7 +44,7 @@ interface Draft {
 }
 
 const LANG: Record<string, string> = { nl: "Nederlands", en: "English" };
-const MISSING: Record<string, string> = { title: "Title", slug: "Address", seoTitle: "SEO title", seoDescription: "SEO description", content: "Content" };
+const MISSING: Record<string, string> = { title: "Title", content: "Content" };
 
 const toDraft = (t: Translation | undefined): Draft => ({
   title: t?.title ?? "",
@@ -58,6 +58,7 @@ export default function PageEditor({ params }: { params: Promise<{ id: string }>
   const { id } = use(params);
   const can = useCan();
   const toast = useToast();
+  const askConfirm = useConfirm();
   const router = useRouter();
   const [page, setPage] = useState<PageData | null>(null);
   const [locale, setLocale] = useState("nl");
@@ -95,8 +96,8 @@ export default function PageEditor({ params }: { params: Promise<{ id: string }>
   const readOnly = !can("pages.edit");
   const isHome = page?.systemKey === "home";
 
-  const switchLocale = (l: string) => {
-    if (dirty && !confirm("You have unsaved changes in this language. Discard them?")) return;
+  const switchLocale = async (l: string) => {
+    if (dirty && !(await askConfirm({ title: "Discard unsaved changes?", message: <p>You have unsaved changes in this language. They are lost if you continue.</p>, confirmLabel: "Discard", tone: "danger" }))) return;
     setLocale(l);
     setDraft(page?.translations[l] ? toDraft(page.translations[l]) : null);
     setDirty(false);
@@ -163,7 +164,7 @@ export default function PageEditor({ params }: { params: Promise<{ id: string }>
   };
 
   const restore = async (version: number) => {
-    if (!confirm(`Restore version ${version}? The current content is kept as a version too.`)) return;
+    if (!(await askConfirm({ title: `Restore version ${version}?`, message: <p>The current content is kept as a version too.</p>, confirmLabel: "Restore" }))) return;
     try {
       await api(`/admin/pages/${id}/translations/${locale}/versions/${version}/restore`, { method: "POST" });
       toast(`Restored version ${version}`);
@@ -182,7 +183,7 @@ export default function PageEditor({ params }: { params: Promise<{ id: string }>
   };
 
   const remove = async () => {
-    if (!confirm("Delete this page in all languages? It is archived and can be restored by a developer from the audit log.")) return;
+    if (!(await askConfirm({ title: "Delete page?", message: <p>The page is deleted in all languages. It is archived and can be restored by a developer from the audit log.</p>, confirmLabel: "Delete", tone: "danger" }))) return;
     try {
       await api(`/admin/pages/${id}`, { method: "DELETE" });
       router.push("/admin/pages");
@@ -203,7 +204,7 @@ export default function PageEditor({ params }: { params: Promise<{ id: string }>
 
   const draftAction = async (kind: "publish" | "discard") => {
     if (dirty) return setError("Save your changes first.");
-    if (kind === "discard" && !confirm("Discard the draft? The live page stays as it is.")) return;
+    if (kind === "discard" && !(await askConfirm({ title: "Discard the draft?", message: <p>The live page stays as it is.</p>, confirmLabel: "Discard draft", tone: "danger" }))) return;
     setBusy(true);
     setError("");
     try {
@@ -223,7 +224,7 @@ export default function PageEditor({ params }: { params: Promise<{ id: string }>
     if (!from) return setError("Write another language version first.");
     const exists = Boolean(page?.translations[locale]);
     if (dirty) return setError("Save your changes first.");
-    if (exists && !confirm(`Replace the ${LANG[locale] ?? locale} content with an AI translation of the ${LANG[from] ?? from} version? ${t?.isLive ? "It is saved as a draft; the live page stays as it is." : "You can still edit everything before publishing."}`)) return;
+    if (exists && !(await askConfirm({ title: "Replace with an AI translation?", message: <p>{`Replace the ${LANG[locale] ?? locale} content with an AI translation of the ${LANG[from] ?? from} version? ${t?.isLive ? "It is saved as a draft; the live page stays as it is." : "You can still edit everything before publishing."}`}</p>, confirmLabel: "Replace" }))) return;
     setBusy(true);
     setError("");
     try {
@@ -261,13 +262,13 @@ export default function PageEditor({ params }: { params: Promise<{ id: string }>
         </div>
         <div className="btn-row">
           {can("pages.manage") && !page.systemKey ? (
-            <select aria-label="Page type" value={page.template} onChange={(e) => changeTemplate(e.target.value)} style={{ width: "auto" }}>
+            <Select aria-label="Page type" value={page.template} onChange={(e) => changeTemplate(e.target.value)} style={{ width: "auto" }}>
               <option value="default">Standard page</option>
               <option value="service">Service page</option>
               <option value="landing">Landing page</option>
               <option value="legal">Legal page</option>
               <option value="medical">Medical / regulatory page</option>
-            </select>
+            </Select>
           ) : null}
           {can("pages.delete") && !page.systemKey ? <button className="btn btn-danger" onClick={remove}>Delete page</button> : null}
         </div>
@@ -319,9 +320,6 @@ export default function PageEditor({ params }: { params: Promise<{ id: string }>
               <h2 id="basics">Basics</h2>
               <fieldset disabled={readOnly} style={{ border: 0, padding: 0, margin: 0 }}>
                 <TextField label="Title" value={draft.title} onChange={(title) => change({ title })} max={160} required />
-                {!isHome ? (
-                  <TextField label="Address (slug)" value={draft.slug} onChange={(slug) => change({ slug: slug.toLowerCase() })} hint={`Public address: /${locale}/${draft.slug || "…"}. Use lower-case letters, numbers, hyphens and /.`} required />
-                ) : null}
                 <TextField label="Introduction (shown under the title)" value={draft.summary} onChange={(summary) => change({ summary })} max={400} multiline rows={2} />
               </fieldset>
             </section>
@@ -331,27 +329,6 @@ export default function PageEditor({ params }: { params: Promise<{ id: string }>
                 <span className="muted small">Drag sections or use ↑ ↓ to reorder</span>
               </div>
               <SectionEditor sections={draft.sections} onChange={(sections) => change({ sections })} locale={locale} readOnly={readOnly} />
-            </section>
-            <section className="card" aria-labelledby="seo">
-              <h2 id="seo">Search engines &amp; sharing</h2>
-              <fieldset disabled={readOnly} style={{ border: 0, padding: 0, margin: 0 }}>
-                <TextField label="SEO title" value={draft.seo.title} onChange={(title) => change({ seo: { ...draft.seo, title } })} max={70} hint="Shown in search results. About 50–60 characters." />
-                <TextField label="Meta description" value={draft.seo.description} onChange={(description) => change({ seo: { ...draft.seo, description } })} max={170} multiline rows={2} hint="About 140–160 characters. No medical claims." />
-                <details>
-                  <summary className="small" style={{ cursor: "pointer", fontWeight: 600, marginBottom: 12 }}>Advanced</summary>
-                  <TextField label="Canonical URL (optional)" value={draft.seo.canonical} onChange={(canonical) => change({ seo: { ...draft.seo, canonical } })} hint="Leave empty to use this page's own address." />
-                  <div className="grid grid-2">
-                    <TextField label="Social title" value={draft.seo.ogTitle} onChange={(ogTitle) => change({ seo: { ...draft.seo, ogTitle } })} max={90} />
-                    <TextField label="Social image URL" value={draft.seo.ogImage} onChange={(ogImage) => change({ seo: { ...draft.seo, ogImage } })} />
-                  </div>
-                  <TextField label="Social description" value={draft.seo.ogDescription} onChange={(ogDescription) => change({ seo: { ...draft.seo, ogDescription } })} max={200} multiline rows={2} />
-                  <SelectField label="Indexing" value={draft.seo.robots} onChange={(robots) => change({ seo: { ...draft.seo, robots } })} options={[
-                    { value: "index,follow", label: "Index this page (default)" },
-                    { value: "noindex,follow", label: "Do not index, follow links" },
-                    { value: "noindex,nofollow", label: "Do not index, do not follow links" },
-                  ]} />
-                </details>
-              </fieldset>
             </section>
           </div>
 
@@ -444,8 +421,6 @@ export default function PageEditor({ params }: { params: Promise<{ id: string }>
         {preview ? (
           <div>
             <p><strong>Title:</strong> {preview.snapshot.title}</p>
-            <p><strong>Address:</strong> /{locale}/{preview.snapshot.slug}</p>
-            <p><strong>SEO title:</strong> {preview.snapshot.seo?.title || "—"}</p>
             <p><strong>Sections ({preview.snapshot.sections.length}):</strong></p>
             <ol>
               {preview.snapshot.sections.map((s: any, i: number) => (

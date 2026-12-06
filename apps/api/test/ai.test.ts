@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { prisma } from "../src/core/db.js";
 import { extractStrings, setTranslator } from "../src/modules/ai/translate.js";
-import { signIn, staffUser } from "./helpers.js";
+import { signIn, adminUser } from "./helpers.js";
 
 const DOMAIN = "@ai-test.local";
 let admin: Awaited<ReturnType<typeof signIn>>;
@@ -12,7 +12,7 @@ const setAi = (on: boolean) => prisma.setting.update({ where: { key: "features" 
 beforeAll(async () => {
   await prisma.page.deleteMany({ where: { translations: { some: { slug: { startsWith: "test-ai" } } } } });
   savedFeatures = (await prisma.setting.findUniqueOrThrow({ where: { key: "features" } })).value;
-  admin = await signIn(`wa${DOMAIN}`, await staffUser(`wa${DOMAIN}`, "website_admin"));
+  admin = await signIn(`wa${DOMAIN}`, await adminUser(`wa${DOMAIN}`));
 });
 afterAll(async () => {
   setTranslator(null);

@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { api, errorText, type Me } from "@/lib/admin-api";
 import { Wordmark } from "@/components/site/Brand";
 import { Alert, TextField } from "@/components/admin/ui";
+import { Icon } from "@/components/Icon";
 
 type Step = "password" | "mfa" | "setup" | "loading";
 
@@ -19,6 +20,7 @@ function LoginInner() {
   const [error, setError] = useState("");
   const [captcha, setCaptcha] = useState<{ question: string; token: string } | null>(null);
   const [answer, setAnswer] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const newCaptcha = () => { setAnswer(""); api<{ question: string; token: string }>("/auth/captcha").then(setCaptcha).catch(() => setCaptcha(null)); };
   const [busy, setBusy] = useState(false);
 
@@ -30,7 +32,7 @@ function LoginInner() {
 
   useEffect(() => {
     api<Me>("/auth/me").then(async (me) => {
-      if (!me.user) { newCaptcha(); return setStep("password"); }
+      if (!me.user || me.user.type !== "ADMIN") { newCaptcha(); return setStep("password"); } // a partner session cannot use the admin panel
       if (!me.mfa.required || me.mfa.passed) return router.replace(next);
       if (me.mfa.enabled) return setStep("mfa");
       await startSetup().catch(() => setStep("password"));
@@ -72,32 +74,56 @@ function LoginInner() {
   };
 
   return (
-    <main className="auth-page" id="main">
-      <div className="auth-card">
-        <div className="brand">
-          <Wordmark /> <span style={{ fontWeight: 600, color: "var(--color-text-muted)", fontSize: "1rem" }}>Admin</span>
+    <main className="admin-login" id="main">
+      <aside className="admin-login-brand" aria-label="Fermeditech admin">
+        <div className="admin-login-brand-top">
+          <Wordmark /> <span className="admin-login-tag">Admin</span>
         </div>
-        {error ? <Alert tone="danger">{error}</Alert> : null}
+        <div className="admin-login-pitch">
+          <h2>Everything Fermeditech runs on, in one place.</h2>
+          <ul>
+            <li><Icon name="wrench" /><span><strong>Service &amp; holiday oxygen</strong>Maintenance, repairs, breakdowns and holiday delivery</span></li>
+            <li><Icon name="users" /><span><strong>Contact &amp; manufacturers</strong>Contact messages, manufacturers and unit assignments</span></li>
+          </ul>
+        </div>
+        <p className="admin-login-secure"><Icon name="shield" />Secure admin access. Every sign-in is logged.</p>
+      </aside>
 
-        {step === "loading" ? <p className="muted">Loading…</p> : null}
+      <div className="admin-login-main">
+        <div className="admin-login-panel">
+          {error ? <Alert tone="danger">{error}</Alert> : null}
 
-        {step === "password" ? (
-          <form onSubmit={submitPassword} noValidate>
-            <h1>Sign in</h1>
-            <p className="muted">Staff access only.</p>
-            <TextField label="Email address" type="email" value={email} onChange={setEmail} required />
-            <TextField label="Password" type="password" value={password} onChange={setPassword} required />
-            <div className="field captcha-field">
-              <label htmlFor="captcha">Security check: what is {captcha ? <strong>{captcha.question}</strong> : "…"}?</label>
-              <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                <input id="captcha" type="text" inputMode="numeric" autoComplete="off" maxLength={3} value={answer} onChange={(e) => setAnswer(e.target.value.replace(/\D/g, "").slice(0, 3))} required style={{ width: 120 }} />
-                <button type="button" className="btn btn-ghost btn-sm" onClick={newCaptcha}>New sum</button>
+          {step === "loading" ? <p className="muted">Loading…</p> : null}
+
+          {step === "password" ? (
+            <form onSubmit={submitPassword} noValidate>
+              <p className="admin-login-eyebrow">Admin only</p>
+              <h1>Welcome back</h1>
+              <p className="muted admin-login-lead">Sign in to the Fermeditech admin panel.</p>
+              <TextField label="Email address" type="email" value={email} onChange={setEmail} required />
+              <div className="field">
+                <label htmlFor="admin-password">Password<span className="req-star" aria-hidden="true"> *</span></label>
+                <div className="password-wrap">
+                  <input id="admin-password" type={showPassword ? "text" : "password"} autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+                  <button type="button" className="password-toggle" onClick={() => setShowPassword((v) => !v)} aria-pressed={showPassword} aria-controls="admin-password">
+                    {showPassword ? "Hide" : "Show"}
+                  </button>
+                </div>
               </div>
-            </div>
-            <button className="btn btn-primary" disabled={busy || !email || !password || !answer || !captcha}>{busy ? "Signing in…" : "Sign in"}</button>
-            <p className="small" style={{ marginTop: 16, textAlign: "center" }}><a href="/admin/reset-password">Forgot your password?</a></p>
-          </form>
-        ) : null}
+              <div className="field captcha-field">
+                <label htmlFor="captcha">Security check<span className="req-star" aria-hidden="true"> *</span></label>
+                <div className="captcha-row">
+                  <span className="captcha-sum" aria-hidden="true">{captcha ? `${captcha.question} =` : "…"}</span>
+                  <input id="captcha" type="text" inputMode="numeric" autoComplete="off" maxLength={3} value={answer} onChange={(e) => setAnswer(e.target.value.replace(/\D/g, "").slice(0, 3))} required aria-describedby="captcha-q" placeholder="?" />
+                  <button type="button" className="captcha-refresh" onClick={newCaptcha} aria-label="Show a different sum" title="Different sum"><Icon name="refresh" /></button>
+                </div>
+                <span className="visually-hidden" id="captcha-q">{captcha ? `What is ${captcha.question}?` : ""}</span>
+              </div>
+              <button className="btn btn-primary admin-login-submit" disabled={busy || !email || !password || !answer || !captcha}>
+                {busy ? "Signing in…" : <>Sign in <Icon name="arrowRight" /></>}
+              </button>
+            </form>
+          ) : null}
 
         {step === "setup" && setup ? (
           <form onSubmit={submitCode}>
@@ -121,8 +147,9 @@ function LoginInner() {
             <button className="btn btn-primary" disabled={busy || code.length !== 6}>{busy ? "Verifying…" : "Verify"}</button>
           </form>
         ) : null}
+        </div>
+        <p className="admin-copyright">© {new Date().getFullYear()} Fermeditech B.V. All rights reserved.</p>
       </div>
-      <p className="admin-copyright">© {new Date().getFullYear()} Fermeditech B.V. All rights reserved.</p>
     </main>
   );
 }

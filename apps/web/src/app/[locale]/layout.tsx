@@ -4,8 +4,8 @@ import { Inter, Plus_Jakarta_Sans } from "next/font/google";
 import { notFound } from "next/navigation";
 import { headers } from "next/headers";
 import { contrastRatio, darkenToContrast } from "@fermeditech/shared";
-import { PREPAINT_SCRIPT } from "@/lib/consent";
-import { getSite, isStaffPreview, siteUrl } from "@/lib/server-api";
+import { PREPAINT_SCRIPT } from "@/lib/prepaint";
+import { getSite, isAdminPreview, siteUrl } from "@/lib/server-api";
 import { ComingSoon } from "@/components/site/ComingSoon";
 import "@/styles/site.css";
 
@@ -20,14 +20,13 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   const site = await getSite(locale);
   if (!site) return {};
   const name = site.settings.company.name;
-  const comingSoon = site.settings.features.comingSoon && !(await isStaffPreview());
+  const comingSoon = site.settings.features.comingSoon && !(await isAdminPreview());
   return {
     metadataBase: new URL(siteUrl()),
     title: { default: name, template: `%s` },
     description: site.settings.texts.description,
     applicationName: name,
     ...(comingSoon ? { robots: { index: false, follow: false } } : {}),
-    ...(site.settings.company.faviconUrl ? { icons: { icon: site.settings.company.faviconUrl } } : {}),
   };
 }
 
@@ -39,13 +38,13 @@ export default async function LocaleLayout({ children, params }: { children: Rea
   const { primary, navy, tech, techText, accent, light } = site.settings.branding;
   const darker = (c: string) => darkenToContrast(c, "#FFFFFF", Math.min(21, contrastRatio(c, "#FFFFFF") * 1.35));
   const themeCss = `:root{--color-primary:${primary};--color-primary-hover:${darker(primary)};--color-navy:${navy};--color-tech:${tech};--color-tech-text:${techText};--color-accent:${accent};--color-accent-hover:${darker(accent)};--color-light:${light};}`;
-  const showComingSoon = site.settings.features.comingSoon && !(await isStaffPreview());
+  const showComingSoon = site.settings.features.comingSoon && !(await isAdminPreview());
 
   return (
     <html lang={site.languages.find((l) => l.code === locale)?.locale ?? locale} className={`${inter.variable} ${jakarta.variable}`} suppressHydrationWarning>
       <head>
         <style nonce={nonce} dangerouslySetInnerHTML={{ __html: themeCss }} />
-        {/* nosemgrep: react-dangerouslysetinnerhtml -- fixed script from lib/consent */}
+        {/* nosemgrep: react-dangerouslysetinnerhtml -- fixed script from lib/prepaint */}
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: DOM_GUARD_SCRIPT }} />
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: PREPAINT_SCRIPT }} />
       </head>

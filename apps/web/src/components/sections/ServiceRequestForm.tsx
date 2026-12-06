@@ -1,36 +1,43 @@
 "use client";
 // Public service / breakdown request form (spec §10–11). Same accessibility pattern as the inquiry form:
-// visible labels, linked error summary, inline errors, privacy acknowledgement, honeypot + minimum fill time.
+// visible labels, linked error summary, inline errors, honeypot + minimum fill time. The privacy statement is
+// linked in the site footer; no consent checkbox is needed to handle a service request.
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "../Icon";
+import { postForm, refusalMessage } from "@/lib/post-form";
 
-type Field = "firstName" | "lastName" | "email" | "phone" | "organization" | "street" | "postalCode" | "city" | "manufacturerName" | "modelName" | "serialNumber" | "issueDescription" | "preferredDate" | "privacy";
+type Field = "name" | "email" | "phone" | "organization" | "street" | "postalCode" | "city" | "manufacturerName" | "modelName" | "serialNumber" | "issueDescription" | "preferredDate";
+const ISSUE_MAX = 2000;
 const TYPES = ["MAINTENANCE", "REPAIR", "BREAKDOWN", "INSPECTION", "INSTALLATION"] as const;
 
-export function ServiceRequestForm({ labels, locale, defaultType, showTypeChoice, privacyHref, emergencyPhone, emergencyHref, title, intro }: {
-  labels: Record<string, string>; locale: string; defaultType: string; showTypeChoice: boolean; privacyHref?: string;
+export function ServiceRequestForm({ labels, locale, defaultType, showTypeChoice, emergencyPhone, emergencyHref, title, intro }: {
+  labels: Record<string, string>; locale: string; defaultType: string; showTypeChoice: boolean;
   emergencyPhone?: string; emergencyHref?: string; title?: string; intro?: string;
 }) {
   const t = (k: string) => labels[k] ?? k;
+  // Fallback until the "at least 5 characters" text exists in this database's translations.
+  const minFive = () => labels["svc.errorIssueShort"] ?? (locale === "nl" ? "Vul minimaal 5 tekens in." : "Enter at least 5 characters.");
   const [type, setType] = useState(defaultType);
   const [values, setValues] = useState<Partial<Record<Field, string>>>({});
-  const [privacy, setPrivacy] = useState(false);
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
   const [state, setState] = useState<"idle" | "sending" | "done" | "error">("idle");
+  const [errorText, setErrorText] = useState("");
   const [reference, setReference] = useState<string | null>(null);
   const startedAt = useRef(Date.now());
   const summaryRef = useRef<HTMLDivElement>(null);
+  // Errors are shown under each field (no combined list); focus moves to the first field with a problem.
+  const focusFirst = (e: Partial<Record<string, string>>) => { const first = Object.keys(e)[0]; if (first) requestAnimationFrame(() => { const el = document.getElementById(`sr-${first}`); el?.focus(); el?.scrollIntoView({ block: "center" }); }); };
   const doneRef = useRef<HTMLDivElement>(null);
   useEffect(() => { if (state === "done") doneRef.current?.focus(); }, [state]);
 
   const v = (k: Field) => (values[k] ?? "").trim();
   const validate = () => {
     const e: Partial<Record<Field, string>> = {};
-    for (const k of ["firstName", "lastName", "street", "postalCode", "city"] as Field[]) if (!v(k)) e[k] = t("svc.errorRequired");
+    for (const k of ["name", "street", "postalCode", "city"] as Field[]) if (!v(k)) e[k] = t("svc.errorRequired");
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v("email"))) e.email = t("form.errorEmail");
     if (v("phone").replace(/\D/g, "").length < 6) e.phone = t("svc.errorPhone");
-    if (v("issueDescription").length < 5) e.issueDescription = t("svc.errorRequired");
-    if (!privacy) e.privacy = t("form.errorPrivacy");
+    if (!v("issueDescription")) e.issueDescription = t("svc.errorRequired");
+    else if (v("issueDescription").length < 5) e.issueDescription = minFive();
     return e;
   };
 
@@ -38,36 +45,33 @@ export function ServiceRequestForm({ labels, locale, defaultType, showTypeChoice
     ev.preventDefault();
     const e = validate();
     setErrors(e);
-    if (Object.keys(e).length) { requestAnimationFrame(() => summaryRef.current?.focus()); return; }
+    if (Object.keys(e).length) { focusFirst(e); return; }
     setState("sending");
+    setErrorText("");
     const honeypot = (ev.currentTarget.elements.namedItem("website") as HTMLInputElement | null)?.value ?? "";
     try {
-      const res = await fetch("/api/public/service-requests", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          type, locale, privacyAck: true, website: honeypot, startedAt: startedAt.current,
-          firstName: v("firstName"), lastName: v("lastName"), email: v("email"), phone: v("phone"), organization: v("organization"),
+      const res = await postForm("/api/public/service-requests", {
+          type, locale, website: honeypot, startedAt: startedAt.current,
+          name: v("name"), email: v("email"), phone: v("phone"), organization: v("organization"),
           street: v("street"), postalCode: v("postalCode"), city: v("city"),
           manufacturerName: v("manufacturerName"), modelName: v("modelName"), serialNumber: v("serialNumber"),
           issueDescription: v("issueDescription"), preferredDate: type === "BREAKDOWN" ? "" : v("preferredDate"),
-        }),
       });
+      const refused = await refusalMessage(res);
+      if (refused) { setErrorText(refused); throw new Error("429"); }
       if (res.status === 400) {
         const data = await res.json();
         const server: Partial<Record<Field, string>> = {};
-        for (const d of data.error?.details ?? []) server[(d.path === "privacyAck" ? "privacy" : d.path) as Field] = d.message;
+        for (const d of data.error?.details ?? []) server[d.path as Field] = d.message;
         setErrors(server);
         setState("idle");
-        requestAnimationFrame(() => summaryRef.current?.focus());
+        focusFirst(server);
         return;
       }
       if (!res.ok) throw new Error(String(res.status));
       setReference((await res.json()).reference);
       setState("done");
-      window.dispatchEvent(new CustomEvent("ft:track", { detail: { type: "form_submit", label: "service" } }));
       setValues({});
-      setPrivacy(false);
     } catch {
       setState("error");
       requestAnimationFrame(() => summaryRef.current?.focus());
@@ -84,8 +88,13 @@ export function ServiceRequestForm({ labels, locale, defaultType, showTypeChoice
     };
     return (
       <div className={`form-field${o.wide ? " form-field-wide" : ""}`}>
-        <label htmlFor={id}>{label} <span className="form-req">({o.required ? t("form.required") : t("form.optional")})</span></label>
-        {o.multiline ? <textarea {...common} rows={5} maxLength={3000} /> : <input {...common} type={o.type ?? "text"} maxLength={o.max ?? 200} min={o.min} />}
+        <label htmlFor={id}>{label}{o.required ? <span className="form-req-star" aria-hidden="true"> *</span> : null}</label>
+        {o.multiline ? (
+          <div className="textarea-wrap">
+            <textarea {...common} rows={5} maxLength={ISSUE_MAX} />
+            <span className="form-count" aria-hidden="true">{(values[name] ?? "").length} / {ISSUE_MAX}</span>
+          </div>
+        ) : <input {...common} type={o.type ?? "text"} maxLength={o.max ?? 200} min={o.min} />}
         {o.hint ? <p className="form-hint" id={`${id}-hint`}>{o.hint}</p> : null}
         {err ? <p className="form-error" id={`${id}-err`}><Icon name="alert" />{err}</p> : null}
       </div>
@@ -103,7 +112,6 @@ export function ServiceRequestForm({ labels, locale, defaultType, showTypeChoice
     );
   }
 
-  const errorList = Object.entries(errors) as [Field, string][];
   return (
     <form className="form-card" onSubmit={submit} noValidate aria-labelledby={title ? "sr-title" : undefined}>
       {title ? <h2 id="sr-title">{title}</h2> : null}
@@ -112,12 +120,7 @@ export function ServiceRequestForm({ labels, locale, defaultType, showTypeChoice
         <p className={`form-emergency${type === "BREAKDOWN" ? " is-strong" : ""}`}><Icon name="phone" />{type === "BREAKDOWN" ? t("svc.breakdownWarning") : t("form.emergencyNote")} <a href={emergencyHref}>{emergencyPhone}</a></p>
       ) : null}
       <div ref={summaryRef} tabIndex={-1} aria-live="assertive">
-        {errorList.length ? (
-          <div className="form-summary" role="alert">
-            <strong>{t("form.errorSummary")}</strong>
-            <ul>{errorList.map(([k, msg]) => <li key={k}><a href={`#sr-${k}`}>{msg}</a></li>)}</ul>
-          </div>
-        ) : state === "error" ? <div className="form-summary" role="alert"><strong>{t("form.errorGeneric")}</strong></div> : null}
+        {state === "error" ? <div className="form-summary" role="alert"><strong>{errorText || t("form.errorGeneric")}</strong></div> : null}
       </div>
 
       {showTypeChoice ? (
@@ -157,8 +160,7 @@ export function ServiceRequestForm({ labels, locale, defaultType, showTypeChoice
       <fieldset className="form-fieldset">
         <legend>{t("svc.contactHeading")}</legend>
         <div className="form-grid">
-          {field("firstName", t("form.firstName"), { required: true, autoComplete: "given-name" })}
-          {field("lastName", t("form.lastName"), { required: true, autoComplete: "family-name" })}
+          {field("name", t("form.name"), { required: true, autoComplete: "name", max: 160, wide: true })}
           {field("email", t("form.email"), { type: "email", required: true, autoComplete: "email" })}
           {field("phone", t("form.phone"), { type: "tel", required: true, autoComplete: "tel", max: 40 })}
           {field("organization", t("form.organization"), { autoComplete: "organization", wide: true })}
@@ -169,17 +171,9 @@ export function ServiceRequestForm({ labels, locale, defaultType, showTypeChoice
         <label htmlFor="sr-website">Website</label>
         <input id="sr-website" name="website" type="text" tabIndex={-1} autoComplete="off" />
       </div>
-      <div className="form-field form-field-wide">
-        <label className="form-check" htmlFor="sr-privacy">
-          <input id="sr-privacy" type="checkbox" checked={privacy} onChange={(e) => setPrivacy(e.target.checked)} aria-invalid={errors.privacy ? true : undefined} aria-describedby={errors.privacy ? "sr-privacy-err" : undefined} />
-          <span>{t("form.privacy")} {privacyHref ? <a href={privacyHref}>{t("form.privacyLink")}</a> : null}</span>
-        </label>
-        {errors.privacy ? <p className="form-error" id="sr-privacy-err"><Icon name="alert" />{errors.privacy}</p> : null}
-      </div>
       <button type="submit" className="btn btn-primary btn-submit" disabled={state === "sending"}>
         {state === "sending" ? t("form.sending") : <>{t("svc.submit")}<Icon name="arrowRight" /></>}
       </button>
-      <p className="form-hint" style={{ marginTop: 16 }}><a href="/portal/login">{t("svc.portalHint")}</a></p>
     </form>
   );
 }

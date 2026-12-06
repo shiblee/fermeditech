@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import request from "supertest";
 import { prisma } from "../src/core/db.js";
 import { publishScheduled } from "../src/modules/pages/scheduler.js";
-import { app, signIn, staffUser } from "./helpers.js";
+import { app, signIn, adminUser } from "./helpers.js";
 
 const DOMAIN = "@drafts-test.local";
 let editor: Awaited<ReturnType<typeof signIn>>;
@@ -15,12 +15,11 @@ const live = (slug: string) => request(app).get(`/api/public/page?locale=nl&slug
 
 beforeAll(async () => {
   await prisma.page.deleteMany({ where: { translations: { some: { slug: { startsWith: "test-draft" } } } } });
-  editor = await signIn(`ed${DOMAIN}`, await staffUser(`ed${DOMAIN}`, "content_editor"));
-  publisher = await signIn(`pub${DOMAIN}`, await staffUser(`pub${DOMAIN}`, "website_admin"));
-  reviewer = await signIn(`rev${DOMAIN}`, await staffUser(`rev${DOMAIN}`, "medical_reviewer"));
+  editor = await signIn(`ed${DOMAIN}`, await adminUser(`ed${DOMAIN}`));
+  publisher = await signIn(`pub${DOMAIN}`, await adminUser(`pub${DOMAIN}`));
+  reviewer = await signIn(`rev${DOMAIN}`, await adminUser(`rev${DOMAIN}`));
 });
 afterAll(async () => {
-  await prisma.redirect.deleteMany({ where: { fromPath: { startsWith: "/nl/test-draft" } } });
   await prisma.page.deleteMany({ where: { translations: { some: { slug: { startsWith: "test-draft" } } } } });
   await prisma.user.deleteMany({ where: { email: { endsWith: DOMAIN } } });
   await prisma.$disconnect();
@@ -35,7 +34,7 @@ async function livePage(template = "default", slug = "test-draft-a") {
 }
 
 describe("staged edits", () => {
-  it("keep the live page unchanged until a publisher publishes the draft", async () => {
+  it("keep the live page unchanged until the draft is published", async () => {
     const id = await livePage();
     const save = await editor.send("put", `/api/admin/pages/${id}/translations/nl`, content("Nieuwe titel", "test-draft-b", "<p>Nieuwe inhoud</p>"));
     expect(save.status).toBe(200);
@@ -45,11 +44,9 @@ describe("staged edits", () => {
     expect(admin.body.translations.nl.title).toBe("Nieuwe titel"); // the editor sees the draft
     expect(admin.body.translations.nl.draft.liveTitle).toBe("Origineel");
 
-    expect((await editor.send("post", `/api/admin/pages/${id}/translations/nl/draft/publish`)).status).toBe(403);
     const pub = await publisher.send("post", `/api/admin/pages/${id}/translations/nl/draft/publish`);
     expect(pub.status).toBe(200);
     expect((await live("test-draft-b")).body.page.title).toBe("Nieuwe titel");
-    expect((await prisma.redirect.findUniqueOrThrow({ where: { fromPath: "/nl/test-draft-a" } })).toPath).toBe("/nl/test-draft-b");
     expect((await prisma.pageTranslation.findFirstOrThrow({ where: { pageId: id } })).draft).toBeNull();
   });
 

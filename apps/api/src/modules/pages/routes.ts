@@ -1,10 +1,10 @@
-import { redirectOnSlugChange } from "../redirects/routes.js";
 import { applyTranslationContent, type TranslationInput } from "./service.js";
 import { AI_MODEL, aiAvailable, assertAiAvailable, translateContent } from "../ai/translate.js";
 import { Prisma } from "../../generated/prisma/client.js";
 import { Router } from "express";
 import { z } from "zod";
 import { canTransition, slugify, transitionPermission, type PermissionKey } from "@fermeditech/shared";
+import { freeSlug } from "../../core/slug.js";
 import { prisma } from "../../core/db.js";
 import { ah, AppError, badRequest, conflict, forbidden, notFound } from "../../core/errors.js";
 import { paged, pagination, parseBody, parseQuery, uuidParam } from "../../core/http.js";
@@ -87,11 +87,12 @@ adminPagesRouter.post(
         template: z.enum(TEMPLATES),
         locale: z.string(),
         title: z.string().trim().min(1).max(160),
-        slug: translationInput.shape.slug.refine((s) => s.length > 0, "Slug is required"),
+        slug: translationInput.shape.slug.default(""), // managed by the server: made from the title when empty
       }),
       req,
     );
     await localeParam(body.locale);
+    if (!body.slug) body.slug = await freeSlug(body.title, async (s) => Boolean(await prisma.pageTranslation.findUnique({ where: { locale_slug: { locale: body.locale, slug: s } } })));
     const created = await prisma.$transaction(async (tx) => {
       const page = await tx.page.create({ data: { template: body.template } });
       const t = await tx.pageTranslation.create({
@@ -123,8 +124,8 @@ adminPagesRouter.get(
     });
     if (!page) throw notFound("Page");
     const userIds = [...new Set(page.translations.flatMap((t) => [t.updatedBy, t.reviewedBy, t.draftUpdatedBy, ...t.versions.map((v) => v.createdBy)]).filter(Boolean))] as string[];
-    const users = await prisma.user.findMany({ where: { id: { in: userIds } }, select: { id: true, firstName: true, lastName: true } });
-    const names = Object.fromEntries(users.map((u) => [u.id, `${u.firstName} ${u.lastName}`]));
+    const users = await prisma.user.findMany({ where: { id: { in: userIds } }, select: { id: true, name: true } });
+    const names = Object.fromEntries(users.map((u) => [u.id, u.name]));
     const isHome = page.systemKey === "home";
     res.json({
       id: page.id,
@@ -198,7 +199,10 @@ adminPagesRouter.put(
     if (!page) throw notFound("Page");
     const existing = page.translations.find((t) => t.locale === locale);
     if (page.systemKey === "home" && body.slug !== "") throw badRequest("The homepage slug must stay empty");
-    if (page.systemKey !== "home" && body.slug === "") throw badRequest("Slug is required");
+    if (page.systemKey !== "home" && body.slug === "") {
+      // Slugs are not edited in the admin: keep the current one, or make one from the title for a new language.
+      body.slug = existing?.slug || (await freeSlug(body.title, async (s) => Boolean(await prisma.pageTranslation.findFirst({ where: { locale, slug: s, NOT: { pageId: id } } }))));
+    }
     const clash = await prisma.pageTranslation.findUnique({ where: { locale_slug: { locale, slug: body.slug } } });
     if (clash && clash.pageId !== id) throw conflict(`The address ${localePath(locale, body.slug)} is already used by another page`);
     prepareSections(body.sections); // validates the sections before anything is stored
@@ -217,7 +221,6 @@ adminPagesRouter.put(
       return { t, version };
     });
     const sections = body.sections;
-    await redirectOnSlugChange(existing ? localePath(locale, existing.slug) : null, localePath(locale, body.slug), Boolean(existing && isLive(existing)));
     await audit(req, existing ? "page_translation.update" : "page_translation.create", "page_translation", saved.t.id, {
       locale, version: saved.version, title: body.title, slug: body.slug, sections: sections.length,
     });
@@ -285,7 +288,6 @@ adminPagesRouter.post(
     const clash = await prisma.pageTranslation.findUnique({ where: { locale_slug: { locale, slug: body.slug } } });
     if (clash && clash.pageId !== id) throw conflict(`The address ${localePath(locale, body.slug)} is already used by another page`);
     const version = await prisma.$transaction((tx) => applyTranslationContent(tx, t.id, body, req.auth!.user.id));
-    await redirectOnSlugChange(localePath(locale, t.slug), localePath(locale, body.slug), true);
     await audit(req, "page_translation.draft_publish", "page_translation", t.id, { locale, version });
     res.json({ ok: true, version });
   }),

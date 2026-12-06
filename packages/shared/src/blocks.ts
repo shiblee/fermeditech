@@ -94,14 +94,13 @@ export const blockSchemas = {
     showTypeChoice: z.boolean().default(true),
   }),
   holidayRequestForm: z.object({ title: text(120).default(""), intro: text(600).default("") }),
-  trainingCatalogue: z.object({ title: text(120).default(""), intro: text(600).default("") }),
-  privacyRequestForm: z.object({ title: text(120).default(""), intro: text(600).default("") }),
   map: z.object({ title: text(120).default(""), intro: text(400).default(""), showAddress: z.boolean().default(true) }),
   partners: z.object({
     title: text(120).default(""),
     intro: text(400).default(""),
     style: z.enum(["marquee", "grid"]).default("marquee"),
   }),
+  certificates: z.object({ title: text(120).default(""), intro: text(600).default("") }),
 } as const;
 
 export type BlockType = keyof typeof blockSchemas;
@@ -122,11 +121,10 @@ export const BLOCK_LABELS: Record<BlockType, string> = {
   supportedEquipment: "Supported equipment (repair)",
   contactForm: "Inquiry form",
   serviceRequestForm: "Service / breakdown request form",
-  holidayRequestForm: "Holiday oxygen request (5 steps)",
-  trainingCatalogue: "Training courses, dates and booking",
-  privacyRequestForm: "Privacy request form (GDPR rights)",
+  holidayRequestForm: "Holiday oxygen request form",
   map: "Location map",
   partners: "Partner logos",
+  certificates: "Certificates (from Admin → Certificates)",
 };
 
 export function parseBlock(type: string, data: unknown) {
@@ -155,8 +153,7 @@ export const BLOCK_DEFAULTS: Record<BlockType, unknown> = {
   contactForm: { title: "", intro: "", inquiryType: "CONTACT" },
   serviceRequestForm: { title: "", intro: "", defaultType: "MAINTENANCE", showTypeChoice: true },
   holidayRequestForm: { title: "", intro: "" },
-  trainingCatalogue: { title: "", intro: "" },
-  privacyRequestForm: { title: "", intro: "" },
   map: { title: "", intro: "", showAddress: true },
   partners: { title: "", intro: "", style: "marquee" },
+  certificates: { title: "", intro: "" },
 };

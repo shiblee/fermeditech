@@ -1,5 +1,5 @@
 "use client";
-import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Children, createContext, isValidElement, useCallback, useContext, useEffect, useId, useRef, useState, type ReactElement, type ReactNode, type SelectHTMLAttributes } from "react";
 import { Icon } from "../Icon";
 
 /* ───── Toasts ───── */
@@ -56,16 +56,45 @@ export function Dialog({ open, onClose, title, children, footer, wide }: { open:
   );
 }
 
+/* ───── Confirmation pop-up ───── */
+export interface ConfirmOptions { title: string; message: ReactNode; confirmLabel?: string; cancelLabel?: string; tone?: "primary" | "success" | "danger" }
+const ConfirmCtx = createContext<(o: ConfirmOptions) => Promise<boolean>>(async () => false);
+
+/** Provides `useConfirm()`: a styled confirmation pop-up (instead of the browser's confirm box). */
+export function ConfirmProvider({ children }: { children: ReactNode }) {
+  const [req, setReq] = useState<(ConfirmOptions & { resolve: (ok: boolean) => void }) | null>(null);
+  const ask = useCallback((o: ConfirmOptions) => new Promise<boolean>((resolve) => setReq({ ...o, resolve })), []);
+  const done = (ok: boolean) => { req?.resolve(ok); setReq(null); };
+  const tone = req?.tone ?? "primary";
+  return (
+    <ConfirmCtx.Provider value={ask}>
+      {children}
+      <Dialog open={Boolean(req)} onClose={() => done(false)} title={req?.title ?? ""} footer={<>
+        <button type="button" className="btn btn-secondary" onClick={() => done(false)}>{req?.cancelLabel ?? "Cancel"}</button>
+        <button type="button" className={`btn btn-${tone}`} onClick={() => done(true)} autoFocus>{req?.confirmLabel ?? "Confirm"}</button>
+      </>}>
+        <div className="confirm-body">
+          <span className={`confirm-icon confirm-icon-${tone}`} aria-hidden="true"><Icon name={tone === "danger" ? "alert" : tone === "success" ? "check" : "info"} /></span>
+          <div>{req?.message}</div>
+        </div>
+      </Dialog>
+    </ConfirmCtx.Provider>
+  );
+}
+/** `const confirm = useConfirm(); if (await confirm({ title, message })) …` */
+export const useConfirm = () => useContext(ConfirmCtx);
+
 /* ───── Form fields ───── */
 export function TextField({ label, value, onChange, hint, max, multiline, type = "text", required, error, placeholder, rows, dir }: {
   label: string; value: string; onChange: (v: string) => void; hint?: string; max?: number; multiline?: boolean; type?: string; required?: boolean; error?: string; placeholder?: string; rows?: number; dir?: string;
 }) {
+  value = value ?? ""; // older saved data can lack a field
   const id = useId();
   const describedBy = [hint ? `${id}-h` : "", error ? `${id}-e` : ""].filter(Boolean).join(" ") || undefined;
   const common = { id, value, required, placeholder, dir, "aria-invalid": error ? true : undefined, "aria-describedby": describedBy };
   return (
     <div className="field">
-      <label htmlFor={id}>{label}{required ? <span aria-hidden="true"> *</span> : null}</label>
+      <label htmlFor={id}>{label}{required ? <span className="req-star" aria-hidden="true"> *</span> : null}</label>
       {multiline ? (
         <textarea {...common} rows={rows ?? 3} onChange={(e) => onChange(e.target.value)} />
       ) : (
@@ -78,15 +107,89 @@ export function TextField({ label, value, onChange, hint, max, multiline, type =
   );
 }
 
-export function SelectField({ label, value, onChange, options, hint }: { label: string; value: string; onChange: (v: string) => void; options: { value: string; label: string }[]; hint?: string }) {
+/** Sorts drop-down options alphabetically (numbers naturally: 0, 9, 21); an empty-value option ("All…", "Choose…", "None") stays first. */
+export function sortOptions<T extends { value: string; label: string }>(options: T[]): T[] {
+  const blank = options.filter((o) => o.value === "");
+  const rest = options.filter((o) => o.value !== "").sort((a, b) => a.label.localeCompare(b.label, "en", { numeric: true, sensitivity: "base" }));
+  return [...blank, ...rest];
+}
+/** Sorts any list by a text, alphabetically (for plain <select> drop-downs built from data). */
+export const alpha = <T,>(items: readonly T[], text: (x: T) => string): T[] => [...items].sort((a, b) => text(a).localeCompare(text(b), "en", { numeric: true, sensitivity: "base" }));
+
+/** Text of an <option>'s children, for sorting. */
+const textOf = (n: ReactNode): string => typeof n === "string" || typeof n === "number" ? String(n) : Array.isArray(n) ? n.map(textOf).join("") : isValidElement<{ children?: ReactNode }>(n) ? textOf(n.props.children) : "";
+
+/** A plain <select> whose options are shown in alphabetical order (an empty-value option such as "All…" stays first).
+ *  Pass keepOrder for lists with a fixed order, such as workflow statuses. */
+export function Select({ keepOrder, children, ...props }: SelectHTMLAttributes<HTMLSelectElement> & { keepOrder?: boolean }) {
+  const items = Children.toArray(children) as ReactElement<{ value?: string | number; children?: ReactNode }>[];
+  const sorted = keepOrder ? items : [
+    ...items.filter((o) => isValidElement(o) && String(o.props.value ?? "") === ""),
+    ...items.filter((o) => !(isValidElement(o) && String(o.props.value ?? "") === "")).sort((a, b) => textOf(a.props?.children).localeCompare(textOf(b.props?.children), "en", { numeric: true, sensitivity: "base" })),
+  ];
+  return <select {...props}>{sorted}</select>;
+}
+
+/** A labelled drop-down. Options are shown in alphabetical order; pass keepOrder for lists with a fixed order (e.g. workflow statuses). */
+export function SelectField({ label, value, onChange, options, hint, disabled, keepOrder }: { label: string; value: string; onChange: (v: string) => void; options: { value: string; label: string }[]; hint?: string; disabled?: boolean; keepOrder?: boolean }) {
   const id = useId();
+  const shown = keepOrder ? options : sortOptions(options);
   return (
     <div className="field">
       <label htmlFor={id}>{label}</label>
-      <select id={id} value={value} onChange={(e) => onChange(e.target.value)} aria-describedby={hint ? `${id}-h` : undefined}>
-        {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+      <select id={id} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)} aria-describedby={hint ? `${id}-h` : undefined}>
+        {shown.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
       </select>
       {hint ? <span className="hint" id={`${id}-h`}>{hint}</span> : null}
+    </div>
+  );
+}
+
+/**
+ * Dropdown where several options can be ticked, for list filters. Nothing ticked means "all".
+ * Each option can show a count (how many rows match it). Options are listed alphabetically unless `keepOrder`.
+ */
+export function MultiSelect({ label, allLabel, options, value, onChange, keepOrder }: {
+  label: string;
+  allLabel: string;
+  options: { value: string; label: string; count?: number }[];
+  value: string[];
+  onChange: (v: string[]) => void;
+  keepOrder?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const id = useId();
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent | KeyboardEvent) => {
+      if (e instanceof KeyboardEvent ? e.key === "Escape" : !ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", close);
+    return () => { document.removeEventListener("mousedown", close); document.removeEventListener("keydown", close); };
+  }, [open]);
+  const list = keepOrder ? options : sortOptions(options);
+  const picked = list.filter((o) => value.includes(o.value));
+  const summary = picked.length === 0 ? allLabel : picked.length === 1 ? picked[0]!.label : `${label}: ${picked.length} selected`;
+  const toggle = (v: string) => onChange(value.includes(v) ? value.filter((x) => x !== v) : [...value, v]);
+  return (
+    <div className="multiselect" ref={ref}>
+      <button type="button" className="multiselect-btn" aria-haspopup="true" aria-expanded={open} aria-controls={id} aria-label={`${label}: ${summary}`} onClick={() => setOpen(!open)} data-active={picked.length > 0 || undefined}>
+        <span>{summary}</span><Icon name="chevronDown" />
+      </button>
+      {open ? (
+        <div className="multiselect-menu" id={id} role="group" aria-label={label}>
+          {list.map((o) => (
+            <label key={o.value} className="multiselect-opt">
+              <input type="checkbox" checked={value.includes(o.value)} onChange={() => toggle(o.value)} />
+              <span>{o.label}</span>
+              {o.count !== undefined ? <span className="multiselect-count">{o.count}</span> : null}
+            </label>
+          ))}
+          {value.length ? <button type="button" className="btn btn-ghost btn-sm multiselect-clear" onClick={() => onChange([])}>Clear</button> : null}
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -1,44 +1,20 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 const LANG_COOKIE = "ft_lang";
-const API = process.env.API_INTERNAL_URL ?? "http://127.0.0.1:4000";
 
-// Redirect table (spec §27, §38), cached in memory for 30 seconds.
-let redirectMap: Record<string, [string, number]> = {};
-let redirectsLoadedAt = 0;
-let loading: Promise<void> | null = null;
-async function redirects() {
-  if (Date.now() - redirectsLoadedAt > 30_000 && !loading) {
-    loading = fetch(`${API}/api/public/redirects/map`, { signal: AbortSignal.timeout(1500) })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => { if (d) redirectMap = d.redirects; redirectsLoadedAt = Date.now(); })
-      .catch(() => { redirectsLoadedAt = Date.now() - 20_000; }) // retry soon; never block the site
-      .finally(() => { loading = null; });
-  }
-  if (!redirectsLoadedAt && loading) await loading; // first request after start-up
-  return redirectMap;
+/** Saved language (ft_lang cookie), else the browser language, else Dutch. */
+function preferredLang(request: NextRequest): "nl" | "en" {
+  const saved = request.cookies.get(LANG_COOKIE)?.value;
+  if (saved === "nl" || saved === "en") return saved;
+  return /^\s*en\b/i.test(request.headers.get("accept-language") ?? "") ? "en" : "nl";
 }
-const normalize = (p: string) => { let x = p.length > 1 ? p.replace(/\/+$/, "") : p; try { x = decodeURI(x); } catch { /* keep */ } return x; };
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  if (pathname !== "/" && !pathname.startsWith("/admin") && !pathname.startsWith("/portal") && !pathname.startsWith("/manufacturer")) {
-    const hit = (await redirects())[normalize(pathname)];
-    if (hit) {
-      void fetch(`${API}/api/public/redirects/hit`, { method: "POST", headers: { "content-type": "application/json", origin: request.nextUrl.origin }, body: JSON.stringify({ path: normalize(pathname) }) }).catch(() => {});
-      const target = hit[0].startsWith("https://") ? hit[0] : new URL(hit[0] + request.nextUrl.search, request.url);
-      return NextResponse.redirect(target, hit[1]);
-    }
-  }
-
   // "/" → visitor's saved language, else browser language, else Dutch (default).
   if (pathname === "/") {
-    const saved = request.cookies.get(LANG_COOKIE)?.value;
-    const accept = request.headers.get("accept-language") ?? "";
-    const browser = /^\s*en\b/i.test(accept) ? "en" : "nl";
-    const target = saved === "nl" || saved === "en" ? saved : browser;
-    return NextResponse.redirect(new URL(`/${target}`, request.url), 302);
+    return NextResponse.redirect(new URL(`/${preferredLang(request)}`, request.url), 302);
   }
 
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");

@@ -31,15 +31,13 @@ async function signIn(email: string, secret?: string) {
   return { agent, csrf, send, get: (url: string) => agent.get(url) };
 }
 
-async function staffUser(email: string, roleKey: string, withMfa = true) {
+async function adminAccount(email: string, withMfa = true) {
   const secret = generateSecret();
-  const role = await prisma.role.findUniqueOrThrow({ where: { key: roleKey } });
   await prisma.user.upsert({
     where: { email },
     create: {
-      email, type: "STAFF", firstName: "Test", lastName: roleKey, passwordHash: await argon2.hash(PASSWORD),
+      email, type: "ADMIN", name: "Test Admin", passwordHash: await argon2.hash(PASSWORD),
       mfaSecretEnc: withMfa ? encrypt(secret) : null, mfaEnabledAt: withMfa ? new Date() : null,
-      roles: { create: { roleId: role.id } },
     },
     update: {},
   });
@@ -57,7 +55,7 @@ beforeAll(async () => {
   await prisma.pageTranslation.update({ where: { id: fit.id }, data: { status: "IN_REVIEW", reviewedAt: null, reviewedBy: null } });
   const ond = await prisma.pageTranslation.findUniqueOrThrow({ where: { locale_slug: { locale: "nl", slug: "ondersteuning" } } });
   await prisma.pageTranslation.update({ where: { id: ond.id }, data: { status: "DRAFT" } });
-  adminSecret = await staffUser("super@test.local", "super_admin");
+  adminSecret = await adminAccount("super@test.local");
 });
 afterAll(async () => {
   await prisma.$disconnect();
@@ -65,7 +63,7 @@ afterAll(async () => {
 
 describe("authentication", () => {
   it("rejects wrong passwords and locks the account after 5 failures", async () => {
-    await staffUser("lock@test.local", "content_editor");
+    await adminAccount("lock@test.local");
     for (let i = 0; i < 5; i++) {
       const r = await request(app).post("/api/auth/login").set("Origin", ORIGIN).send({ email: "lock@test.local", password: "wrong-password-1" });
       expect(r.status).toBe(401);
@@ -90,7 +88,7 @@ describe("authentication", () => {
   });
 
   it("blocks the admin API until MFA is set up and passed", async () => {
-    await staffUser("nomfa@test.local", "content_editor", false);
+    await adminAccount("nomfa@test.local", false);
     const c = await signIn("nomfa@test.local");
     expect((await c.get("/api/admin/dashboard")).body.error.code).toBe("MFA_SETUP_REQUIRED");
     const half = await signIn("super@test.local");
@@ -101,32 +99,16 @@ describe("authentication", () => {
 });
 
 describe("authorization", () => {
-  it("lets a translator edit drafts but not publish, manage users or settings", async () => {
-    const secret = await staffUser("translator@test.local", "translator");
-    const t = await signIn("translator@test.local", secret);
-    const id = await pageIdByNlSlug("ondersteuning");
-    expect((await t.send("post", `/api/admin/pages/${id}/translations/nl/transition`, { to: "PUBLISHED" })).status).toBe(403);
-    expect((await t.get("/api/admin/users")).status).toBe(403);
-    expect((await t.send("put", "/api/admin/settings/features", {})).status).toBe(403);
-    const save = await t.send("put", `/api/admin/pages/${id}/translations/nl`, {
-      title: "Ondersteuning", slug: "ondersteuning", summary: "", seo: {}, sections: [{ type: "richText", data: { title: "", html: "<p>Concept</p>" } }],
-    });
-    expect(save.status).toBe(200);
+  it("gives every admin full access: settings and publishing", async () => {
+    const secret = await adminAccount("second-admin@test.local");
+    const t = await signIn("second-admin@test.local", secret);
+    expect((await t.get("/api/admin/settings")).status).toBe(200);
+    const me = await t.get("/api/auth/me");
+    expect(me.body.user.type).toBe("ADMIN");
+    expect(me.body.permissions).toContain("settings.manage");
+    expect(me.body.permissions).toContain("pages.publish");
   });
 
-  it("stages edits of live content by users without publish permission instead of publishing them", async () => {
-    const secret = await staffUser("editor@test.local", "content_editor");
-    const e = await signIn("editor@test.local", secret);
-    const id = await pageIdByNlSlug("contact");
-    const before = await prisma.pageTranslation.findFirstOrThrow({ where: { pageId: id, locale: "nl" } });
-    const r = await e.send("put", `/api/admin/pages/${id}/translations/nl`, { title: "X", slug: "contact", summary: "", seo: {}, sections: [] });
-    expect(r.status).toBe(200);
-    expect(r.body.staged).toBe(true);
-    const after = await prisma.pageTranslation.findFirstOrThrow({ where: { pageId: id, locale: "nl" } });
-    expect(after.title).toBe(before.title); // live content unchanged
-    expect((await e.send("post", `/api/admin/pages/${id}/translations/nl/draft/publish`)).status).toBe(403);
-    expect((await e.send("delete", `/api/admin/pages/${id}/translations/nl/draft`)).status).toBe(204);
-  });
 });
 
 describe("multilingual content", () => {
@@ -193,12 +175,6 @@ describe("content safety", () => {
     expect(stored).toContain('rel=\\"noopener noreferrer\\"');
   });
 
-  it("rejects inaccessible brand colours", async () => {
-    const a = await signIn("super@test.local", adminSecret);
-    const r = await a.send("put", "/api/admin/settings/branding.colors", { primary: "#7FB3F0", navy: "#0A2A3F", tech: "#2890BA", accent: "#D6323B" });
-    expect(r.status).toBe(400);
-    expect(JSON.stringify(r.body)).toContain("contrast");
-  });
 });
 
 describe("versions", () => {

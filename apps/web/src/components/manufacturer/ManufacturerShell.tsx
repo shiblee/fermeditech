@@ -1,94 +1,48 @@
 "use client";
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { usePathname, useRouter } from "next/navigation";
-import { api, type Me } from "@/lib/admin-api";
-import { Icon } from "../Icon";
-import { Wordmark } from "../site/Brand";
-import { SkeletonRows, ToastProvider } from "../admin/ui";
+// Frame of the manufacturer area (D50): top bar with the manufacturer's name, Products / Account and sign out.
+// The signed-in manufacturer is loaded once and handed to the page.
+import { useEffect, useState, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
+import { api, errorText } from "@/lib/admin-api";
+import { loginPathForBrowser } from "@/lib/manufacturer-auth";
+import { Wordmark } from "@/components/site/Brand";
+import { Alert, SkeletonRows, ToastProvider } from "@/components/admin/ui";
 
-const MeCtx = createContext<Me | null>(null);
-export const useManufacturerMe = () => useContext(MeCtx)!;
+export interface ManufacturerMe { manufacturer: { id: string; name: string; productCount: number; logo: { url: string; small: string } | null }; email: string }
 
-const NAV = [
-  { href: "/manufacturer", label: "Overview", icon: "home" },
-  { href: "/manufacturer/products", label: "Products", icon: "cart" },
-  { href: "/manufacturer/units", label: "Units", icon: "device" },
-  { href: "/manufacturer/settings", label: "E-mail settings", icon: "mail" },
+const LINKS = [
+  { href: "/manufacturer", label: "Products", active: (p: string) => p === "/manufacturer" || p.startsWith("/manufacturer/products") || p.startsWith("/manufacturer/units") },
+  { href: "/manufacturer/account", label: "Account", active: (p: string) => p.startsWith("/manufacturer/account") },
 ];
 
-export function ManufacturerShell({ children }: { children: ReactNode }) {
-  const [me, setMe] = useState<Me | null>(null);
-  const [wrongType, setWrongType] = useState(false);
-  const [mobileOpen, setMobileOpen] = useState(false);
+export function ManufacturerShell({ children }: { children: (me: ManufacturerMe) => ReactNode }) {
   const pathname = usePathname();
-  const router = useRouter();
-
-  useEffect(() => {
-    api<Me>("/auth/me").then((m) => {
-      if (!m.user) return router.replace(`/manufacturer/login?next=${encodeURIComponent(pathname)}`);
-      if (m.user.type !== "MANUFACTURER") return setWrongType(true);
-      setMe(m);
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  useEffect(() => setMobileOpen(false), [pathname]);
-
-  const logout = async () => {
-    await api("/auth/logout", { method: "POST" });
-    router.replace("/manufacturer/login");
-  };
-
-  if (wrongType) {
-    return (
-      <main className="auth-page" id="main">
-        <div className="auth-card">
-          <div className="brand"><Wordmark /></div>
-          <h1>Manufacturer portal</h1>
-          <p>You are signed in with an account that is not a manufacturer account.</p>
-          <div className="btn-row"><a className="btn btn-primary" href="/admin">Admin panel</a><a className="btn btn-secondary" href="/portal">Customer portal</a><button className="btn btn-ghost" onClick={logout}>Sign out</button></div>
-        </div>
-      </main>
-    );
-  }
-  if (!me) return <div className="content"><SkeletonRows rows={6} /></div>;
-  const u = me.user!;
-  const isActive = (href: string) => (href === "/manufacturer" ? pathname === href : pathname.startsWith(href));
+  const [me, setMe] = useState<ManufacturerMe | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => { api<ManufacturerMe>("/manufacturer/me").then(setMe).catch((e) => setError(errorText(e))); }, []);
+  const signOut = async () => { await api("/auth/logout", { method: "POST" }).catch(() => {}); location.href = loginPathForBrowser(); };
 
   return (
-    <MeCtx.Provider value={me}>
-      <ToastProvider>
-        <a className="skip" href="#main">Skip to content</a>
-        <div className="shell" data-mobile-open={mobileOpen}>
-          <aside className="sidebar" aria-label="Manufacturer portal">
-            <a href="/manufacturer" className="brand"><Wordmark /></a>
-            <span className="portal-label">Manufacturer portal</span>
-            <nav>
-              <ul>
-                {NAV.map((i) => (
-                  <li key={i.href}>
-                    <a className="nav" href={i.href} aria-current={isActive(i.href) ? "page" : undefined}><Icon name={i.icon} /><span className="label">{i.label}</span></a>
-                  </li>
-                ))}
-              </ul>
-            </nav>
-            <div className="bottom">
-              <div className="help"><strong>Privacy</strong>Customers are shown by reference number and city only.</div>
-            </div>
-          </aside>
-          <div>
-            <header className="topbar">
-              <button type="button" className="btn btn-ghost btn-icon mobile-only" aria-label="Menu" aria-expanded={mobileOpen} onClick={() => setMobileOpen((o) => !o)}><Icon name="menu" /></button>
-              <div className="spacer" />
-              <div className="user-chip">
-                <span className="avatar" aria-hidden="true">{`${u.firstName[0] ?? ""}${u.lastName[0] ?? ""}`.toUpperCase()}</span>
-                <span className="hide-sm"><strong>{u.firstName} {u.lastName}</strong><br /><span className="muted small">{u.email}</span></span>
-              </div>
-              <button type="button" className="btn btn-secondary btn-sm" onClick={logout} aria-label="Sign out"><Icon name="logout" /><span className="hide-sm">Sign out</span></button>
-            </header>
-            <main className="content" id="main">{children}</main>
-          </div>
-        </div>
-      </ToastProvider>
-    </MeCtx.Provider>
+    <ToastProvider>
+      <header className="topbar mfr-topbar" style={{ position: "static", flexWrap: "wrap" }}>
+        <a href="/manufacturer" className="mfr-brand" aria-label="Manufacturer home"
+          style={{ display: "inline-flex", flexDirection: "column", alignItems: "flex-start", gap: 4, textDecoration: "none", font: "800 1.375rem/1 var(--font-heading)", color: "var(--color-navy)" }}>
+          <Wordmark />
+          <small style={{ display: "block", font: "500 .75rem/1.2 var(--font-body)", color: "var(--color-text-muted)", letterSpacing: 0, textDecoration: "none" }}>Medical technology and oxygen equipment</small>
+        </a>
+        <span className="badge badge-info">{me?.manufacturer.name ?? "Manufacturer"}</span>
+        <nav aria-label="Manufacturer area" className="btn-row" style={{ marginLeft: 16 }}>
+          {LINKS.map((l) => (
+            <a key={l.href} href={l.href} className={`btn btn-sm ${l.active(pathname) ? "btn-secondary" : "btn-ghost"}`} aria-current={l.active(pathname) ? "page" : undefined}>{l.label}</a>
+          ))}
+        </nav>
+        <div className="spacer" />
+        {me ? <span className="small muted mfr-email">{me.email}</span> : null}
+        <button className="btn btn-secondary btn-sm" onClick={signOut}>Sign out</button>
+      </header>
+      <main className="content" id="main" style={{ maxWidth: 1100, margin: "0 auto" }}>
+        {error ? <Alert tone="danger">{error}</Alert> : !me ? <SkeletonRows rows={6} /> : children(me)}
+      </main>
+    </ToastProvider>
   );
 }

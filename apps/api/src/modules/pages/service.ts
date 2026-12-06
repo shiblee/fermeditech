@@ -66,19 +66,12 @@ export function prepareSections(sections: TranslationInput["sections"]) {
   });
 }
 
-/** Translation completeness: title, slug, SEO title, SEO description, at least one section. */
-export function completeness(t: { title: string; slug: string; seo: unknown; _count?: { sections: number }; sections?: unknown[] }, isHome: boolean) {
-  const seo = (t.seo ?? {}) as { title?: string; description?: string };
+/** Translation completeness: title and at least one section. (Slug and SEO are managed by the server.) */
+export function completeness(t: { title: string; _count?: { sections: number }; sections?: unknown[] }, _isHome?: boolean) {
   const sectionCount = t._count?.sections ?? t.sections?.length ?? 0;
-  const checks = {
-    title: Boolean(t.title),
-    slug: isHome || Boolean(t.slug),
-    seoTitle: Boolean(seo.title),
-    seoDescription: Boolean(seo.description),
-    content: sectionCount > 0,
-  };
+  const checks = { title: Boolean(t.title), content: sectionCount > 0 };
   const missing = Object.entries(checks).filter(([, ok]) => !ok).map(([k]) => k);
-  return { percent: Math.round(((5 - missing.length) / 5) * 100), missing };
+  return { percent: Math.round(((2 - missing.length) / 2) * 100), missing };
 }
 
 export async function snapshotVersion(tx: Tx, translationId: string, actorId: string | null) {

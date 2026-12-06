@@ -1,5 +1,9 @@
 # 02 — System Architecture
 
+> **Update 2026-12-06 (D52):** the Knowledge centre, announcements, redirects, quotations and rentals (with equipment reservations and holiday travel documents) were removed completely, and Reports moved into the Dashboard. Parts of this document that describe those features are kept for history only.
+
+> **Update 2026-12-06 (D48):** there are no customer accounts any more. The customer portal, customer devices (with QR pages and reminders), organizations, notifications and the login history were removed, with their tables. Each request stores the sender's name, e-mail and phone itself. Parts of this document that describe those features are kept for history only.
+
 ## 1. Stack decision (deviation from spec §34, documented)
 
 The spec recommends Laravel + Blade. With client agreement we use an equivalent **TypeScript stack**. It keeps every architectural property the spec asks for:
@@ -97,5 +101,5 @@ Each module owns its routes, service layer, validation schemas and permission ch
 4. **Sessions, not localStorage tokens.** HttpOnly, Secure, SameSite=Lax session cookies with a rotating session ID. Double-submit CSRF token on state-changing requests. Admin sessions use shorter idle timeouts plus mandatory TOTP MFA.
 5. **Audit everything privileged.** `audit_logs` records actor, action, entity, before/after diff (with sensitive fields redacted), IP and user agent.
 6. **Soft delete + archive** for business records. Hard delete only through privacy erasure jobs that anonymise and preserve legally required records.
-7. **Feature flags fail closed.** Disabling a module hides its public entry points and blocks new submissions. Existing records stay readable to authorised staff and are never deleted (§30).
+7. **Feature flags fail closed.** Disabling a module hides its public entry points and blocks new submissions. Existing records stay readable to admins and are never deleted (§30).
 8. **No business content in code.** All labels, page copy, menus, emails and form labels come from the DB per locale (§42). The code holds only translation keys and a minimal fallback bundle for system errors.

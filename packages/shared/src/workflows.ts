@@ -9,6 +9,12 @@ export interface Workflow {
   permission?: Partial<Record<string, string>>;
 }
 
+/** The statuses an admin can set on a service request or breakdown, in their usual order. */
+export const SERVICE_STATUSES = ["SUBMITTED", "UNDER_REVIEW", "SCHEDULED", "IN_PROGRESS", "COMPLETED", "CLOSED", "CANCELLED"] as const;
+/** Holiday oxygen requests use the same statuses (one admin workflow for service, breakdowns and holiday). */
+export const HOLIDAY_STATUSES = SERVICE_STATUSES;
+const SERVICE_FREE = Object.fromEntries(SERVICE_STATUSES.map((s) => [s, SERVICE_STATUSES.filter((x) => x !== s)])) as unknown as Record<(typeof SERVICE_STATUSES)[number], readonly string[]>;
+
 export const WORKFLOWS = {
   publication: {
     initial: "DRAFT",
@@ -21,129 +27,20 @@ export const WORKFLOWS = {
     },
     permission: { PUBLISHED: "publish", SCHEDULED: "publish", ARCHIVED: "archive" },
   },
-  serviceRequest: {
-    initial: "SUBMITTED",
-    transitions: {
-      SUBMITTED: ["UNDER_REVIEW", "CANCELLED"],
-      UNDER_REVIEW: ["QUOTATION", "SCHEDULED", "CANCELLED"],
-      QUOTATION: ["CUSTOMER_APPROVAL", "CANCELLED"],
-      CUSTOMER_APPROVAL: ["SCHEDULED", "CANCELLED"],
-      SCHEDULED: ["TECHNICIAN_ASSIGNED", "RESCHEDULED", "CANCELLED"],
-      RESCHEDULED: ["SCHEDULED", "CANCELLED"],
-      TECHNICIAN_ASSIGNED: ["IN_PROGRESS", "RESCHEDULED", "CANCELLED"],
-      IN_PROGRESS: ["QUALITY_CHECK"],
-      QUALITY_CHECK: ["COMPLETED", "IN_PROGRESS"],
-      COMPLETED: ["CLOSED"],
-      CLOSED: ["REOPENED"],
-      REOPENED: ["UNDER_REVIEW"],
-      CANCELLED: ["REOPENED"],
-    },
-    permission: { QUALITY_CHECK: "transition", COMPLETED: "approve", REOPENED: "approve" },
-  },
-  breakdown: {
-    initial: "SUBMITTED",
-    transitions: {
-      SUBMITTED: ["ASSESSED", "CANCELLED"],
-      ASSESSED: ["DISPATCHED", "REPLACEMENT_ALLOCATED", "ESCALATED", "RESOLVED", "CANCELLED"],
-      ESCALATED: ["DISPATCHED", "REPLACEMENT_ALLOCATED"],
-      REPLACEMENT_ALLOCATED: ["DISPATCHED"],
-      DISPATCHED: ["ON_SITE", "ESCALATED"],
-      ON_SITE: ["RESOLVED", "ESCALATED"],
-      RESOLVED: ["CLOSED"],
-      CLOSED: [],
-      CANCELLED: [],
-    },
-  },
-  holiday: {
-    initial: "SUBMITTED",
-    transitions: {
-      SUBMITTED: ["REQUIREMENTS_REVIEW", "DECLINED", "CANCELLED"],
-      REQUIREMENTS_REVIEW: ["AVAILABILITY_CONFIRMED", "DECLINED", "CANCELLED"],
-      AVAILABILITY_CONFIRMED: ["QUOTATION", "CANCELLED"],
-      QUOTATION: ["ACCEPTED", "DECLINED", "CANCELLED"],
-      ACCEPTED: ["EQUIPMENT_RESERVED", "CANCELLED"],
-      EQUIPMENT_RESERVED: ["DELIVERY_SCHEDULED", "CANCELLED"],
-      DELIVERY_SCHEDULED: ["DELIVERED", "CANCELLED"],
-      DELIVERED: ["COLLECTION"],
-      COLLECTION: ["COMPLETED"],
-      COMPLETED: [],
-      DECLINED: [],
-      CANCELLED: [],
-    },
-  },
-  deviceRegistration: {
-    initial: "SUBMITTED",
-    transitions: {
-      SUBMITTED: ["VERIFICATION_PENDING", "REJECTED"],
-      VERIFICATION_PENDING: ["APPROVED", "CORRECTION_REQUESTED", "REJECTED"],
-      CORRECTION_REQUESTED: ["SUBMITTED"],
-      APPROVED: [],
-      REJECTED: [],
-    },
-    permission: { APPROVED: "approve", REJECTED: "approve" },
-  },
-  /** Operational lifecycle of an approved customer device (registration has its own workflow). */
-  deviceOperational: {
-    initial: "REGISTERED",
-    transitions: {
-      REGISTERED: ["ACTIVE", "ARCHIVED"],
-      ACTIVE: ["UNAVAILABLE", "RETIRED"],
-      UNAVAILABLE: ["ACTIVE", "RETIRED"],
-      RETIRED: ["ARCHIVED", "ACTIVE"],
-      ARCHIVED: [],
-    },
-    permission: { ARCHIVED: "archive" },
-  },
-  rental: {
-    initial: "REQUESTED",
-    transitions: {
-      // Direct confirmation (no quotation) for phone bookings and customers with agreed rates.
-      REQUESTED: ["QUOTED", "CONFIRMED", "CANCELLED"],
-      QUOTED: ["CONFIRMED", "CANCELLED"],
-      CONFIRMED: ["OUT", "EXTENDED", "CANCELLED"],
-      OUT: ["RETURNED", "EXTENDED"],
-      EXTENDED: ["OUT", "RETURNED"],
-      RETURNED: ["INSPECTED"],
-      INSPECTED: ["CLOSED", "DAMAGE_REPORTED"],
-      DAMAGE_REPORTED: ["CLOSED"],
-      CLOSED: [],
-      CANCELLED: [],
-    },
-  },
-  /** Training bookings: a full session puts new bookings on the waiting list. */
-  trainingBooking: {
-    initial: "REQUESTED",
-    transitions: {
-      REQUESTED: ["CONFIRMED", "WAITLISTED", "CANCELLED"],
-      WAITLISTED: ["CONFIRMED", "CANCELLED"],
-      CONFIRMED: ["COMPLETED", "CANCELLED"],
-      COMPLETED: [],
-      CANCELLED: [],
-    },
-  },
-  quotation: {
-    initial: "DRAFT",
-    transitions: {
-      DRAFT: ["PENDING_APPROVAL"],
-      PENDING_APPROVAL: ["SENT", "DRAFT"],
-      SENT: ["ACCEPTED", "DECLINED", "EXPIRED", "REVISED"],
-      REVISED: ["PENDING_APPROVAL"],
-      ACCEPTED: [],
-      DECLINED: [],
-      EXPIRED: [],
-    },
-    permission: { SENT: "approve" },
-  },
+  // Service requests and breakdowns: one simple set of statuses, freely chosen by an admin.
+  serviceRequest: { initial: "SUBMITTED", transitions: SERVICE_FREE },
+  breakdown: { initial: "SUBMITTED", transitions: SERVICE_FREE },
+  // Holiday oxygen requests use the same simple statuses as service requests.
+  holiday: { initial: "SUBMITTED", transitions: SERVICE_FREE },
+  // Contact-form inquiries: one status, freely changed by an admin.
   inquiry: {
     initial: "NEW",
     transitions: {
-      NEW: ["IN_PROGRESS", "SPAM", "CLOSED"],
-      IN_PROGRESS: ["AWAITING_CUSTOMER", "RESOLVED", "CONVERTED"],
-      AWAITING_CUSTOMER: ["IN_PROGRESS", "RESOLVED", "CLOSED"],
-      RESOLVED: ["CLOSED", "IN_PROGRESS"],
-      CONVERTED: ["CLOSED"],
-      CLOSED: ["IN_PROGRESS"],
-      SPAM: ["NEW"],
+      NEW: ["RESOLVED", "CLOSED", "SPAM", "INVALID"],
+      RESOLVED: ["NEW", "CLOSED", "SPAM", "INVALID"],
+      CLOSED: ["NEW", "RESOLVED", "SPAM", "INVALID"],
+      SPAM: ["NEW", "RESOLVED", "CLOSED", "INVALID"],
+      INVALID: ["NEW", "RESOLVED", "CLOSED", "SPAM"],
     },
   },
 } as const satisfies Record<string, Workflow>;

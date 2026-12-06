@@ -7,15 +7,10 @@ let lastRun = new Date();
 
 export async function publishScheduled(now = new Date()) {
   const due = { status: "SCHEDULED" as const, publishAt: { lte: now } };
-  const [pages, posts, products] = await Promise.all([
-    prisma.pageTranslation.updateMany({ where: due, data: { status: "PUBLISHED" } }),
-    prisma.blogTranslation.updateMany({ where: due, data: { status: "PUBLISHED" } }),
-    prisma.productTranslation.updateMany({ where: due, data: { status: "PUBLISHED" } }),
-  ]);
+  const pages = await prisma.pageTranslation.updateMany({ where: due, data: { status: "PUBLISHED" } });
   const sectionBoundary = await prisma.pageSection.count({ where: { OR: [{ publishAt: { gt: lastRun, lte: now } }, { unpublishAt: { gt: lastRun, lte: now } }] } });
-  const announcementBoundary = await prisma.announcement.count({ where: { OR: [{ startsAt: { gt: lastRun, lte: now } }, { endsAt: { gt: lastRun, lte: now } }] } });
   lastRun = now;
-  const changed = pages.count + posts.count + products.count + sectionBoundary + announcementBoundary;
+  const changed = pages.count + sectionBoundary;
   if (changed) triggerRevalidate();
-  return { pages: pages.count, posts: posts.count, products: products.count, sectionBoundary, announcementBoundary };
+  return { pages: pages.count, sectionBoundary };
 }

@@ -2,9 +2,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, errorText } from "@/lib/admin-api";
 import { useCan } from "@/components/admin/AdminShell";
-import { MediaBrowser } from "@/components/admin/MediaPicker";
+import { FileUpload } from "@/components/admin/FileUpload";
 import { DOC_TYPE_LABEL } from "@/components/admin/catalogue-constants";
-import { Alert, Dialog, Empty, fmtDate, Pagination, SelectField, SkeletonRows, TextField, useToast } from "@/components/admin/ui";
+import { Alert, Dialog, Empty, fmtDate, Pagination, Select, SelectField, SkeletonRows, TextField, useToast } from "@/components/admin/ui";
 
 interface Doc {
   id: string; type: string; visibility: string; locale: string | null; title: Record<string, string>; status: string; expiresAt: string | null;
@@ -25,7 +25,7 @@ export default function DocumentsPage() {
   const [error, setError] = useState("");
 
   const load = useCallback(() => {
-    const qs = new URLSearchParams({ page: String(page), ...(type ? { type } : {}), ...(q ? { q } : {}) });
+    const qs = new URLSearchParams({ page: String(page), ...(type ? { type } : { excludeType: "CERTIFICATE" }), ...(q ? { q } : {}) });
     api(`/admin/documents?${qs}`).then(setData).catch((e) => setError(errorText(e)));
   }, [page, type, q]);
   useEffect(() => { const t = setTimeout(load, 200); return () => clearTimeout(t); }, [load]);
@@ -56,22 +56,18 @@ export default function DocumentsPage() {
       setError(errorText(e));
     }
   };
-  const remove = async (d: Doc) => {
-    if (!confirm(`Delete "${d.title.nl || d.title.en}" and all its versions?`)) return;
-    try { await api(`/admin/documents/${d.id}`, { method: "DELETE" }); load(); } catch (e) { toast(errorText(e), true); }
-  };
   const blank = (): Form => ({ type: "MANUAL", visibility: "PUBLIC", locale: "", titleNl: "", titleEn: "", status: "PUBLISHED", expiresAt: "", mediaId: "", mediaName: "", notes: "" });
   const expired = (d: Doc) => d.expiresAt && new Date(d.expiresAt) < new Date();
 
   return (
     <>
       <div className="page-header">
-        <div><h1>Document library</h1><p>Manuals, datasheets, certificates and brochures, with version history. Only the current version is served.</p></div>
+        <div><h1>Product manuals</h1></div>
         {can("documents.create") ? <button className="btn btn-primary" onClick={() => { setError(""); setEdit(blank()); }}>New document</button> : null}
       </div>
       <div className="toolbar">
         <input type="search" aria-label="Search documents" placeholder="Search title…" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} />
-        <select aria-label="Type" value={type} onChange={(e) => { setType(e.target.value); setPage(1); }}><option value="">All types</option>{Object.entries(DOC_TYPE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+        <Select aria-label="Type" value={type} onChange={(e) => { setType(e.target.value); setPage(1); }}><option value="">All types</option>{Object.entries(DOC_TYPE_LABEL).filter(([k]) => k !== "CERTIFICATE").map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select>
       </div>
       {!data ? <SkeletonRows /> : data.items.length === 0 ? <div className="card"><Empty icon="book" title="No documents" /></div> : (
         <>
@@ -90,7 +86,6 @@ export default function DocumentsPage() {
                     <td className="btn-row">
                       {can("documents.edit") ? <button className="btn btn-secondary btn-sm" onClick={() => { setError(""); setEdit({ ...blank(), id: d.id, type: d.type, visibility: d.visibility, locale: d.locale ?? "", titleNl: d.title.nl ?? "", titleEn: d.title.en ?? "", status: d.status, expiresAt: d.expiresAt ? d.expiresAt.slice(0, 10) : "" }); }}>Edit</button> : null}
                       {can("documents.edit") ? <button className="btn btn-secondary btn-sm" onClick={() => { setError(""); setVersionFor(d); setEdit(blank()); }}>New version</button> : null}
-                      {can("documents.delete") ? <button className="btn btn-danger btn-sm" disabled={d.products.length > 0} title={d.products.length ? "Attached to products" : undefined} onClick={() => remove(d)}>Delete</button> : null}
                     </td>
                   </tr>
                 ))}
@@ -109,7 +104,7 @@ export default function DocumentsPage() {
           <>
             {error ? <Alert tone="danger">{error}</Alert> : null}
             <div className="grid grid-3">
-              <SelectField label="Type" value={edit.type} onChange={(v) => setEdit({ ...edit, type: v })} options={Object.entries(DOC_TYPE_LABEL).map(([value, label]) => ({ value, label }))} />
+              <SelectField label="Type" value={edit.type} onChange={(v) => setEdit({ ...edit, type: v })} options={Object.entries(DOC_TYPE_LABEL).filter(([value]) => value !== "CERTIFICATE" || edit.type === "CERTIFICATE").map(([value, label]) => ({ value, label }))} />
               <SelectField label="Language" value={edit.locale} onChange={(v) => setEdit({ ...edit, locale: v })} options={[{ value: "", label: "Not specified" }, { value: "nl", label: "Dutch" }, { value: "en", label: "English" }]} />
               <SelectField label="Status" value={edit.status} onChange={(v) => setEdit({ ...edit, status: v })} options={[{ value: "PUBLISHED", label: "Published" }, { value: "DRAFT", label: "Draft" }, { value: "ARCHIVED", label: "Archived" }]} />
               <TextField label="Title (NL)" value={edit.titleNl} onChange={(v) => setEdit({ ...edit, titleNl: v })} max={200} />
@@ -119,8 +114,7 @@ export default function DocumentsPage() {
             {!edit.id ? (
               <>
                 <SelectField label="Visibility" value={edit.visibility} onChange={(v) => setEdit({ ...edit, visibility: v, mediaId: "", mediaName: "" })} options={[{ value: "PUBLIC", label: "Public (website)" }, { value: "PRIVATE", label: "Private (signed links only)" }]} />
-                <p className="small"><strong>File:</strong> {edit.mediaName || "choose or upload a PDF below"}{edit.visibility === "PRIVATE" ? " (private files are uploaded with private visibility)" : ""}</p>
-                {edit.visibility === "PUBLIC" ? <MediaBrowser type="pdf" selectedId={edit.mediaId} onSelect={(m) => setEdit((f) => f && { ...f, mediaId: m.id, mediaName: m.originalName })} /> : <PrivateUpload onUploaded={(id, name) => setEdit((f) => f && { ...f, mediaId: id, mediaName: name })} />}
+                <FileUpload key={edit.visibility} visibility={edit.visibility as "PUBLIC" | "PRIVATE"} fileName={edit.mediaName} onUploaded={(id, name) => setEdit((f) => f && { ...f, mediaId: id, mediaName: name })} />
               </>
             ) : null}
           </>
@@ -135,8 +129,7 @@ export default function DocumentsPage() {
           <>
             {error ? <Alert tone="danger">{error}</Alert> : null}
             <TextField label="What changed? (optional)" value={edit.notes} onChange={(notes) => setEdit({ ...edit, notes })} max={300} />
-            <p className="small"><strong>File:</strong> {edit.mediaName || "choose or upload below"}</p>
-            {versionFor.visibility === "PUBLIC" ? <MediaBrowser type="pdf" selectedId={edit.mediaId} onSelect={(m) => setEdit((f) => f && { ...f, mediaId: m.id, mediaName: m.originalName })} /> : <PrivateUpload onUploaded={(id, name) => setEdit((f) => f && { ...f, mediaId: id, mediaName: name })} />}
+            <FileUpload visibility={versionFor.visibility as "PUBLIC" | "PRIVATE"} fileName={edit.mediaName} onUploaded={(id, name) => setEdit((f) => f && { ...f, mediaId: id, mediaName: name })} />
           </>
         ) : null}
       </Dialog>
@@ -154,31 +147,5 @@ export default function DocumentsPage() {
         ) : null}
       </Dialog>
     </>
-  );
-}
-
-function PrivateUpload({ onUploaded }: { onUploaded: (id: string, name: string) => void }) {
-  const toast = useToast();
-  const [busy, setBusy] = useState(false);
-  return (
-    <label className="btn btn-secondary" style={{ cursor: "pointer" }}>
-      {busy ? "Uploading…" : "Upload private file"}
-      <input type="file" accept="application/pdf,image/*" className="visually-hidden" disabled={busy} onChange={async (e) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
-        const form = new FormData();
-        form.append("file", file);
-        form.append("visibility", "PRIVATE");
-        setBusy(true);
-        try {
-          const m = await api<{ id: string; originalName: string }>("/admin/media", { form });
-          onUploaded(m.id, m.originalName);
-        } catch (err) {
-          toast(errorText(err), true);
-        } finally {
-          setBusy(false);
-        }
-      }} />
-    </label>
   );
 }

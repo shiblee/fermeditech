@@ -4,7 +4,7 @@ import cookieParser from "cookie-parser";
 import { prisma } from "./core/db.js";
 import { env, isProd } from "./core/env.js";
 import { ah, AppError, errorHandler } from "./core/errors.js";
-import { csrfProtection, loadSession, requireCustomer, requireManufacturer, requireStaff } from "./core/session.js";
+import { csrfProtection, loadSession, requireAdmin, requireManufacturer } from "./core/session.js";
 import { revalidateOnChange } from "./core/revalidate.js";
 import { getObject, publicDir, publicUrl, storageContentType, storageDriver, verifySignedUrl } from "./core/storage.js";
 import { authRouter } from "./modules/auth/routes.js";
@@ -14,9 +14,7 @@ import { adminLanguagesRouter } from "./modules/languages/routes.js";
 import { adminTranslationsRouter } from "./modules/translations/routes.js";
 import { adminPagesRouter } from "./modules/pages/routes.js";
 import { adminMenusRouter } from "./modules/menus/routes.js";
-import { adminAnnouncementsRouter } from "./modules/announcements/routes.js";
 import { adminMediaRouter } from "./modules/media/routes.js";
-import { adminRolesRouter, adminUsersRouter } from "./modules/users/routes.js";
 import { adminAuditRouter, adminDashboardRouter } from "./modules/dashboard/routes.js";
 import { adminProductsRouter } from "./modules/catalogue/products.routes.js";
 import { adminAttributesRouter, adminCategoriesRouter, adminManufacturersRouter } from "./modules/catalogue/taxonomy.routes.js";
@@ -24,26 +22,15 @@ import { adminDocumentsRouter } from "./modules/catalogue/documents.routes.js";
 import { adminInventoryRouter } from "./modules/catalogue/inventory.routes.js";
 import { publicCatalogueRouter } from "./modules/catalogue/public.routes.js";
 import { adminInquiriesRouter, publicInquiriesRouter } from "./modules/crm/routes.js";
-import { adminPartnersRouter, publicPartnersRouter } from "./modules/partners/routes.js";
-import { accountsRouter } from "./modules/portal/accounts.js";
-import { portalRouter } from "./modules/portal/routes.js";
-import { adminDevicesRouter } from "./modules/devices/admin.routes.js";
-import { publicDevicesRouter } from "./modules/devices/public.routes.js";
-import { adminCustomersRouter, adminOrganizationsRouter } from "./modules/customers/admin.routes.js";
+import { manufacturerAreaRouter, publicPartnerLogosRouter } from "./modules/catalogue/manufacturers.js";
+import { accountsRouter } from "./modules/auth/accounts.js";
 import { adminEmailLogsRouter, adminEmailTemplatesRouter } from "./modules/email/routes.js";
 import { publicServiceRouter } from "./modules/services/public.routes.js";
-import { portalServiceRouter } from "./modules/services/portal.routes.js";
-import { adminServiceRouter, adminTechniciansRouter } from "./modules/services/admin.routes.js";
-import { adminQuotationsRouter, portalQuotationsRouter, publicQuotationsRouter } from "./modules/quotations/routes.js";
-import { adminRentalsRouter, portalRentalsRouter, publicRentalsRouter } from "./modules/rentals/routes.js";
-import { adminDestinationsRouter, adminHolidayRouter, portalHolidayRouter, publicHolidayRouter } from "./modules/holiday/routes.js";
-import { adminTrainingRouter, portalTrainingRouter, publicTrainingRouter } from "./modules/training/routes.js";
-import { adminBlogRouter, publicBlogRouter } from "./modules/blog/routes.js";
-import { adminRedirectsRouter, publicRedirectsRouter } from "./modules/redirects/routes.js";
-import { adminReportsRouter, publicAnalyticsRouter } from "./modules/analytics/routes.js";
-import { adminPrivacyRouter, portalPrivacyRouter, publicPrivacyRouter } from "./modules/privacy/routes.js";
+import { adminServiceRouter } from "./modules/services/admin.routes.js";
+import { adminDestinationsRouter, adminHolidayRouter, publicHolidayRouter } from "./modules/holiday/routes.js";
+import { adminReportsRouter } from "./modules/reports/routes.js";
 import { adminRetentionRouter } from "./modules/retention/routes.js";
-import { adminAssignmentsRouter, adminManufacturerAccountsRouter, manufacturerPortalRouter } from "./modules/units/routes.js";
+import { adminAssignmentsRouter } from "./modules/units/routes.js";
 
 export function createApp() {
   const app = express();
@@ -85,31 +72,10 @@ export function createApp() {
   }, publicRouter);
   api.use("/public/catalogue", publicCatalogueRouter);
   api.use("/public/inquiries", publicInquiriesRouter);
-  api.use("/public/partners", publicPartnersRouter);
-  api.use("/public/devices", publicDevicesRouter);
+  api.use("/public/partner-logos", publicPartnerLogosRouter);
   api.use("/public/service-requests", publicServiceRouter);
-  api.use("/portal/service-requests", requireCustomer, portalServiceRouter);
-  api.use("/portal/quotations", requireCustomer, portalQuotationsRouter);
-  api.use("/public/quotations", publicQuotationsRouter);
-  api.use("/public/rentals", publicRentalsRouter);
-  api.use("/portal/rentals", requireCustomer, portalRentalsRouter);
   api.use("/public/holiday", publicHolidayRouter);
-  api.use("/portal/holiday", requireCustomer, portalHolidayRouter);
-  api.use("/public/training", publicTrainingRouter);
-  api.use("/public/blog", publicBlogRouter);
-  api.use("/public/redirects", publicRedirectsRouter);
-  api.use("/public/analytics", publicAnalyticsRouter);
-  api.use("/public/privacy-requests", publicPrivacyRouter);
-  api.use("/portal/privacy", requireCustomer, portalPrivacyRouter);
-  api.use("/portal/training", requireCustomer, portalTrainingRouter);
-  api.use("/manufacturer", requireManufacturer, (_req, res, next) => {
-    res.set("X-Robots-Tag", "noindex, nofollow");
-    next();
-  }, manufacturerPortalRouter);
-  api.use("/portal", requireCustomer, (_req, res, next) => {
-    res.set("X-Robots-Tag", "noindex, nofollow");
-    next();
-  }, portalRouter);
+  api.use("/manufacturer", requireManufacturer, manufacturerAreaRouter);
 
   // Private files: short-lived signed URLs only.
   api.get("/files/:key", ah(async (req, res) => {
@@ -123,7 +89,7 @@ export function createApp() {
   }));
 
   const admin = Router();
-  admin.use(requireStaff);
+  admin.use(requireAdmin);
   admin.use(revalidateOnChange);
   admin.use((_req, res, next) => {
     res.set("X-Robots-Tag", "noindex, nofollow");
@@ -135,37 +101,22 @@ export function createApp() {
   admin.use("/translations", adminTranslationsRouter);
   admin.use("/pages", adminPagesRouter);
   admin.use("/menus", adminMenusRouter);
-  admin.use("/announcements", adminAnnouncementsRouter);
   admin.use("/media", adminMediaRouter);
-  admin.use("/users", adminUsersRouter);
-  admin.use("/roles", adminRolesRouter);
   admin.use("/audit-logs", adminAuditRouter);
   admin.use("/products", adminProductsRouter);
   admin.use("/categories", adminCategoriesRouter);
   admin.use("/manufacturers", adminManufacturersRouter);
-  admin.use("/manufacturers", adminManufacturerAccountsRouter);
   admin.use("/assignments", adminAssignmentsRouter);
   admin.use("/attributes", adminAttributesRouter);
   admin.use("/documents", adminDocumentsRouter);
   admin.use("/inventory", adminInventoryRouter);
   admin.use("/inquiries", adminInquiriesRouter);
-  admin.use("/partners", adminPartnersRouter);
-  admin.use("/devices", adminDevicesRouter);
-  admin.use("/customers", adminCustomersRouter);
-  admin.use("/organizations", adminOrganizationsRouter);
   admin.use("/email-logs", adminEmailLogsRouter);
   admin.use("/email-templates", adminEmailTemplatesRouter);
   admin.use("/service-requests", adminServiceRouter);
-  admin.use("/technicians", adminTechniciansRouter);
-  admin.use("/quotations", adminQuotationsRouter);
-  admin.use("/rentals", adminRentalsRouter);
   admin.use("/holiday", adminHolidayRouter);
   admin.use("/destinations", adminDestinationsRouter);
-  admin.use("/training", adminTrainingRouter);
-  admin.use("/blog", adminBlogRouter);
-  admin.use("/redirects", adminRedirectsRouter);
   admin.use("/reports", adminReportsRouter);
-  admin.use("/privacy", adminPrivacyRouter);
   admin.use("/retention", adminRetentionRouter);
   api.use("/admin", admin);
 

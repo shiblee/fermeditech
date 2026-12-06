@@ -51,8 +51,8 @@ adminEmailLogsRouter.post(
 
 export const adminEmailTemplatesRouter = Router();
 
-const GROUP: Record<string, string> = { auth: "Accounts", org: "Accounts", device: "Devices", service: "Service", quotation: "Quotations", rental: "Rentals", holiday: "Holiday oxygen", training: "Training" };
-const sample = (v: string) => ({ firstName: "Jan", reference: "SRV-2026-000123", actionUrl: `${env.WEB_ORIGIN}/portal`, deviceName: "Invacare Perfecto2 V", serialNumber: "PV123456", note: "Voorbeeldnotitie van Fermeditech.", total: "€ 1.250,00", validUntil: "31 januari 2027", title: "Zuurstofconcentrator", organizationName: "Zorggroep Voorbeeld", inviterName: "Anna de Vries", period: "1 – 14 juli 2027", destination: "Nice, Frankrijk", when: "dinsdag 12 januari 2027, 10:00–12:00", statusLabel: "Ingepland", course: "Veilig werken met zuurstof", newEmail: "nieuw@voorbeeld.nl" } as Record<string, string>)[v] ?? `[${v}]`;
+const GROUP: Record<string, string> = { auth: "Accounts", inquiry: "Inquiries", service: "Service", holiday: "Holiday oxygen" };
+const sample = (v: string) => ({ name: "Jan de Vries", code: "482913", minutes: "10", reference: "SRV-2026-000123", actionUrl: `${env.WEB_ORIGIN}/admin/reset-password?token=voorbeeld`, note: "Voorbeeldnotitie van Fermeditech.", period: "1 – 14 juli 2027", destination: "Nice, Frankrijk", when: "dinsdag 12 januari 2027, 10:00–12:00", statusLabel: "Ingepland", newEmail: "nieuw@voorbeeld.nl" } as Record<string, string>)[v] ?? `[${v}]`;
 
 adminEmailTemplatesRouter.get(
   "/",

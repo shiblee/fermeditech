@@ -2,12 +2,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, errorText } from "@/lib/admin-api";
 import { useCan } from "@/components/admin/AdminShell";
-import { Alert, Empty, SkeletonRows, useToast } from "@/components/admin/ui";
+import { Alert, Empty, Select, SkeletonRows, useToast } from "@/components/admin/ui";
 
 interface Data {
   locales: string[];
   namespaces: string[];
-  completeness: Record<string, number>;
   items: { namespace: string; key: string; values: Record<string, string> }[];
 }
 
@@ -48,19 +47,15 @@ export default function TranslationsPage() {
       <div className="page-header">
         <div>
           <h1>Interface translations</h1>
-          <p>Buttons, labels and messages used across the website. Page content is translated in the page editor.</p>
         </div>
       </div>
       {error ? <Alert tone="danger">{error}</Alert> : null}
-      {data ? (
-        <p className="muted">Completeness: {data.locales.map((l) => `${l.toUpperCase()} ${data.completeness[l]}%`).join(" · ")}</p>
-      ) : null}
       <div className="toolbar">
         <input type="search" aria-label="Search translations" placeholder="Search key or text…" value={q} onChange={(e) => setQ(e.target.value)} />
-        <select aria-label="Group" value={ns} onChange={(e) => setNs(e.target.value)}>
+        <Select aria-label="Group" value={ns} onChange={(e) => setNs(e.target.value)}>
           <option value="">All groups</option>
           {data?.namespaces.map((n) => <option key={n} value={n}>{n}</option>)}
-        </select>
+        </Select>
         <label className="check"><input type="checkbox" checked={missing} onChange={(e) => setMissing(e.target.checked)} /> Only missing</label>
       </div>
       {!data ? <SkeletonRows /> : data.items.length === 0 ? <div className="card"><Empty title="Nothing to show">{missing ? "Every text is translated." : "No texts match."}</Empty></div> : (

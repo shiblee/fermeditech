@@ -1,5 +1,13 @@
 # 04 — Roles & Permissions
 
+> **Current model (December 2026): one admin account type, no staff roles.** Every admin panel account has the
+> user type `ADMIN` and full access to every module. The staff job roles below (Super Administrator, Content
+> Editor, Service Technician, …), the Roles & permissions page and role assignment were removed
+> (migration `20261205120000_single_admin_type`). Permission keys (`<module>.<action>`) still label every admin
+> endpoint and are checked by the permission-matrix test; an admin simply holds all of them. There are no customer
+> accounts or portal roles any more (D48); the role tables were dropped. Manufacturer accounts (D50, `type = MANUFACTURER`)
+> hold no admin permissions: they only reach `/api/manufacturer/*` and their own password change. Sections 2 onwards are kept for history.
+
 Permissions have the form `<module>.<action>`. Roles are DB records (`roles`, `role_permissions`), so a Super Administrator can edit them in the admin panel. The table below is the **initial seed**. The seed file and the API share one definition in `packages/shared/permissions.ts`.
 
 ## 1. Actions
@@ -43,7 +51,7 @@ Legend: **●** full access to the module (all actions) · **E** view + create +
 1. Translators can edit translatable fields only. The API rejects changes to language-neutral fields (prices, serials, flags) for this role.
 2. Content tagged *medical*, *safety*, *legal* or *regulatory* cannot reach PUBLISHED without `approve` by a Medical Content Reviewer (spec §19.6, §22). Enforced in the publish service.
 3. Technicians see only service requests and devices **assigned to them** (object-level policy).
-4. Website Admin can view settings and edit non-security groups (general, branding, business). Mail credentials, integrations and roles are Super Admin only.
+4. Website Admin can view settings and edit non-security groups (general, business). Mail credentials, integrations and roles are Super Admin only.
 5. Privacy requests: Support handles intake. Erasure execution requires Super Admin.
 
 Every privileged staff role has `requires_mfa = true`. A session without a passed TOTP challenge gets `403 MFA_REQUIRED` on every `/admin` API route.

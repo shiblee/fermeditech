@@ -11,11 +11,10 @@ const schema = z.object({
   /** 32-byte hex key for AES-256-GCM encryption of secrets (MFA secrets, SMTP passwords). */
   APP_ENCRYPTION_KEY: z.string().regex(/^[0-9a-f]{64}$/i, "APP_ENCRYPTION_KEY must be 64 hex chars"),
   STORAGE_DIR: z.string().default("./storage"),
-  /** Two-factor authentication for staff roles that ask for it. Off unless set to "true". */
-  STAFF_MFA_REQUIRED: z.enum(["true", "false"]).default("false"),
-  STAFF_SESSION_IDLE_MIN: z.coerce.number().default(30),
-  STAFF_SESSION_MAX_HOURS: z.coerce.number().default(12),
-  CUSTOMER_SESSION_DAYS: z.coerce.number().default(14),
+  /** Two-factor authentication for admins. Off unless set to "true". */
+  ADMIN_MFA_REQUIRED: z.enum(["true", "false"]).default("false"),
+  ADMIN_SESSION_IDLE_MIN: z.coerce.number().default(30),
+  ADMIN_SESSION_MAX_HOURS: z.coerce.number().default(12),
   /** Web app address reachable from the API, and the shared secret for cache revalidation (optional). */
   WEB_INTERNAL_URL: z.string().url().default("http://127.0.0.1:3100"),
   REVALIDATE_SECRET: z.string().min(32).optional(),

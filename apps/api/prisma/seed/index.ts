@@ -1,17 +1,17 @@
 // Idempotent seed: safe to run repeatedly. Existing content edited in the admin is NOT overwritten
-// (pages, menus and settings are only created when missing). Roles/permissions are synced.
+// (pages, menus and settings are only created when missing).
 import argon2 from "argon2";
 import { randomBytes } from "node:crypto";
 import { writeFileSync } from "node:fs";
-import { ALL_PERMISSIONS, DEFAULT_BRAND, ROLE_SEEDS, SEED_LANGUAGES, permissionsForRole, parseBlock } from "@fermeditech/shared";
+import { SEED_LANGUAGES, parseBlock } from "@fermeditech/shared";
 import { prisma } from "../../src/core/db.js";
 import { sanitizeRichText } from "../../src/core/sanitize.js";
 import { snapshotVersion } from "../../src/modules/pages/service.js";
 import { UI_STRINGS } from "./strings.js";
 import { MENUS, PAGES } from "./pages.js";
 import { seedCatalogue, seedCatalogueNavigation } from "./catalogue.js";
-import { seedLocationAndSections, seedPartners } from "./partners.js";
-import { seedBlogNavigation, seedPrivacyForm, seedHolidayForm, seedServiceForms, seedServiceSystemKeys, seedTrainingCatalogue } from "./services.js";
+import { seedLocationAndSections, seedManufacturerLogos } from "./partners.js";
+import { seedHolidayForm, seedServiceForms, seedServiceSystemKeys } from "./services.js";
 import { seedDestinations } from "./holiday.js";
 
 async function seedLanguages() {
@@ -20,74 +20,33 @@ async function seedLanguages() {
   }
 }
 
-async function seedAccess() {
-  for (const key of ALL_PERMISSIONS) {
-    const [module, action] = key.split(".") as [string, string];
-    await prisma.permission.upsert({ where: { key }, create: { key, module, action }, update: {} });
-  }
-  const perms = new Map((await prisma.permission.findMany()).map((p) => [p.key, p.id]));
-  for (const r of ROLE_SEEDS) {
-    const role = await prisma.role.upsert({
-      where: { key: r.key },
-      create: { key: r.key, name: r.name, description: r.description, isSystem: true, requiresMfa: r.requiresMfa },
-      update: {},
-    });
-    // Seed defaults only for roles that have no permissions yet (admins may have customised the rest).
-    const count = await prisma.rolePermission.count({ where: { roleId: role.id } });
-    if (count === 0 || r.key === "super_admin") {
-      await prisma.rolePermission.createMany({
-        data: permissionsForRole(r).map((k) => ({ roleId: role.id, permissionId: perms.get(k)! })),
-        skipDuplicates: true,
-      });
-    }
-  }
-}
-
 async function seedAdmin() {
   const email = (process.env.SEED_ADMIN_EMAIL ?? "admin@fermeditech.local").toLowerCase();
   if (await prisma.user.findUnique({ where: { email } })) return;
   const password = randomBytes(12).toString("base64url") + "7a";
-  const role = await prisma.role.findUniqueOrThrow({ where: { key: "super_admin" } });
   await prisma.user.create({
-    data: {
-      email, type: "STAFF", firstName: "Super", lastName: "Admin", emailVerifiedAt: new Date(),
-      passwordHash: await argon2.hash(password), roles: { create: { roleId: role.id } },
-    },
+    data: { email, type: "ADMIN", name: "Fermeditech Admin", emailVerifiedAt: new Date(), passwordHash: await argon2.hash(password) },
   });
   if (process.env.SEED_NO_CREDENTIALS_FILE) return; // test runs set their own credentials
   if (process.env.NODE_ENV === "production") {
-    // Containers have no persistent place for a file: show the password once. Sign-in requires setting up MFA.
-    console.log(`\nCreated super admin ${email}\nOne-time password: ${password}\nSign in, set up two-factor authentication and change this password straight away.\n`);
+    // Containers have no persistent place for a file: show the password once. 
+    console.log(`\nCreated admin ${email}\nOne-time password: ${password}\nSign in and change this password straight away.\n`);
     return;
   }
   const file = new URL("../../.admin-credentials", import.meta.url);
   writeFileSync(file, `Admin login (delete this file after first sign-in)\nemail: ${email}\npassword: ${password}\n`, { mode: 0o600 });
-  console.log(`Created super admin ${email}; credentials written to apps/api/.admin-credentials`);
+  console.log(`Created admin ${email}; credentials written to apps/api/.admin-credentials`);
 }
 
 async function seedSettings() {
   const values: Record<string, unknown> = {
-    "general.company": {
-      name: "Fermeditech", legalName: "Fermeditech B.V.", kvkNumber: "", vatNumber: "",
-      websiteUrl: "https://www.fermeditech.nl", timezone: "Europe/Amsterdam", currency: "EUR", logoUrl: "", faviconUrl: "",
-    },
-    "general.address": { street: "Antennestraat 72", postalCode: "1322 AS", city: "Almere", country: "NL" },
     "business.contact": {
       customerServicePhone: "036 230 28 66", customerServiceEmail: "info@fermeditech.nl",
       emergencyPhone: "036 230 28 98", holidayPhone: "036 230 28 98", holidayEmail: "ots@fermeditech.nl", privacyEmail: "info@fermeditech.nl",
     },
-    "branding.colors": DEFAULT_BRAND,
     features: {
-      comingSoon: false, customerRegistration: false, deviceRegistration: false, rentalInquiries: false, holidayDelivery: false,
-      trainingBookings: false, blog: false, onlinePayments: false, aiAssistance: false, newsletter: false, analytics: false,
-    },
-    social: { facebook: "", twitter: "", youtube: "", linkedin: "", instagram: "" },
-    "business.quotations": {
-      validityDays: 30,
-      vatRates: [{ label: "21 %", bp: 2100 }, { label: "9 %", bp: 900 }, { label: "0 % / vrijgesteld", bp: 0 }],
-      defaultVatBp: 2100,
-      termsNl: "Op deze offerte zijn onze algemene voorwaarden van toepassing. Prijzen zijn in euro's.",
-      termsEn: "Our general terms and conditions apply to this quotation. Prices are in euros.",
+      comingSoon: false, holidayDelivery: false,
+      onlinePayments: false, aiAssistance: false, newsletter: false,
     },
   };
   for (const [key, value] of Object.entries(values)) {
@@ -205,7 +164,6 @@ async function seedMenus(pageIds: Record<string, string>) {
 }
 
 await seedLanguages();
-await seedAccess();
 await seedAdmin();
 await seedSettings();
 await seedStrings();
@@ -216,11 +174,8 @@ await seedLocationAndSections();
 await seedServiceForms();
 await seedDestinations();
 await seedHolidayForm();
-await seedTrainingCatalogue();
 await seedServiceSystemKeys();
-await seedBlogNavigation();
-await seedPrivacyForm();
-// Partner logos are downloaded from fermeditech.nl; skipped in test runs (no network dependency).
-await seedPartners({ download: !process.env.SEED_NO_CREDENTIALS_FILE });
+// Manufacturer (partner) logos are downloaded from fermeditech.nl; skipped in test runs (no network dependency).
+await seedManufacturerLogos({ download: !process.env.SEED_NO_CREDENTIALS_FILE });
 console.log("Seed complete.");
 await prisma.$disconnect();
