@@ -78,7 +78,7 @@ The plan has 26 old addresses: 17 pages, 7 legacy test pages and 2 archives. Six
 Target: one Linux server (2 vCPU, 4 GB RAM minimum; ClamAV alone needs about 1.5 GB) with Docker. Choose a host in the EU, because the platform handles health-related data.
 
 ```
-Internet ──443──▶ caddy (HTTPS, Let's Encrypt) ──▶ web :3100 ──/api, /media──▶ api :4000 ──▶ db (PostgreSQL 17)
+Internet ──443──▶ caddy (HTTPS, Let's Encrypt) ──▶ web :3100 ──/api, /media──▶ api :4000 ──▶ db (MySQL 8.4)
                                                                                └──▶ clamav :3310
 migrate: one-off container, applies database migrations before the API starts
 ```
@@ -106,7 +106,7 @@ docker compose -f deploy/compose.yml --env-file deploy/.env up -d --build   # mi
 ### Backups
 
 - `deploy/backup.sh /var/backups/fermeditech` saves a database dump and an archive of uploaded files, and keeps 14 days. Run it nightly from cron. **Copy the folder off the server.**
-- `deploy/restore-test.sh <dump>` restores a dump into a throwaway PostgreSQL and compares the row count of every table with the live database. Run it before go-live and then monthly (docs/08).
+- `deploy/restore-test.sh <dump>` restores a dump into a throwaway MySQL container and compares the row count of every table with the live database. Run it before go-live and then monthly (docs/08).
 - Back up `deploy/.env` separately. It holds `APP_ENCRYPTION_KEY`: without that key, MFA secrets and stored SMTP passwords cannot be read.
 - With `STORAGE_DRIVER=s3`, turn on versioning on both buckets; `backup.sh` then covers only the database.
 

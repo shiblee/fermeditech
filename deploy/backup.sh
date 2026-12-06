@@ -10,10 +10,12 @@ COMPOSE=(docker compose -f compose.yml --env-file .env)
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 mkdir -p "$DEST"
 
-"${COMPOSE[@]}" exec -T db pg_dump -U fermeditech -d fermeditech --format=custom --no-owner > "$DEST/db-$STAMP.dump"
+# --single-transaction: a consistent snapshot without locking the website out.
+"${COMPOSE[@]}" exec -T db sh -c 'exec mysqldump -u fermeditech -p"$MYSQL_PASSWORD" --single-transaction --no-tablespaces --default-character-set=utf8mb4 fermeditech' \
+  | gzip > "$DEST/db-$STAMP.sql.gz"
 # Files: with STORAGE_DRIVER=s3 use the provider's versioning/replication instead; this archive is then empty.
 "${COMPOSE[@]}" exec -T api tar -C /data -czf - storage > "$DEST/storage-$STAMP.tar.gz"
 
-find "$DEST" -name 'db-*.dump' -mtime +"$KEEP_DAYS" -delete
+find "$DEST" -name 'db-*.sql.gz' -mtime +"$KEEP_DAYS" -delete
 find "$DEST" -name 'storage-*.tar.gz' -mtime +"$KEEP_DAYS" -delete
-echo "[backup] $STAMP done: $(du -h "$DEST/db-$STAMP.dump" | cut -f1) database, $(du -h "$DEST/storage-$STAMP.tar.gz" | cut -f1) files"
+echo "[backup] $STAMP done: $(du -h "$DEST/db-$STAMP.sql.gz" | cut -f1) database, $(du -h "$DEST/storage-$STAMP.tar.gz" | cut -f1) files"

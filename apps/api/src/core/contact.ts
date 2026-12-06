@@ -8,8 +8,8 @@ export const contactOf = (r: ContactFields) => ({ name: r.contactName, email: r.
 
 /** Search conditions on the sender's name and e-mail address. */
 export const contactSearch = (q: string) => [
-  { contactName: { contains: q, mode: "insensitive" as const } },
-  { contactEmail: { contains: q, mode: "insensitive" as const } },
+  { contactName: { contains: q } },
+  { contactEmail: { contains: q } },
 ];
 
 /** Salutation for e-mails: the sender's name, unless only the e-mail address is known. */

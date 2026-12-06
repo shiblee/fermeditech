@@ -105,7 +105,7 @@ adminMediaRouter.get(
     const type = req.query.type === "image" ? "image/" : req.query.type === "pdf" ? "application/pdf" : undefined;
     const where = {
       deletedAt: null,
-      ...(q ? { originalName: { contains: q, mode: "insensitive" as const } } : {}),
+      ...(q ? { originalName: { contains: q } } : {}),
       ...(type ? { mimeType: { startsWith: type } } : {}),
     };
     const [total, items] = await Promise.all([
@@ -147,8 +147,8 @@ adminMediaRouter.put(
 async function usage(storageKey: string, id: string) {
   const needle = `%${storageKey.split(".")[0]}%`;
   const [sections, settings, docs, productImages, manufacturerLogos] = await Promise.all([
-    prisma.$queryRaw<{ count: bigint }[]>`SELECT count(*) FROM page_sections WHERE data::text LIKE ${needle}`,
-    prisma.$queryRaw<{ count: bigint }[]>`SELECT count(*) FROM settings WHERE value::text LIKE ${needle}`,
+    prisma.$queryRaw<{ count: bigint }[]>`SELECT count(*) AS count FROM page_sections WHERE CAST(data AS CHAR) LIKE ${needle}`,
+    prisma.$queryRaw<{ count: bigint }[]>`SELECT count(*) AS count FROM settings WHERE CAST(value AS CHAR) LIKE ${needle}`,
     prisma.documentVersion.count({ where: { mediaId: id } }),
     prisma.productImage.count({ where: { mediaId: id } }),
     prisma.manufacturer.count({ where: { logoId: id } }),

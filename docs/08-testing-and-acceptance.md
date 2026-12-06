@@ -9,12 +9,12 @@
 | Layer | Tool | Runs |
 |---|---|---|
 | Unit (services, workflows, permission resolver, validators, contrast checker, slug/i18n utils) | Vitest | every commit |
-| Integration / API (real PostgreSQL in a container, migrations applied, transactional fixtures) | Vitest + Supertest + Testcontainers | every commit |
+| Integration / API (real MySQL database, migrations applied, transactional fixtures) | Vitest + Supertest + Testcontainers | every commit |
 | End-to-end (public site, portal, admin, both languages) | Playwright: Chromium, WebKit, Firefox, and mobile viewports | every PR + nightly |
 | Accessibility | axe-core in Playwright on every route + manual screen-reader pass (NVDA, VoiceOver) per phase | every PR + per phase |
 | Performance | Lighthouse CI budgets (LCP ≤ 2.5 s, CLS ≤ 0.1, TBT budget), plus real-user CWV after launch | every PR |
 | Security | `npm audit` / Dependabot, Semgrep SAST, OWASP ZAP baseline against staging, manual authz review | every PR + per phase |
-| Backup/restore | Scripted `pg_dump` → restore into a fresh instance → row-count and checksum comparison | monthly + before go-live |
+| Backup/restore | Scripted `mysqldump` → restore into a fresh instance → row-count and checksum comparison | monthly + before go-live |
 
 ## 2. Mandatory test cases (spec §37)
 

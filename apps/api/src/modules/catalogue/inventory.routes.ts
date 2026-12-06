@@ -25,7 +25,7 @@ adminInventoryRouter.get(
     const where = {
       ...(f.productId ? { productId: f.productId } : {}),
       ...(f.condition ? { condition: f.condition } : {}),
-      ...(f.q ? { serialNumber: { contains: f.q, mode: "insensitive" as const } } : {}),
+      ...(f.q ? { serialNumber: { contains: f.q } } : {}),
     };
     const [total, rows, summary] = await Promise.all([
       prisma.inventoryUnit.count({ where }),

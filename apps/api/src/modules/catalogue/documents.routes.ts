@@ -37,7 +37,7 @@ adminDocumentsRouter.get(
     const excludeType = typeof req.query.excludeType === "string" ? (req.query.excludeType as (typeof DOC_TYPES)[number]) : undefined;
     const where = {
       ...(type ? { type } : excludeType ? { type: { not: excludeType } } : {}),
-      ...(q ? { OR: [{ title: { path: ["nl"], string_contains: q } }, { title: { path: ["en"], string_contains: q } }] } : {}),
+      ...(q ? { OR: [{ title: { path: "$.nl", string_contains: q } }, { title: { path: "$.en", string_contains: q } }] } : {}),
     };
     const [total, rows] = await Promise.all([
       prisma.document.count({ where }),

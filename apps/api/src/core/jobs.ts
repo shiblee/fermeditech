@@ -1,5 +1,5 @@
-// In-process job scheduler. Each run takes a PostgreSQL transaction-level advisory lock, so with
-// several API instances only one executes a given job at a time. Jobs must be idempotent
+// In-process job scheduler. Each run takes a MySQL named lock (GET_LOCK, held by the transaction's connection),
+// so with several API instances only one executes a given job at a time. Jobs must be idempotent
 // (reminders use reminder_dispatches; e-mails use idempotency keys and atomic claims).
 import { prisma } from "./db.js";
 import { env } from "./env.js";
@@ -21,8 +21,14 @@ function lockId(name: string) {
 export async function runJobOnce(job: Job) {
   try {
     await prisma.$transaction(async (tx) => {
-      const [row] = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(${lockId(job.name)}) AS ok`;
-      if (row?.ok) await job.run();
+      const name = `ft-job:${lockId(job.name)}`;
+      const [row] = await tx.$queryRaw<{ ok: bigint | number | null }[]>`SELECT GET_LOCK(${name}, 0) AS ok`;
+      if (Number(row?.ok) !== 1) return;
+      try {
+        await job.run();
+      } finally {
+        await tx.$queryRaw`SELECT RELEASE_LOCK(${name})`;
+      }
     }, { timeout: 10 * 60_000, maxWait: 10_000 });
   } catch (err) {
     console.error(`[jobs] ${job.name} failed:`, err);

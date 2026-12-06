@@ -45,10 +45,10 @@ adminProductsRouter.get(
       ...(f.q
         ? {
             OR: [
-              { modelNumber: { contains: f.q, mode: "insensitive" as const } },
-              { sku: { contains: f.q, mode: "insensitive" as const } },
-              { translations: { some: { name: { contains: f.q, mode: "insensitive" as const } } } },
-              { manufacturer: { name: { contains: f.q, mode: "insensitive" as const } } },
+              { modelNumber: { contains: f.q } },
+              { sku: { contains: f.q } },
+              { translations: { some: { name: { contains: f.q } } } },
+              { manufacturer: { name: { contains: f.q } } },
             ],
           }
         : {}),
@@ -305,7 +305,7 @@ adminProductsRouter.post(
     const body = parseBody(z.object({ action: z.literal("active"), ids: z.array(z.uuid()).min(1).max(200), value: z.boolean() }), req);
     assertCan(req, "products.manage");
     const r = await prisma.product.updateMany({ where: { id: { in: body.ids } }, data: { isActive: body.value } });
-    await audit(req, "product.bulk_active", "product", body.ids.join(","), { value: body.value, updated: r.count });
+    await audit(req, "product.bulk_active", "product", "bulk", { ids: body.ids, value: body.value, updated: r.count });
     res.json({ updated: r.count, skipped: body.ids.length - r.count });
   }),
 );

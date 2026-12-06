@@ -95,7 +95,7 @@ adminInquiriesRouter.get(
       archivedAt: null,
       ...byGroup,
       ...(f.status ? { status: f.status } : { status: { notIn: ["SPAM", "INVALID"] } }),
-      ...(f.q ? { OR: [{ reference: { contains: f.q, mode: "insensitive" as const } }, { subject: { contains: f.q, mode: "insensitive" as const } }, ...contactSearch(f.q)] } : {}),
+      ...(f.q ? { OR: [{ reference: { contains: f.q } }, { subject: { contains: f.q } }, ...contactSearch(f.q)] } : {}),
     };
     const [total, rows, counts] = await Promise.all([
       prisma.inquiry.count({ where }),

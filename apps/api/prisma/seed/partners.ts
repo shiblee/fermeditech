@@ -32,7 +32,7 @@ async function download(file: string) {
 
 export async function seedManufacturerLogos(options: { download: boolean }) {
   for (const p of PARTNERS) {
-    const existing = await prisma.manufacturer.findFirst({ where: { name: { equals: p.name, mode: "insensitive" } } });
+    const existing = await prisma.manufacturer.findFirst({ where: { name: { equals: p.name } /* case-insensitive by the database collation */ } });
     if (existing?.logoId || !options.download) continue; // an edited logo is never replaced
     const d = await download(p.file);
     if (!d) {

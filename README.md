@@ -14,7 +14,7 @@ Multilingual (NL/EN) medical-technology website, CMS and admin platform for Ferm
 
 ## Stack
 
-Node.js 24 · Express 5 · Prisma 7 · PostgreSQL 17 · Next.js 16 (App Router, server-rendered) · TypeScript · npm workspaces.
+Node.js 24 · Express 5 · Prisma 7 · MySQL 8.4 · Next.js 16 (App Router, server-rendered) · TypeScript · npm workspaces.
 
 ```
 apps/api         REST API (auth, MFA, RBAC, CMS, menus, media, settings, i18n, audit)
@@ -25,11 +25,13 @@ docs/            Architecture and project documentation
 
 ## Local development
 
-Requirements: Node.js 24, PostgreSQL 17.
+Requirements: Node.js 24, MySQL 8.4.
 
 ```bash
-# 1. Database (on this machine PostgreSQL 17 runs on port 5434)
-createdb -p 5434 fermeditech
+# 1. Database (utf8mb4) and a user for the app
+mysql -uroot -e "CREATE DATABASE fermeditech CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+  CREATE USER 'fermeditech'@'localhost' IDENTIFIED BY 'choose-a-password';
+  GRANT ALL PRIVILEGES ON fermeditech.* TO 'fermeditech'@'localhost';"
 
 # 2. Install
 npm install
@@ -52,12 +54,12 @@ npm run dev:web
 
 ## Production
 
-Docker images and a one-server stack (Caddy, website, API, PostgreSQL, ClamAV) are in [`deploy/`](deploy/). See [docs/15 §3](docs/15-phase-7-status.md#3-deployment) for installation, updates and backups. CI: [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
+Docker images and a one-server stack (Caddy, website, API, MySQL, ClamAV) are in [`deploy/`](deploy/). See [docs/15 §3](docs/15-phase-7-status.md#3-deployment) for installation, updates and backups. CI: [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
 
 ## Tests
 
 ```bash
-createdb -p 5434 fermeditech_test   # once
+mysql -uroot -e "CREATE DATABASE fermeditech_test CHARACTER SET utf8mb4"   # once; tests use mysql://root@localhost:3306/fermeditech_test unless TEST_DATABASE_URL is set
 npm test                             # shared unit tests + API integration tests
 npm run typecheck
 ```

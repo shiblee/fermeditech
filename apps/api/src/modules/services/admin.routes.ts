@@ -53,9 +53,9 @@ adminServiceRouter.get(
       f.status ? { status: f.status } : f.state === "open" ? { status: { notIn: CLOSED_STATUSES } } : f.state === "closed" ? { status: { in: CLOSED_STATUSES } } : {},
       f.priority ? { priority: f.priority } : {},
       f.q ? { OR: [
-        { reference: { contains: f.q, mode: "insensitive" as const } }, { serialNumber: { contains: f.q, mode: "insensitive" as const } },
-        { modelName: { contains: f.q, mode: "insensitive" as const } }, ...contactSearch(f.q),
-        { issueDescription: { contains: f.q, mode: "insensitive" as const } },
+        { reference: { contains: f.q } }, { serialNumber: { contains: f.q } },
+        { modelName: { contains: f.q } }, ...contactSearch(f.q),
+        { issueDescription: { contains: f.q } },
       ] } : {},
     ];
     const where = { AND: [{ type: { in: allowed as never[] } }, ...rest] };

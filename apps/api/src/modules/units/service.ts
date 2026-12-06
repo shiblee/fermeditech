@@ -93,7 +93,7 @@ export function describeEvent(type: string, raw: unknown, lang: Lang = "en"): { 
 const conflict = (code: string, message: string) => new AppError(409, code, message);
 
 async function lockUnit(tx: Tx, unitId: string) {
-  await tx.$queryRaw`SELECT id FROM inventory_units WHERE id = ${unitId}::uuid FOR UPDATE`;
+  await tx.$queryRaw`SELECT id FROM inventory_units WHERE id = ${unitId} FOR UPDATE`;
   const unit = await tx.inventoryUnit.findUnique({ where: { id: unitId } });
   if (!unit) throw notFound("Unit");
   return unit;

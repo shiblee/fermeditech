@@ -119,9 +119,9 @@ publicCatalogueRouter.get(
     const search = f.q
       ? {
           OR: [
-            { modelNumber: { contains: f.q, mode: "insensitive" as const } },
-            { manufacturer: { name: { contains: f.q, mode: "insensitive" as const } } },
-            { translations: { some: { locale, OR: [{ name: { contains: f.q, mode: "insensitive" as const } }, { shortDescription: { contains: f.q, mode: "insensitive" as const } }] } } },
+            { modelNumber: { contains: f.q } },
+            { manufacturer: { name: { contains: f.q } } },
+            { translations: { some: { locale, OR: [{ name: { contains: f.q } }, { shortDescription: { contains: f.q } }] } } },
           ],
         }
       : {};

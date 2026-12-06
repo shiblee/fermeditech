@@ -1,4 +1,4 @@
-# Production stack on one server: Caddy (HTTPS) → website → API → PostgreSQL, plus ClamAV.
+# Production stack on one server: Caddy (HTTPS) → website → API → MySQL, plus ClamAV.
 #   cp deploy/.env.example deploy/.env     # fill in every value
 #   docker compose -f deploy/compose.yml --env-file deploy/.env up -d --build
 #   docker compose -f deploy/compose.yml --env-file deploy/.env run --rm api node --import tsx prisma/seed/index.ts   # first install only
@@ -7,7 +7,7 @@ name: fermeditech
 
 x-api-env: &api-env
   NODE_ENV: production
-  DATABASE_URL: postgresql://fermeditech:${POSTGRES_PASSWORD:?}@db:5432/fermeditech
+  DATABASE_URL: mysql://fermeditech:${MYSQL_PASSWORD:?}@db:3306/fermeditech
   WEB_ORIGIN: https://${SITE_DOMAIN:?}
   WEB_INTERNAL_URL: http://web:3100
   APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:?}
@@ -30,18 +30,21 @@ x-api-env: &api-env
 
 services:
   db:
-    image: postgres:17
+    image: mysql:8.4
     restart: unless-stopped
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_ai_ci"]
     environment:
-      POSTGRES_USER: fermeditech
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
-      POSTGRES_DB: fermeditech
-    volumes: [db-data:/var/lib/postgresql/data]
+      MYSQL_DATABASE: fermeditech
+      MYSQL_USER: fermeditech
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?}
+    volumes: [db-data:/var/lib/mysql]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U fermeditech -d fermeditech"]
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u fermeditech -p\"$$MYSQL_PASSWORD\" --silent"]
       interval: 10s
       timeout: 5s
       retries: 10
+      start_period: 60s # the first start creates the database
 
   clamav:
     image: clamav/clamav:stable

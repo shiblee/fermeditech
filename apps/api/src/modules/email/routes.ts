@@ -19,7 +19,7 @@ adminEmailLogsRouter.get(
     const f = parseQuery(pagination.extend({ status: z.enum(["QUEUED", "SENDING", "SENT", "FAILED", "SKIPPED"]).optional() }), req);
     const where = {
       ...(f.status ? { status: f.status } : {}),
-      ...(f.q ? { OR: [{ recipient: { contains: f.q, mode: "insensitive" as const } }, { templateKey: { contains: f.q } }, { subject: { contains: f.q, mode: "insensitive" as const } }] } : {}),
+      ...(f.q ? { OR: [{ recipient: { contains: f.q } }, { templateKey: { contains: f.q } }, { subject: { contains: f.q } }] } : {}),
     };
     const [total, items, counts] = await Promise.all([
       prisma.emailLog.count({ where }),

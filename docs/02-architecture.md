@@ -12,7 +12,7 @@ The spec recommends Laravel + Blade. With client agreement we use an equivalent 
 |---|---|---|---|
 | Backend | Laravel | **Node.js 24 LTS + Express 5 + TypeScript**, modular monolith | One language across the team. Strict types are shared with the frontend. The Mega Infomatix team already works in Node. |
 | ORM / migrations | Eloquent | **Prisma** (versioned SQL migrations) | Typed queries are parameterised by default, so there is no SQL injection surface. Raw SQL is used only through tagged templates. |
-| Database | PostgreSQL / MySQL | **PostgreSQL 17** | FK constraints, partial unique indexes, and `EXCLUDE USING gist` to make overlapping device reservations impossible at the database level (§12). |
+| Database | PostgreSQL / MySQL | **MySQL 8.4** (utf8mb4) | Chosen for wide hosting support (D58; PostgreSQL 17 until December 2026). FK and CHECK constraints; a unique functional index keeps one open assignment per unit. |
 | Public frontend (SSR) | Blade + Tailwind | **Next.js (App Router) server components** | Public pages are server-rendered or ISR-cached. Real HTML for SEO, hreflang, and JSON-LD. |
 | Interactivity | Alpine / Livewire / Vue | React client components, loaded only where needed | Admin and portal are interactive. Public pages ship minimal JS. |
 | Styling | Tailwind | **CSS design tokens (CSS custom properties) + CSS Modules** | Tokens come from the DB (admin-configurable branding §4.2) and are injected as CSS variables at render time. |
@@ -32,7 +32,7 @@ flowchart LR
     A[Admin panel<br/>Next.js · /admin]
   end
   P & C & A -->|HTTPS JSON · cookie session + CSRF| API[API · Express modular monolith]
-  API --> PG[(PostgreSQL 17)]
+  API --> PG[(MySQL 8.4)]
   API --> R[(Redis)]
   API --> S3[(S3 storage<br/>public / private buckets)]
   R --> W[Worker · BullMQ<br/>emails · reminders · image processing]

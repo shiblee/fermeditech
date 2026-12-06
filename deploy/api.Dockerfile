@@ -11,7 +11,7 @@ COPY packages/shared packages/shared
 COPY apps/api apps/api
 WORKDIR /app/apps/api
 # prisma.config.ts reads DATABASE_URL; generating the client does not connect to it.
-RUN DATABASE_URL=postgresql://build@localhost/build npx prisma generate --no-hints \
+RUN DATABASE_URL=mysql://build@localhost/build npx prisma generate --no-hints \
  && mkdir -p /data/storage && chown -R node:node /data
 USER node
 VOLUME /data/storage

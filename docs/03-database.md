@@ -1,5 +1,7 @@
 # 03 — Database Architecture
 
+> **Update 2026-12-06 (D58):** the database is now **MySQL 8.4** (utf8mb4, collation `utf8mb4_0900_ai_ci`). The PostgreSQL migrations were replaced by one starting migration, `20261207000000_init_mysql`. PostgreSQL-specific parts below (citext, `EXCLUDE USING gist`, partial indexes, `jsonb`) are history: see D58 for what replaced them.
+
 > **Update 2026-12-06 (D52):** the Knowledge centre, announcements, redirects, quotations and rentals (with equipment reservations and holiday travel documents) were removed completely, and Reports moved into the Dashboard. Parts of this document that describe those features are kept for history only.
 
 > **Update 2026-12-06 (D48):** there are no customer accounts any more. The customer portal, customer devices (with QR pages and reminders), organizations, notifications and the login history were removed, with their tables. Each request stores the sender's name, e-mail and phone itself. Parts of this document that describe those features are kept for history only.

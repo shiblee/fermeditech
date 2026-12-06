@@ -14,18 +14,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     services:
-      postgres:
-        image: postgres:17
+      mysql:
+        image: mysql:8.4
         env:
-          POSTGRES_USER: ci
-          POSTGRES_PASSWORD: ci
-          POSTGRES_DB: fermeditech_test
-        ports: ["5432:5432"]
+          MYSQL_ROOT_PASSWORD: ci
+          MYSQL_USER: ci
+          MYSQL_PASSWORD: ci
+          MYSQL_DATABASE: fermeditech_test
+        ports: ["3306:3306"]
         options: >-
-          --health-cmd "pg_isready -U ci -d fermeditech_test"
-          --health-interval 5s --health-timeout 5s --health-retries 20
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -uci -pci --silent"
+          --health-interval 5s --health-timeout 5s --health-retries 30
     env:
-      TEST_DATABASE_URL: postgresql://ci:ci@localhost:5432/fermeditech_test
+      TEST_DATABASE_URL: mysql://ci:ci@127.0.0.1:3306/fermeditech_test
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -55,18 +56,19 @@ jobs:
     needs: test
     timeout-minutes: 30
     services:
-      postgres:
-        image: postgres:17
+      mysql:
+        image: mysql:8.4
         env:
-          POSTGRES_USER: ci
-          POSTGRES_PASSWORD: ci
-          POSTGRES_DB: fermeditech_e2e
-        ports: ["5432:5432"]
+          MYSQL_ROOT_PASSWORD: ci
+          MYSQL_USER: ci
+          MYSQL_PASSWORD: ci
+          MYSQL_DATABASE: fermeditech_e2e
+        ports: ["3306:3306"]
         options: >-
-          --health-cmd "pg_isready -U ci -d fermeditech_e2e"
-          --health-interval 5s --health-timeout 5s --health-retries 20
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -uci -pci --silent"
+          --health-interval 5s --health-timeout 5s --health-retries 30
     env:
-      DATABASE_URL: postgresql://ci:ci@localhost:5432/fermeditech_e2e
+      DATABASE_URL: mysql://ci:ci@127.0.0.1:3306/fermeditech_e2e
       APP_ENCRYPTION_KEY: "0000000000000000000000000000000000000000000000000000000000000000"
       REVALIDATE_SECRET: ci-revalidate-secret-0123456789abcdef0123456789abcdef
       WEB_ORIGIN: http://localhost:3100

@@ -39,7 +39,7 @@ adminPagesRouter.get(
         ? {
             translations: {
               some: {
-                ...(q ? { OR: [{ title: { contains: q, mode: "insensitive" as const } }, { slug: { contains: q } }] } : {}),
+                ...(q ? { OR: [{ title: { contains: q } }, { slug: { contains: q } }] } : {}),
                 ...(status ? { status: status as never } : {}),
               },
             },

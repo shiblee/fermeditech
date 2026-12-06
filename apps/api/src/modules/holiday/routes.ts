@@ -161,7 +161,7 @@ adminHolidayRouter.get(
     const f = parseQuery(pagination.extend({ status: z.string().max(30).optional() }), req);
     const where = {
       ...(f.status ? { status: f.status } : {}),
-      ...(f.q ? { OR: [{ reference: { contains: f.q, mode: "insensitive" as const } }, { destinationCity: { contains: f.q, mode: "insensitive" as const } }, ...contactSearch(f.q)] } : {}),
+      ...(f.q ? { OR: [{ reference: { contains: f.q } }, { destinationCity: { contains: f.q } }, ...contactSearch(f.q)] } : {}),
     };
     const [total, rows, counts] = await Promise.all([
       prisma.holidayRequest.count({ where }),

@@ -3,9 +3,10 @@ import type { Tx } from "./db.js";
 
 export async function nextReference(tx: Tx, prefix: string): Promise<string> {
   const year = new Date().getFullYear();
-  const rows = await tx.$queryRaw<{ value: number }[]>`
-    INSERT INTO reference_counters (prefix, year, value) VALUES (${prefix}, ${year}, 1)
-    ON CONFLICT (prefix, year) DO UPDATE SET value = reference_counters.value + 1
-    RETURNING value`;
-  return `${prefix}-${year}-${String(rows[0]!.value).padStart(6, "0")}`;
+  // MySQL has no RETURNING: LAST_INSERT_ID(expr) remembers the new value for this connection (the transaction's).
+  await tx.$executeRaw`
+    INSERT INTO reference_counters (prefix, year, value) VALUES (${prefix}, ${year}, LAST_INSERT_ID(1))
+    ON DUPLICATE KEY UPDATE value = LAST_INSERT_ID(value + 1)`;
+  const rows = await tx.$queryRaw<{ value: bigint | number }[]>`SELECT LAST_INSERT_ID() AS value`;
+  return `${prefix}-${year}-${String(Number(rows[0]!.value)).padStart(6, "0")}`;
 }
