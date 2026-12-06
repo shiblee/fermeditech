@@ -16,7 +16,7 @@ Node.js apps (`apps/api`, `apps/web`) step by step; until it is complete, those 
 |---|---|---|
 | 1 | Foundation: schema, sessions, CSRF/origin checks, sign-in with captcha and lock-out, two-factor, password change, audit log | done |
 | 2 | The complete API: public site data and forms, catalogue, pages, menus, settings, translations, requests (contact, advice, service, breakdowns, holiday), units and assignments, manufacturer area, media, e-mail queue and templates, dashboard, reports, retention, account self-service | done |
-| 3 | Public website (Blade, NL/EN) | to do |
+| 3 | Public website in Blade (NL/EN): every page renders the same HTML as the Next.js version; forms are the same React components (public/build/islands.js) | done |
 | 4 | Admin panel and manufacturer area (existing React screens) | to do |
 | 5 | Tests and browser check | to do |
 | 6 | Going live on cPanel | to do |
@@ -26,6 +26,15 @@ Node.js apps (`apps/api`, `apps/web`) step by step; until it is complete, those 
 - `apps/api/test/contract.sh` runs the Node.js API's own test suite against this Laravel API (on MariaDB):
   101 tests pass; 4 are Node-only (they change settings or fake the AI inside the Node.js process).
 - `php artisan test` runs the PHP tests (sign-in compatibility, media uploads).
+
+## Website (Blade)
+
+- Pages: `resources/views/site` (layout, header/footer, sections, catalogue, manufacturer sign-in pages), controllers in
+  `app/Http/Controllers/Site`. Data comes from the same code as the public API (`App\Services\SiteData`).
+- Styles: `public/css/site.css` and `tokens.css` (copied from apps/web), fonts self-hosted in `public/fonts`.
+- `public/js/site.js`: menu, slides, map, filters, compare, gallery (plain JavaScript).
+- `public/build/islands.js`: the contact, service, holiday and manufacturer sign-in forms (React, built from apps/web):
+  rebuild with `node tools/build-js.mjs` (from the repository root) after changing those components.
 
 ## Background jobs
 

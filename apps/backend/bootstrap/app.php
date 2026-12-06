@@ -40,8 +40,14 @@ return Application::configure(basePath: dirname(__DIR__))
             'permission' => Permission::class,
         ]);
         // ft_sid / ft_csrf are read by the API as plain values (and ft_csrf by the browser).
-        $middleware->encryptCookies(except: ['ft_sid', 'ft_csrf']);
+        $middleware->encryptCookies(except: ['ft_sid', 'ft_csrf', 'ft_lang']);
         $middleware->trustProxies(at: '*');
+        // The website sets no cookies of its own except ft_lang (no Laravel session or XSRF cookie), as before.
+        $middleware->web(remove: [
+            \Illuminate\Session\Middleware\StartSession::class,
+            \Illuminate\View\Middleware\ShareErrorsFromSession::class,
+            \Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class,
+        ], append: [\App\Http\Middleware\SiteHeaders::class]);
         // The API receives JSON exactly as sent (as the Node.js version did): no automatic trimming and no
         // "" → null conversion. Each endpoint trims and validates its own fields; rich-text HTML stays as sent.
         $middleware->convertEmptyStringsToNull(except: [fn (Request $r) => $r->is('api/*')]);
@@ -76,7 +82,8 @@ return Application::configure(basePath: dirname(__DIR__))
             return $r->is('api/*') ? $json(429, 'RATE_LIMITED', 'Too many requests. Please try again later.')->withHeaders($e->getHeaders()) : null;
         });
         $exceptions->render(function (NotFoundHttpException|MethodNotAllowedHttpException $e, Request $r) use ($json) {
-            return $r->is('api', 'api/*') ? $json(404, 'NOT_FOUND', 'Endpoint not found') : null;
+            // API: JSON. Website: the bilingual "page not found" page (no data needed).
+            return $r->is('api', 'api/*') ? $json(404, 'NOT_FOUND', 'Endpoint not found') : response()->view('site.global-not-found', [], 404);
         });
         $exceptions->render(function (Throwable $e, Request $r) use ($json) {
             if (! $r->is('api', 'api/*') || $e instanceof Symfony\Component\HttpKernel\Exception\HttpExceptionInterface) {

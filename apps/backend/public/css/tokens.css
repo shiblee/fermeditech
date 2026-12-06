@@ -1,0 +1,64 @@
+/* Design tokens (docs/06-design-system.md). Brand colours are overridden at runtime
+   from Admin → Settings → Branding (contrast-checked on the server). */
+:root {
+  /* Brand: Fermeditech logo blue #2890BA and red #D6323B (decision D20). */
+  --color-primary: #1e7395;
+  --color-primary-hover: #165a75;
+  --color-navy: #0a2a3f;
+  --color-tech: #2890ba;
+  --color-tech-text: #1e7395;
+  --color-accent: #d6323b;
+  --color-accent-hover: #b3252d;
+  --color-light: #e9f4f8;
+  --color-bg: #f6f9fc;
+  --color-surface: #ffffff;
+  --color-text: #14243a;
+  --color-text-muted: #64748b;
+  --color-border: #d9e2ec;
+  --color-border-strong: #b6c4d4;
+  --color-success: #157a3a; /* 4.8:1 on --color-success-bg */
+  --color-success-bg: #e8f5ec;
+  --color-warning: #d97706;
+  --color-warning-text: #b45309;
+  --color-warning-bg: #fef3e2;
+  --color-danger: var(--color-accent);
+  --color-danger-hover: var(--color-accent-hover);
+  --color-danger-bg: color-mix(in srgb, var(--color-accent) 8%, white);
+
+  --font-heading: var(--font-jakarta), "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-body: var(--font-inter), Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+  --space-9: 96px;
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
+  --radius-pill: 999px;
+
+  --shadow-1: 0 1px 2px rgb(10 37 64 / 0.06);
+  --shadow-2: 0 8px 24px rgb(10 37 64 / 0.08);
+
+  /* One content width for header, body and footer so every edge lines up. */
+  --container: 1360px;
+  --container-wide: 1360px;
+  --header-h: 76px;
+  --focus-ring: 0 0 0 3px var(--color-surface), 0 0 0 6px var(--color-primary);
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -1,0 +1,2 @@
+{{-- components/site/Brand.tsx: the wordmark ("Fer" + "tech" blue, "medi" red) linking home. --}}
+<a class="brand" href="/{{ $site['locale'] }}"><span>@include('site.wordmark', ['name' => $site['settings']['company']['name']])@if ($site['settings']['texts']['tagline'] ?? '')<small>{{ $site['settings']['texts']['tagline'] }}</small>@endif</span><span class="visually-hidden"> ({{ $t('common.home') }})</span></a>

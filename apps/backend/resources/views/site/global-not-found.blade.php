@@ -1,0 +1,3 @@
+<!DOCTYPE html>
+<html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>404 · Fermeditech</title><link rel="stylesheet" href="{{ asset('css/fonts.css') }}"><link rel="stylesheet" href="{{ asset('css/site.css') }}"></head>
+<body><main class="container notice-page" id="main"><h1>Pagina niet gevonden</h1><p lang="en">Page not found</p><div class="actions"><a class="btn btn-primary" href="/nl">Naar de homepage</a><a class="btn btn-secondary" href="/en" lang="en">Go to the homepage</a></div></main></body></html>
