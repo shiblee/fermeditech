@@ -31,6 +31,8 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Every other domain and plain http:// forward to the main address (WEB_ORIGIN) on the live server.
+        $middleware->prepend(\App\Http\Middleware\CanonicalHost::class);
         // The API is cookie-based but not Laravel-session-based: its own session and CSRF checks (as before).
         $middleware->api(prepend: [ApiHeaders::class, LoadSession::class, CsrfProtection::class]);
         $middleware->alias([
