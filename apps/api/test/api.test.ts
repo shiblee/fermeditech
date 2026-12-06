@@ -6,7 +6,7 @@ import { createApp } from "../src/app.js";
 import { prisma } from "../src/core/db.js";
 import { encrypt } from "../src/core/crypto.js";
 
-const app = createApp();
+const app = process.env.API_TARGET_URL ?? createApp();
 const ORIGIN = "http://localhost:3100";
 const PASSWORD = "Correct-horse-battery-9";
 

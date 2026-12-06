@@ -6,7 +6,11 @@ import { createApp } from "../src/app.js";
 import { prisma } from "../src/core/db.js";
 import { encrypt } from "../src/core/crypto.js";
 
-export const app = createApp();
+/**
+ * The API under test: the Node.js app in-process, or with API_TARGET_URL a running server (the Laravel version in
+ * apps/backend, see test/contract.sh), so the same tests check that both behave the same.
+ */
+export const app = process.env.API_TARGET_URL ?? createApp();
 export const ORIGIN = "http://localhost:3100";
 export const PASSWORD = "Correct-horse-battery-9";
 

@@ -1,0 +1,873 @@
+{
+ "schemas": {
+  "hero": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "slides": {
+     "minItems": 1,
+     "maxItems": 6,
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "eyebrow": {
+        "default": "",
+        "type": "string",
+        "maxLength": 80
+       },
+       "title": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 140
+       },
+       "text": {
+        "default": "",
+        "type": "string",
+        "maxLength": 400
+       },
+       "image": {
+        "default": null,
+        "anyOf": [
+         {
+          "type": "object",
+          "properties": {
+           "url": {
+            "type": "string",
+            "maxLength": 500
+           },
+           "alt": {
+            "default": "",
+            "type": "string",
+            "maxLength": 200
+           }
+          },
+          "required": [
+           "url"
+          ]
+         },
+         {
+          "type": "null"
+         }
+        ]
+       },
+       "mobileImage": {
+        "default": null,
+        "anyOf": [
+         {
+          "type": "object",
+          "properties": {
+           "url": {
+            "type": "string",
+            "maxLength": 500
+           },
+           "alt": {
+            "default": "",
+            "type": "string",
+            "maxLength": 200
+           }
+          },
+          "required": [
+           "url"
+          ]
+         },
+         {
+          "type": "null"
+         }
+        ]
+       },
+       "primaryCta": {
+        "default": null,
+        "anyOf": [
+         {
+          "type": "object",
+          "properties": {
+           "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+           },
+           "href": {
+            "type": "string",
+            "maxLength": 500
+           }
+          },
+          "required": [
+           "label",
+           "href"
+          ]
+         },
+         {
+          "type": "null"
+         }
+        ]
+       },
+       "secondaryCta": {
+        "default": null,
+        "anyOf": [
+         {
+          "type": "object",
+          "properties": {
+           "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+           },
+           "href": {
+            "type": "string",
+            "maxLength": 500
+           }
+          },
+          "required": [
+           "label",
+           "href"
+          ]
+         },
+         {
+          "type": "null"
+         }
+        ]
+       },
+       "isVisible": {
+        "default": true,
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "title"
+      ]
+     }
+    }
+   },
+   "required": [
+    "slides"
+   ]
+  },
+  "quickLinks": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "title": {
+     "default": "",
+     "type": "string",
+     "maxLength": 120
+    },
+    "items": {
+     "minItems": 1,
+     "maxItems": 8,
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "icon": {
+        "type": "string",
+        "enum": [
+         "wrench",
+         "alert",
+         "cart",
+         "plane",
+         "clipboard",
+         "book",
+         "shield",
+         "users",
+         "clock",
+         "truck",
+         "award",
+         "headset",
+         "globe",
+         "phone",
+         "mail",
+         "check",
+         "graduation",
+         "lightbulb"
+        ]
+       },
+       "title": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 60
+       },
+       "text": {
+        "default": "",
+        "type": "string",
+        "maxLength": 160
+       },
+       "href": {
+        "type": "string",
+        "maxLength": 500
+       }
+      },
+      "required": [
+       "icon",
+       "title",
+       "href"
+      ]
+     }
+    }
+   },
+   "required": [
+    "items"
+   ]
+  },
+  "richText": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "title": {
+     "default": "",
+     "type": "string",
+     "maxLength": 160
+    },
+    "html": {
+     "type": "string",
+     "maxLength": 100000
+    }
+   },
+   "required": [
+    "html"
+   ]
+  },
+  "serviceCards": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "title": {
+     "default": "",
+     "type": "string",
+     "maxLength": 120
+    },
+    "intro": {
+     "default": "",
+     "type": "string",
+     "maxLength": 400
+    },
+    "items": {
+     "minItems": 1,
+     "maxItems": 12,
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "icon": {
+        "type": "string",
+        "enum": [
+         "wrench",
+         "alert",
+         "cart",
+         "plane",
+         "clipboard",
+         "book",
+         "shield",
+         "users",
+         "clock",
+         "truck",
+         "award",
+         "headset",
+         "globe",
+         "phone",
+         "mail",
+         "check",
+         "graduation",
+         "lightbulb"
+        ]
+       },
+       "title": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 80
+       },
+       "text": {
+        "default": "",
+        "type": "string",
+        "maxLength": 300
+       },
+       "href": {
+        "type": "string",
+        "maxLength": 500
+       },
+       "image": {
+        "default": null,
+        "anyOf": [
+         {
+          "type": "object",
+          "properties": {
+           "url": {
+            "type": "string",
+            "maxLength": 500
+           },
+           "alt": {
+            "default": "",
+            "type": "string",
+            "maxLength": 200
+           }
+          },
+          "required": [
+           "url"
+          ]
+         },
+         {
+          "type": "null"
+         }
+        ]
+       }
+      },
+      "required": [
+       "icon",
+       "title",
+       "href"
+      ]
+     }
+    }
+   },
+   "required": [
+    "items"
+   ]
+  },
+  "trust": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "title": {
+     "default": "",
+     "type": "string",
+     "maxLength": 120
+    },
+    "items": {
+     "minItems": 1,
+     "maxItems": 8,
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "icon": {
+        "type": "string",
+        "enum": [
+         "wrench",
+         "alert",
+         "cart",
+         "plane",
+         "clipboard",
+         "book",
+         "shield",
+         "users",
+         "clock",
+         "truck",
+         "award",
+         "headset",
+         "globe",
+         "phone",
+         "mail",
+         "check",
+         "graduation",
+         "lightbulb"
+        ]
+       },
+       "title": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 80
+       },
+       "text": {
+        "default": "",
+        "type": "string",
+        "maxLength": 240
+       }
+      },
+      "required": [
+       "icon",
+       "title"
+      ]
+     }
+    }
+   },
+   "required": [
+    "items"
+   ]
+  },
+  "cta": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "title": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 140
+    },
+    "text": {
+     "default": "",
+     "type": "string",
+     "maxLength": 400
+    },
+    "primary": {
+     "type": "object",
+     "properties": {
+      "label": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 60
+      },
+      "href": {
+       "type": "string",
+       "maxLength": 500
+      }
+     },
+     "required": [
+      "label",
+      "href"
+     ]
+    },
+    "secondary": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 60
+        },
+        "href": {
+         "type": "string",
+         "maxLength": 500
+        }
+       },
+       "required": [
+        "label",
+        "href"
+       ]
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "tone": {
+     "default": "primary",
+     "type": "string",
+     "enum": [
+      "light",
+      "primary",
+      "navy"
+     ]
+    }
+   },
+   "required": [
+    "title",
+    "primary"
+   ]
+  },
+  "faq": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "title": {
+     "default": "",
+     "type": "string",
+     "maxLength": 120
+    },
+    "items": {
+     "minItems": 1,
+     "maxItems": 30,
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "question": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 240
+       },
+       "answer": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 2000
+       }
+      },
+      "required": [
+       "question",
+       "answer"
+      ]
+     }
+    }
+   },
+   "required": [
+    "items"
+   ]
+  },
+  "contactInfo": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "title": {
+     "default": "",
+     "type": "string",
+     "maxLength": 120
+    },
+    "showEmergency": {
+     "default": true,
+     "type": "boolean"
+    },
+    "showHours": {
+     "default": true,
+     "type": "boolean"
+    }
+   }
+  },
+  "emergency": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "title": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 140
+    },
+    "text": {
+     "default": "",
+     "type": "string",
+     "maxLength": 600
+    },
+    "medicalNotice": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 600
+    }
+   },
+   "required": [
+    "title",
+    "medicalNotice"
+   ]
+  },
+  "featuredProducts": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "title": {
+     "default": "",
+     "type": "string",
+     "maxLength": 120
+    },
+    "intro": {
+     "default": "",
+     "type": "string",
+     "maxLength": 400
+    },
+    "productIds": {
+     "default": [],
+     "maxItems": 12,
+     "type": "array",
+     "items": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+     }
+    },
+    "limit": {
+     "default": 6,
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 12
+    },
+    "showAllLink": {
+     "default": true,
+     "type": "boolean"
+    }
+   }
+  },
+  "supportedEquipment": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "title": {
+     "default": "",
+     "type": "string",
+     "maxLength": 120
+    },
+    "intro": {
+     "default": "",
+     "type": "string",
+     "maxLength": 600
+    }
+   }
+  },
+  "contactForm": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "title": {
+     "default": "",
+     "type": "string",
+     "maxLength": 120
+    },
+    "intro": {
+     "default": "",
+     "type": "string",
+     "maxLength": 600
+    },
+    "inquiryType": {
+     "default": "CONTACT",
+     "type": "string",
+     "enum": [
+      "CONTACT",
+      "PRODUCT_INFO",
+      "SALES_QUOTE",
+      "RENTAL",
+      "MAINTENANCE",
+      "TRAINING",
+      "CONSULTATION"
+     ]
+    }
+   }
+  },
+  "serviceRequestForm": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "title": {
+     "default": "",
+     "type": "string",
+     "maxLength": 120
+    },
+    "intro": {
+     "default": "",
+     "type": "string",
+     "maxLength": 600
+    },
+    "defaultType": {
+     "default": "MAINTENANCE",
+     "type": "string",
+     "enum": [
+      "MAINTENANCE",
+      "REPAIR",
+      "BREAKDOWN",
+      "INSTALLATION",
+      "INSPECTION"
+     ]
+    },
+    "showTypeChoice": {
+     "default": true,
+     "type": "boolean"
+    }
+   }
+  },
+  "holidayRequestForm": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "title": {
+     "default": "",
+     "type": "string",
+     "maxLength": 120
+    },
+    "intro": {
+     "default": "",
+     "type": "string",
+     "maxLength": 600
+    }
+   }
+  },
+  "map": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "title": {
+     "default": "",
+     "type": "string",
+     "maxLength": 120
+    },
+    "intro": {
+     "default": "",
+     "type": "string",
+     "maxLength": 400
+    },
+    "showAddress": {
+     "default": true,
+     "type": "boolean"
+    }
+   }
+  },
+  "partners": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "title": {
+     "default": "",
+     "type": "string",
+     "maxLength": 120
+    },
+    "intro": {
+     "default": "",
+     "type": "string",
+     "maxLength": 400
+    },
+    "style": {
+     "default": "marquee",
+     "type": "string",
+     "enum": [
+      "marquee",
+      "grid"
+     ]
+    }
+   }
+  },
+  "certificates": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "title": {
+     "default": "",
+     "type": "string",
+     "maxLength": 120
+    },
+    "intro": {
+     "default": "",
+     "type": "string",
+     "maxLength": 600
+    }
+   }
+  }
+ },
+ "defaults": {
+  "hero": {
+   "slides": [
+    {
+     "eyebrow": "",
+     "title": "New slide",
+     "text": "",
+     "image": null,
+     "mobileImage": null,
+     "primaryCta": null,
+     "secondaryCta": null,
+     "isVisible": true
+    }
+   ]
+  },
+  "quickLinks": {
+   "title": "",
+   "items": [
+    {
+     "icon": "wrench",
+     "title": "Link",
+     "text": "",
+     "href": "/"
+    }
+   ]
+  },
+  "richText": {
+   "title": "",
+   "html": "<p></p>"
+  },
+  "serviceCards": {
+   "title": "",
+   "intro": "",
+   "items": [
+    {
+     "icon": "wrench",
+     "title": "Service",
+     "text": "",
+     "href": "/",
+     "image": null
+    }
+   ]
+  },
+  "trust": {
+   "title": "",
+   "items": [
+    {
+     "icon": "shield",
+     "title": "Point",
+     "text": ""
+    }
+   ]
+  },
+  "cta": {
+   "title": "Title",
+   "text": "",
+   "primary": {
+    "label": "Contact",
+    "href": "/"
+   },
+   "secondary": null,
+   "tone": "primary"
+  },
+  "faq": {
+   "title": "",
+   "items": [
+    {
+     "question": "Question",
+     "answer": "Answer"
+    }
+   ]
+  },
+  "contactInfo": {
+   "title": "",
+   "showEmergency": true,
+   "showHours": true
+  },
+  "emergency": {
+   "title": "24/7",
+   "text": "",
+   "medicalNotice": "In a medical emergency call 112."
+  },
+  "featuredProducts": {
+   "title": "",
+   "intro": "",
+   "productIds": [],
+   "limit": 6,
+   "showAllLink": true
+  },
+  "supportedEquipment": {
+   "title": "",
+   "intro": ""
+  },
+  "contactForm": {
+   "title": "",
+   "intro": "",
+   "inquiryType": "CONTACT"
+  },
+  "serviceRequestForm": {
+   "title": "",
+   "intro": "",
+   "defaultType": "MAINTENANCE",
+   "showTypeChoice": true
+  },
+  "holidayRequestForm": {
+   "title": "",
+   "intro": ""
+  },
+  "map": {
+   "title": "",
+   "intro": "",
+   "showAddress": true
+  },
+  "partners": {
+   "title": "",
+   "intro": "",
+   "style": "marquee"
+  },
+  "certificates": {
+   "title": "",
+   "intro": ""
+  }
+ },
+ "labels": {
+  "hero": "Hero / slides",
+  "quickLinks": "Quick service links",
+  "richText": "Rich text",
+  "serviceCards": "Service cards",
+  "trust": "Why choose us (trust points)",
+  "cta": "Call to action",
+  "faq": "FAQ",
+  "contactInfo": "Contact information",
+  "emergency": "Emergency (24/7) notice",
+  "featuredProducts": "Featured products",
+  "supportedEquipment": "Supported equipment (repair)",
+  "contactForm": "Inquiry form",
+  "serviceRequestForm": "Service / breakdown request form",
+  "holidayRequestForm": "Holiday oxygen request form",
+  "map": "Location map",
+  "partners": "Partner logos",
+  "certificates": "Certificates (from Admin → Certificates)"
+ }
+}

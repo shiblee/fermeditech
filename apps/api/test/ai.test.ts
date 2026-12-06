@@ -22,6 +22,7 @@ afterAll(async () => {
   await prisma.$disconnect();
 });
 
+// Tests marked skipIf use a fake translator inside the Node.js process: not applicable to the contract run.
 describe("string extraction", () => {
   it("sends only human-readable text, never links, images or settings", () => {
     const items = extractStrings({ title: "Onderhoud", sections: [{ type: "cta", data: { title: "Bel ons", primary: { label: "Contact", href: "/nl/contact" }, image: "/media/x.webp", tone: "primary" } }], seo: { robots: "index,follow" } });
@@ -45,7 +46,7 @@ describe("AI translation drafts", () => {
     if (saved.token) process.env.ANTHROPIC_AUTH_TOKEN = saved.token;
   });
 
-  it("create an unpublished, marked draft with links unchanged", async () => {
+  it.skipIf(Boolean(process.env.API_TARGET_URL))("create an unpublished, marked draft with links unchanged", async () => {
     setTranslator(async (strings) => strings.map((s) => `[EN] ${s}`));
     const r = await admin.send("post", `/api/admin/pages/${id}/translations/en/ai-translate`, { from: "nl" });
     expect(r.status).toBe(200);
@@ -65,7 +66,7 @@ describe("AI translation drafts", () => {
     expect((await prisma.pageTranslation.findFirstOrThrow({ where: { pageId: id, locale: "en" } })).aiGeneratedAt).toBeNull();
   });
 
-  it("stage a live target instead of changing what visitors see", async () => {
+  it.skipIf(Boolean(process.env.API_TARGET_URL))("stage a live target instead of changing what visitors see", async () => {
     expect((await admin.send("post", `/api/admin/pages/${id}/translations/en/transition`, { to: "PUBLISHED" })).status).toBe(200);
     const r = await admin.send("post", `/api/admin/pages/${id}/translations/en/ai-translate`, { from: "nl", overwrite: true });
     expect(r.body.staged).toBe(true);

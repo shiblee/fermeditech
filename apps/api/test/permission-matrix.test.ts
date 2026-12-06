@@ -8,6 +8,7 @@ import { randomUUID } from "node:crypto";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { prisma } from "../src/core/db.js";
+import { createApp } from "../src/app.js";
 import { app, ORIGIN, signIn, adminUser } from "./helpers.js";
 
 type Route = { method: string; path: string; perms: string[] };
@@ -29,7 +30,8 @@ function listRoutes(): Route[] {
     }
   };
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  walk((app as any).router.stack, "", []);
+  // The route list comes from the Node.js app; requests go to `app` (also the Laravel version in a contract run).
+  walk((createApp() as any).router.stack, "", []);
   return out;
 }
 

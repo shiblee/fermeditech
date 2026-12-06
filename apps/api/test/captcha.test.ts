@@ -41,7 +41,8 @@ describe("admin sign-in captcha", () => {
     expect((await login({ captcha: c })).body.error.code).toBe("CAPTCHA_INVALID");
   });
 
-  it("does not ask two-factor authentication when ADMIN_MFA_REQUIRED is off", async () => {
+  // Switches a setting inside the Node.js process: not applicable to a separate server (contract run).
+  it.skipIf(Boolean(process.env.API_TARGET_URL))("does not ask two-factor authentication when ADMIN_MFA_REQUIRED is off", async () => {
     env.ADMIN_MFA_REQUIRED = "false";
     await prisma.user.update({ where: { email }, data: { failedLoginCount: 0, lockedUntil: null } });
     const agent = request.agent(app);

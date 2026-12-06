@@ -172,7 +172,8 @@ describe("AI", () => {
     await prisma.setting.update({ where: { key: "features" }, data: { value: { ...(savedFeatures as object), aiAssistance: true } } });
   });
 
-  it("summarises history and answers questions without personal details", async () => {
+  // Uses a fake AI inside the Node.js process: not applicable to a separate server (contract run).
+  it.skipIf(Boolean(process.env.API_TARGET_URL))("summarises history and answers questions without personal details", async () => {
     const s = await mgr.send("post", "/api/admin/assignments/insights", { unitId });
     expect(s.status).toBe(200);
     expect(s.body.recommendations).toEqual(["Check the filter"]);
