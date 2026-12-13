@@ -137,6 +137,12 @@ p { margin: 0 0 var(--space-4); }
   .site-header .container-wide { gap: var(--space-3); }
   .brand small { display: none; }
 }
+/* Very small phones (320px): logo, menu button and 24/7 button fit without sideways scrolling. */
+@media (max-width: 374px) {
+  .site-header .container-wide { width: calc(100% - 2 * var(--space-4)); gap: var(--space-2); }
+  .site-header .brand { font-size: 1.375rem; }
+  .site-header .menu-toggle { padding: 0 var(--space-3); }
+}
 
 /* ───── Sections ───── */
 main { display: block; }
@@ -241,10 +247,10 @@ main { display: block; }
 @media (max-width: 600px) {
   /* Phones: the breakdown card wraps, so it sits under the scene instead of over it. */
   .hero-visual:has(.hero-scene) { aspect-ratio: auto; }
-  .hero-visual:has(.hero-scene) .hero-scene { position: relative; aspect-ratio: 4 / 3; padding-bottom: 0; }
+  .hero-visual:has(.hero-scene) .hero-scene { position: relative; aspect-ratio: 1; padding-bottom: 0; }
   .hero-visual:has(.hero-scene) .hero-card { position: relative; left: auto; right: auto; bottom: auto; margin: 0 var(--space-4) var(--space-4); }
-  .hs-stage { width: min(52%, 230px); }
-  .hs-mol { scale: .75; }
+  .hs-stage { width: min(80%, 400px); } /* the widest orbit keeps ~20px clear of the card edge at 360px */
+  .hs-mol { scale: .9; }
 }
 
 /* Icon circle */
@@ -261,7 +267,7 @@ main { display: block; }
 .quick-card .arrow { margin-left: auto; color: var(--color-primary); width: 20px; height: 20px; flex: none; }
 
 /* Service cards */
-.card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: var(--space-5); }
+.card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: var(--space-5); }
 @media (max-width: 400px) { .card-grid { grid-template-columns: 1fr; } }
 .service-card { position: relative; display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-6); background: #fff; border: 1px solid var(--color-border); border-radius: var(--radius-lg); transition: box-shadow .2s var(--ease), border-color .2s var(--ease); }
 .service-card:hover { box-shadow: var(--shadow-2); border-color: var(--color-border-strong); }
@@ -424,7 +430,7 @@ main { display: block; }
 }
 
 .product-grid { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--space-5); }
-.product-grid-grid { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.product-grid-grid { grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); }
 .product-grid-list { grid-template-columns: 1fr; }
 .product-card { height: 100%; display: flex; flex-direction: column; background: #fff; border: 1px solid var(--color-border); border-radius: var(--radius-lg); overflow: hidden; transition: box-shadow .2s var(--ease), border-color .2s var(--ease); }
 .product-card:hover { box-shadow: var(--shadow-2); border-color: var(--color-border-strong); }
@@ -536,7 +542,7 @@ main { display: block; }
 .manual-list h2 a { color: var(--color-navy); }
 .certificate-item { display: flex; align-items: center; gap: var(--space-4); }
 .certificate-list h3 { font-size: 1.125rem; margin: 0 0 2px; color: var(--color-navy); }
-.supported-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--space-4); margin-top: var(--space-5); }
+.supported-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); gap: var(--space-4); margin-top: var(--space-5); }
 .supported-card { background: #fff; border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: var(--space-5); }
 .supported-card h3 { font-size: 1.0625rem; margin-bottom: var(--space-3); color: var(--color-tech-text); }
 .supported-card ul { margin: 0; padding-left: 1.2em; }
@@ -549,7 +555,7 @@ main { display: block; }
 }
 .quick-card { min-width: 0; }
 .quick-card > span:not(.icon-circle) { flex: 1; min-width: 0; overflow-wrap: break-word; }
-.product-grid-featured { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+.product-grid-featured { grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); }
 @media (min-width: 1000px) { .product-grid-featured { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 
 /* ───── Inquiry form ───── */
@@ -799,6 +805,20 @@ body:has(main > .partners:last-child) .site-footer { margin-top: 0; }
 /* Utility bar: manufacturer sign-in link next to the language switch. */
 .utility-login { display: inline-flex; align-items: center; gap: var(--space-2); font-weight: 600; }
 .utility-login svg { width: 16px; height: 16px; color: var(--color-tech); }
+.utility-login .login-short { display: none; }
+.utility-list li, .utility-login { white-space: nowrap; }
+/* Phones: phone number, login and language switch on one line without wrapping. */
+@media (max-width: 560px) {
+  .utility-bar { font-size: .875rem; }
+  .utility-bar .container-wide, .utility-end { gap: var(--space-3); }
+  .utility-login .login-long { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); border: 0; }
+  .utility-login .login-short { display: inline; }
+}
+@media (max-width: 374px) {
+  .utility-bar .container-wide { width: calc(100% - 2 * var(--space-4)); gap: var(--space-2); }
+  .utility-end { gap: var(--space-2); }
+  .lang-switch a { min-width: 40px; padding: 0 var(--space-2); }
+}
 
 /* Text button that looks like a link (e.g. cookie settings in the footer). */
 .link-button { background: none; border: 0; padding: 0; font: inherit; font-weight: 600; color: var(--color-primary); text-decoration: underline; cursor: pointer; }

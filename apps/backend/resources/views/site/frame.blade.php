@@ -25,7 +25,7 @@
 @if ($texts['openingHours'] ?? '')
 <li class="utility-hide-sm">{!! icon('clock') !!}<span>{{ $texts['openingHours'] }}</span></li>
 @endif
-</ul><div class="utility-end"><a class="utility-login" href="{{ $loginPath }}">{!! icon('user') !!}<span>{{ $authLang === 'en' ? 'Manufacturer login' : 'Fabrikant login' }}</span></a>
+</ul><div class="utility-end"><a class="utility-login" href="{{ $loginPath }}">{!! icon('user') !!}<span class="login-long">{{ $authLang === 'en' ? 'Manufacturer login' : 'Fabrikant login' }}</span><span class="login-short" aria-hidden="true">{{ $authLang === 'en' ? 'Login' : 'Inloggen' }}</span></a>
 <nav aria-label="{{ $t('common.language') }}"><div class="lang-switch">
 @foreach ($site['languages'] as $l)
 @php($alt = collect($alternates)->firstWhere('locale', $l['code']))

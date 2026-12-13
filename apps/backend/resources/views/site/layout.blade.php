@@ -6,7 +6,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="{{ asset('css/fonts.css') }}">
-<link rel="stylesheet" href="{{ asset('css/site.css') }}">
+<link rel="stylesheet" href="{{ asset('css/site.css') }}?v={{ filemtime(public_path('css/site.css')) }}">
 <style>:root{--color-primary:#1E7395;--color-primary-hover:#165C78;--color-navy:#0A2A3F;--color-tech:#2890BA;--color-tech-text:#1E7395;--color-accent:#D6323B;--color-accent-hover:#AC282E;--color-light:#EAF4F8;}</style>
 <script nonce="{{ $cspNonce ?? '' }}">document.documentElement.classList.add("js");</script>
 <meta name="theme-color" content="#0A2A3F">
