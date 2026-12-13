@@ -809,22 +809,29 @@ body:has(main > .partners:last-child) .site-footer { margin-top: 0; }
 .code-actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-2) var(--space-4); margin-top: var(--space-4); font-size: .9375rem; }
 .code-actions button[disabled] { color: var(--color-text-muted); text-decoration: none; cursor: default; }
 
-/* Utility bar: manufacturer sign-in link next to the language switch. */
+/* Utility bar: customer and manufacturer sign-in links next to the language switch (on phones: one "Inloggen" menu). */
 .utility-login { display: inline-flex; align-items: center; gap: var(--space-2); font-weight: 600; }
 .utility-login svg { width: 16px; height: 16px; color: var(--color-tech); }
-.utility-login .login-short { display: none; }
 .utility-list li, .utility-login { white-space: nowrap; }
+.login-menu { display: none; position: relative; }
+.login-menu summary { cursor: pointer; list-style: none; }
+.login-menu summary::-webkit-details-marker { display: none; }
+.login-menu ul { position: absolute; right: 0; top: calc(100% + 10px); z-index: 60; min-width: 190px; margin: 0; padding: var(--space-2); list-style: none; background: #fff; border-radius: 10px; box-shadow: 0 10px 30px rgba(10, 37, 64, .18); }
+.login-menu li a { display: flex; align-items: center; gap: var(--space-2); min-height: 44px; padding: 0 var(--space-3); border-radius: 8px; color: var(--color-navy); font-weight: 600; text-decoration: none; white-space: nowrap; }
+.login-menu li a:hover, .login-menu li a:focus-visible { background: var(--color-light); }
+.login-menu li svg { width: 16px; height: 16px; color: var(--color-tech); }
 /* Phones: phone number, login and language switch on one line without wrapping. */
 @media (max-width: 560px) {
   .utility-bar { font-size: .875rem; }
   .utility-bar .container-wide, .utility-end { gap: var(--space-3); }
-  .utility-login .login-long { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); border: 0; }
-  .utility-login .login-short { display: inline; }
+  .utility-login.login-wide { display: none; }
+  .login-menu { display: block; }
 }
 @media (max-width: 374px) {
   .utility-bar .container-wide { width: calc(100% - 2 * var(--space-4)); gap: var(--space-2); }
   .utility-end { gap: var(--space-2); }
-  .lang-switch a { min-width: 40px; padding: 0 var(--space-2); }
+  .lang-switch a { min-width: 36px; padding: 0 var(--space-1); }
+  .login-menu summary svg { display: none; }
 }
 
 /* Text button that looks like a link (e.g. cookie settings in the footer). */

@@ -9,6 +9,7 @@
     $contactPath = $site['systemPaths']['contact'] ?? null;
     $authLang = $locale === 'en' ? 'en' : 'nl';
     $loginPath = $authLang === 'en' ? '/en/manufacturer/login' : '/nl/fabrikant/inloggen';
+    $customerLoginPath = $authLang === 'en' ? '/en/customer/login' : '/nl/klant/inloggen';
     $path = '/'.ltrim(request()->path(), '/');
     $qs = request()->getQueryString();
     $footerMenus = [['footer_services', $t('footer.services')], ['footer_resources', $t('footer.resources')], ['footer_company', $t('footer.company')], ['footer_legal', $t('footer.legal')]];
@@ -25,7 +26,12 @@
 @if ($texts['openingHours'] ?? '')
 <li class="utility-hide-sm">{!! icon('clock') !!}<span>{{ $texts['openingHours'] }}</span></li>
 @endif
-</ul><div class="utility-end"><a class="utility-login" href="{{ $loginPath }}">{!! icon('user') !!}<span class="login-long">{{ $authLang === 'en' ? 'Manufacturer login' : 'Fabrikant login' }}</span><span class="login-short" aria-hidden="true">{{ $authLang === 'en' ? 'Login' : 'Inloggen' }}</span></a>
+</ul><div class="utility-end"><a class="utility-login login-wide" href="{{ $customerLoginPath }}">{!! icon('building') !!}<span>{{ $authLang === 'en' ? 'Customer login' : 'Klant login' }}</span></a>
+<a class="utility-login login-wide" href="{{ $loginPath }}">{!! icon('user') !!}<span>{{ $authLang === 'en' ? 'Manufacturer login' : 'Fabrikant login' }}</span></a>
+<details class="login-menu"><summary class="utility-login">{!! icon('user') !!}<span>{{ $authLang === 'en' ? 'Login' : 'Inloggen' }}</span></summary><ul>
+<li><a href="{{ $customerLoginPath }}">{!! icon('building') !!}{{ $authLang === 'en' ? 'Customer login' : 'Klant login' }}</a></li>
+<li><a href="{{ $loginPath }}">{!! icon('user') !!}{{ $authLang === 'en' ? 'Manufacturer login' : 'Fabrikant login' }}</a></li>
+</ul></details>
 <nav aria-label="{{ $t('common.language') }}"><div class="lang-switch">
 @foreach ($site['languages'] as $l)
 @php($alt = collect($alternates)->firstWhere('locale', $l['code']))
