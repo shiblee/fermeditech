@@ -46,7 +46,7 @@ class AuthController extends Controller
             'captcha.token' => ['required_with:captcha', 'string', 'max:300'],
             'captcha.answer' => ['required_with:captcha', 'string', 'max:10'],
             // Which sign-in page is used: an account signs in only on its own page (admin / manufacturer).
-            'area' => ['sometimes', 'in:admin,manufacturer'],
+            'area' => ['sometimes', 'in:admin,manufacturer,customer'],
         ]);
         $area = $b['area'] ?? 'admin';
         // A wrong answer is reported as such (the visitor gets a new sum). A missing captcha fails below with the
@@ -64,7 +64,11 @@ class AuthController extends Controller
         if ($user->locked_until && $user->locked_until->isFuture()) {
             throw new ApiError(429, 'ACCOUNT_LOCKED', 'Too many failed attempts. Try again later.');
         }
-        $rightArea = $area === 'manufacturer' ? $user->type === 'MANUFACTURER' && $user->manufacturer_id : $user->type === 'ADMIN';
+        $rightArea = match ($area) {
+            'manufacturer' => $user->type === 'MANUFACTURER' && $user->manufacturer_id,
+            'customer' => \App\Services\CustomerPortal::membership($user) !== null,
+            default => $user->type === 'ADMIN',
+        };
         if (! Password::verify($user->password_hash, $b['password']) || ! $captchaOk || ! $rightArea) {
             $failures = $user->failed_login_count + 1;
             $locked = $failures >= self::MAX_FAILURES;

@@ -39,6 +39,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'auth.any' => RequireAuth::class,
             'admin' => RequireAdmin::class,
             'manufacturer' => RequireManufacturer::class,
+            'customer' => \App\Http\Middleware\RequireCustomer::class,
             'permission' => Permission::class,
         ]);
         // ft_sid / ft_csrf are read by the API as plain values (and ft_csrf by the browser).

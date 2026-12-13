@@ -27,7 +27,7 @@ if (!found) {
   root.render(
     <main className="content" style={{ padding: 48 }}>
       <h1>Page not found</h1>
-      <p><a href={path.startsWith("/manufacturer") ? "/manufacturer" : "/admin"}>Back to the start page</a></p>
+      <p><a href={path.startsWith("/manufacturer") ? "/manufacturer" : path.startsWith("/customer") ? "/customer" : "/admin"}>Back to the start page</a></p>
     </main>,
   );
 } else {

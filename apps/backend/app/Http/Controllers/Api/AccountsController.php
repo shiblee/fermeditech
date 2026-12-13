@@ -85,6 +85,14 @@ class AccountsController extends Controller
         return User::where('email', mb_strtolower($email))->where('type', 'MANUFACTURER')->where('is_active', true)->whereNull('deleted_at')->whereNotNull('manufacturer_id')->first();
     }
 
+    /** A customer-portal account of an active customer organisation. */
+    private static function activeCustomer(string $email): ?User
+    {
+        $user = User::where('email', mb_strtolower($email))->where('type', 'CUSTOMER')->where('is_active', true)->whereNull('deleted_at')->first();
+
+        return $user && \App\Services\CustomerPortal::membership($user) ? $user : null;
+    }
+
     private static function codeInvalid(): ApiError
     {
         return new ApiError(400, 'CODE_INVALID', 'This code is wrong or has expired.', [['path' => 'code', 'message' => 'This code is wrong or has expired.']]);
@@ -93,15 +101,26 @@ class AccountsController extends Controller
     /** Sends a 6-digit code to a manufacturer's address. Same answer for unknown addresses. */
     public function manufacturerForgot(Request $request): JsonResponse
     {
+        return self::sendCode($request, fn (string $email) => self::activeManufacturer($email), 'auth.password_code');
+    }
+
+    /** The same for customer-portal accounts (own e-mail text). */
+    public function customerForgot(Request $request): JsonResponse
+    {
+        return self::sendCode($request, fn (string $email) => self::activeCustomer($email), 'customer.password_code');
+    }
+
+    private static function sendCode(Request $request, callable $find, string $template): JsonResponse
+    {
         $b = $request->validate(['email' => ['required', 'email', 'max:200'], 'locale' => ['sometimes', Rule::in(['nl', 'en'])]]);
-        if ($user = self::activeManufacturer($b['email'])) {
+        if ($user = $find($b['email'])) {
             $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
             $salt = Crypto::randomToken(16);
             DB::transaction(function () use ($user, $salt, $code) {
                 AuthToken::where('user_id', $user->id)->where('purpose', self::CODE_PURPOSE)->whereNull('used_at')->update(['used_at' => now()]); // one valid code at a time
                 AuthToken::create(['user_id' => $user->id, 'purpose' => self::CODE_PURPOSE, 'token_hash' => Crypto::sha256("{$salt}:{$code}"), 'payload' => ['salt' => $salt, 'attempts' => 0], 'expires_at' => now()->addMinutes(self::CODE_MINUTES)]);
             });
-            Mail::queue($user->email, 'auth.password_code', $b['locale'] ?? 'nl', ['name' => $user->name, 'code' => $code, 'minutes' => (string) self::CODE_MINUTES], 'user', $user->id);
+            Mail::queue($user->email, $template, $b['locale'] ?? 'nl', ['name' => $user->name, 'code' => $code, 'minutes' => (string) self::CODE_MINUTES], 'user', $user->id);
         }
 
         return response()->json(['ok' => true]);
@@ -110,9 +129,19 @@ class AccountsController extends Controller
     /** Checks the code; a correct one is exchanged for a short-lived reset token. */
     public function verifyCode(Request $request): JsonResponse
     {
+        return self::checkCode($request, fn (string $email) => self::activeManufacturer($email));
+    }
+
+    public function customerVerifyCode(Request $request): JsonResponse
+    {
+        return self::checkCode($request, fn (string $email) => self::activeCustomer($email));
+    }
+
+    private static function checkCode(Request $request, callable $find): JsonResponse
+    {
         $b = $request->validate(['email' => ['required', 'email', 'max:200'], 'code' => ['required', 'string', 'regex:/^\s*\d{6}\s*$/']], ['code.*' => 'Enter the 6-digit code']);
         $code = trim($b['code']);
-        $user = self::activeManufacturer($b['email']);
+        $user = $find($b['email']);
         $t = $user ? AuthToken::where('user_id', $user->id)->where('purpose', self::CODE_PURPOSE)->whereNull('used_at')->where('expires_at', '>', now())->orderByDesc('created_at')->first() : null;
         if (! $user || ! $t) {
             throw self::codeInvalid();

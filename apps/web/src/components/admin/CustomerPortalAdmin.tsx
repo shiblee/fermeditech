@@ -1,0 +1,72 @@
+"use client";
+// Shared parts of the admin screens for the customer portal: file upload/picker and small helpers.
+import { useRef, useState } from "react";
+import { api, ApiError, errorText } from "@/lib/admin-api";
+import { useToast } from "./ui";
+
+export interface FileRef { id: string; name: string; mimeType: string; url: string }
+
+export const JOB_STATUSES = [
+  { value: "PLANNED", label: "Planned" }, { value: "PICKED_UP", label: "Picked up" }, { value: "IN_REPAIR", label: "In repair" }, { value: "DELIVERED", label: "Delivered" },
+];
+export const INVOICE_STATUSES = [{ value: "NONE", label: "No invoice yet" }, { value: "OPEN", label: "Open (Openstaand)" }, { value: "PAID", label: "Paid (Voldaan)" }];
+export const STATUS_TONE: Record<string, string> = { PLANNED: "badge-neutral", PICKED_UP: "badge-info", IN_REPAIR: "badge-warning", DELIVERED: "badge-success" };
+export const INVOICE_TONE: Record<string, string> = { NONE: "badge-neutral", OPEN: "badge-warning", PAID: "badge-success" };
+export const label = (list: { value: string; label: string }[], v: string) => list.find((x) => x.value === v)?.label ?? v;
+
+/** 2026-05-20 → 20-05-2026 */
+export const fmtDay = (d: string | null | undefined) => (d ? d.slice(0, 10).split("-").reverse().join("-") : "—");
+
+/** Field errors from an API validation error, or null for other errors. */
+export function fieldErrorsOf(e: unknown): Record<string, string> | null {
+  const details = e instanceof ApiError ? (e.details as { path: string; message: string }[] | undefined) : undefined;
+  return details?.length ? Object.fromEntries(details.map((d) => [d.path, d.message])) : null;
+}
+
+export function uploadCustomerFile(customerId: string, file: File) {
+  const form = new FormData();
+  form.append("file", file);
+  return api<FileRef>(`/admin/customers/${customerId}/files`, { form });
+}
+
+/** A strong random password that meets the rules (shown once so the admin can pass it on). */
+export function generatePassword() {
+  const sets = ["abcdefghijkmnpqrstuvwxyz", "ABCDEFGHJKLMNPQRSTUVWXYZ", "23456789", "!?#-+="];
+  const pick = (chars: string) => chars[crypto.getRandomValues(new Uint32Array(1))[0]! % chars.length]!;
+  const all = sets.join("");
+  const chars = [...sets.map(pick), ...Array.from({ length: 12 }, () => pick(all))];
+  for (let i = chars.length - 1; i > 0; i--) { const j = crypto.getRandomValues(new Uint32Array(1))[0]! % (i + 1); [chars[i], chars[j]] = [chars[j]!, chars[i]!]; }
+  return chars.join("");
+}
+
+/** Shows the current file (link), with upload / replace / remove. */
+export function FilePicker({ customerId, value, onChange, accept = "application/pdf,image/jpeg,image/png,image/webp", label, image }: {
+  customerId: string; value: FileRef | null; onChange: (f: FileRef | null) => void; accept?: string; label: string; image?: boolean;
+}) {
+  const toast = useToast();
+  const input = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const upload = async (file: File) => {
+    setBusy(true);
+    try { onChange(await uploadCustomerFile(customerId, file)); } catch (e) { toast(errorText(e), true); } finally {
+      setBusy(false);
+      if (input.current) input.current.value = "";
+    }
+  };
+  return (
+    <div className="field">
+      <span style={{ display: "block", fontWeight: 600, marginBottom: 6 }}>{label}</span>
+      <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+        {value ? (
+          image ? <img src={value.url} alt="" style={{ width: 96, height: 72, objectFit: "contain", background: "#fff", border: "1px solid var(--color-border)", borderRadius: 6 }} />
+            : <a href={value.url} target="_blank" rel="noreferrer" className="small" style={{ maxWidth: 220, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{value.name}</a>
+        ) : <span className="small muted">No file</span>}
+        <label className="btn btn-secondary btn-sm" style={{ cursor: busy ? "wait" : "pointer" }}>
+          {busy ? "Uploading…" : value ? "Replace" : "Upload"}
+          <input ref={input} type="file" accept={accept} className="visually-hidden" disabled={busy} onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
+        </label>
+        {value ? <button type="button" className="btn btn-ghost btn-sm" onClick={() => onChange(null)}>Remove</button> : null}
+      </div>
+    </div>
+  );
+}

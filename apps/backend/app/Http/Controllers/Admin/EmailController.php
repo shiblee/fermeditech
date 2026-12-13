@@ -21,7 +21,7 @@ use Illuminate\Validation\Rule;
 /** Admin: e-mail delivery log and the template editor (modules/email/routes.ts). Message bodies are never stored. */
 class EmailController extends Controller
 {
-    private const GROUP = ['auth' => 'Accounts', 'inquiry' => 'Inquiries', 'service' => 'Service', 'holiday' => 'Holiday oxygen'];
+    private const GROUP = ['auth' => 'Accounts', 'inquiry' => 'Inquiries', 'service' => 'Service', 'holiday' => 'Holiday oxygen', 'customer' => 'Customer portal'];
 
     public function logs(Request $request): JsonResponse
     {

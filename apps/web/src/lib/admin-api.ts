@@ -35,6 +35,10 @@ export async function api<T = any>(path: string, init: { method?: string; body?:
     if (typeof window !== "undefined" && location.pathname.startsWith("/admin") && (err.code === "UNAUTHENTICATED" || err.code === "MFA_REQUIRED" || err.code === "MFA_SETUP_REQUIRED")) {
       if (!location.pathname.startsWith("/admin/login") && !location.pathname.startsWith("/admin/reset-password") && !location.pathname.startsWith("/admin/confirm-email")) location.href = `/admin/login?next=${encodeURIComponent(location.pathname)}`;
     }
+    // Customer portal: without a customer session, back to the customer sign-in page on the website.
+    if (typeof window !== "undefined" && location.pathname.startsWith("/customer") && (err.code === "UNAUTHENTICATED" || err.code === "FORBIDDEN")) {
+      location.href = loginPathForBrowser("customer");
+    }
     // Manufacturer area: without a manufacturer session, back to the sign-in page on the website.
     if (typeof window !== "undefined" && location.pathname.startsWith("/manufacturer") && (err.code === "UNAUTHENTICATED" || err.code === "FORBIDDEN")) {
       location.href = loginPathForBrowser();

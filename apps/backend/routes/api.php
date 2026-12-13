@@ -33,6 +33,8 @@ Route::prefix('auth')->group(function () {
     Route::post('/password/forgot', [AccountsController::class, 'forgot'])->middleware('throttle:accounts5');
     Route::post('/manufacturer/password/forgot', [AccountsController::class, 'manufacturerForgot'])->middleware('throttle:accounts5');
     Route::post('/manufacturer/password/verify-code', [AccountsController::class, 'verifyCode'])->middleware('throttle:accounts15');
+    Route::post('/customer/password/forgot', [AccountsController::class, 'customerForgot'])->middleware('throttle:accounts5');
+    Route::post('/customer/password/verify-code', [AccountsController::class, 'customerVerifyCode'])->middleware('throttle:accounts15');
     Route::post('/password/reset', [AccountsController::class, 'reset'])->middleware('throttle:accounts10');
     Route::post('/email/confirm', [AccountsController::class, 'confirmEmail'])->middleware('throttle:accounts10');
 });
@@ -43,6 +45,17 @@ Route::prefix('manufacturer')->middleware('manufacturer')->controller(Manufactur
     Route::get('/products', 'products');
     Route::get('/products/{id}', 'product');
     Route::get('/units/{id}', 'unit');
+});
+
+// The customer portal: signed-in accounts of a customer organisation only.
+Route::prefix('customer')->middleware('customer')->controller(\App\Http\Controllers\Api\CustomerAreaController::class)->group(function () {
+    Route::get('/me', 'me');
+    Route::get('/dashboard', 'dashboard');
+    Route::get('/jobs/{id}', 'job');
+    Route::get('/locations', 'locations');
+    Route::get('/locations/{id}', 'location');
+    Route::get('/contact', 'contact');
+    Route::get('/files/{id}', 'file');
 });
 
 Route::prefix('public')->group(function () {
@@ -184,6 +197,25 @@ Route::prefix('admin')->middleware('admin')->group(function () {
         Route::get('/{id}', 'show');
         Route::post('/{id}/transition', 'transition');
         Route::put('/{id}', 'update');
+    });
+    Route::controller(\App\Http\Controllers\Admin\CustomersController::class)->group(function () {
+        Route::get('/customers', 'index');
+        Route::post('/customers', 'store');
+        Route::get('/customers/{id}', 'show');
+        Route::put('/customers/{id}', 'update');
+        Route::delete('/customers/{id}', 'destroy');
+        Route::post('/customers/{id}/files', 'upload');
+        Route::post('/customers/{id}/locations', 'storeLocation');
+        Route::post('/customers/{id}/users', 'storeUser');
+        Route::post('/customers/{id}/jobs', 'storeJob');
+        Route::get('/customer-files/{fileId}', 'file');
+        Route::put('/customer-locations/{locationId}', 'updateLocation');
+        Route::delete('/customer-locations/{locationId}', 'destroyLocation');
+        Route::put('/customer-users/{userId}', 'updateUser');
+        Route::delete('/customer-users/{userId}', 'destroyUser');
+        Route::get('/customer-jobs/{jobId}', 'showJob');
+        Route::put('/customer-jobs/{jobId}', 'updateJob');
+        Route::delete('/customer-jobs/{jobId}', 'destroyJob');
     });
     Route::controller(\App\Http\Controllers\Admin\HolidayController::class)->group(function () {
         Route::get('/holiday', 'index')->middleware('permission:holiday.view');

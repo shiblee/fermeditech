@@ -5,14 +5,16 @@ import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type R
 import { useRouter, useSearchParams } from "next/navigation";
 import { passwordProblems } from "@fermeditech/shared";
 import { api, ApiError, type Me } from "@/lib/admin-api";
-import { authPath, tr, type AuthKey, type AuthLang } from "@/lib/manufacturer-auth";
+import { authPath, tr, type AuthArea, type AuthKey, type AuthLang } from "@/lib/manufacturer-auth";
 import { Icon } from "../Icon";
 import { PasswordInput } from "./PasswordInput";
 
 type T = (k: AuthKey, v?: Record<string, string | number>) => string;
-const useTr = (lang: AuthLang): T => (k, v) => tr(lang, k, v);
+const useTr = (lang: AuthLang, area: AuthArea = "manufacturer"): T => (k, v) => tr(lang, k, v, area);
 /** Hand-over from the code pop-up to the new-password page; kept in this browser tab only, never in the address. */
-const RESET_KEY = "ft_mfr_reset";
+const resetKey = (area: AuthArea) => (area === "customer" ? "ft_cust_reset" : "ft_mfr_reset");
+/** Where each area's accounts go after signing in, and the account type that belongs there. */
+const HOME: Record<AuthArea, { path: string; type: string }> = { manufacturer: { path: "/manufacturer", type: "MANUFACTURER" }, customer: { path: "/customer", type: "CUSTOMER" } };
 
 /** The API's error in the page language for the usual sign-in errors. */
 function message(t: T, err: unknown): string {
@@ -90,8 +92,8 @@ function Captcha({ t, answer, setAnswer, captcha, refresh, error }: { t: T; answ
 
 // ───────────────────────────── sign in
 
-export function LoginForm({ lang }: { lang: AuthLang }) {
-  const t = useTr(lang);
+export function LoginForm({ lang, area = "manufacturer" }: { lang: AuthLang; area?: AuthArea }) {
+  const t = useTr(lang, area);
   const router = useRouter();
   const params = useSearchParams();
   const [email, setEmail] = useState("");
@@ -104,7 +106,7 @@ export function LoginForm({ lang }: { lang: AuthLang }) {
   const newCaptcha = useCallback(() => { setAnswer(""); api<{ question: string; token: string }>("/auth/captcha").then(setCaptcha).catch(() => setCaptcha(null)); }, []);
 
   useEffect(() => {
-    api<Me>("/auth/me").then((m) => { if (m.user?.type === "MANUFACTURER") router.replace("/manufacturer"); }).catch(() => {});
+    api<Me>("/auth/me").then((m) => { if (m.user?.type === HOME[area].type) router.replace(HOME[area].path); }).catch(() => {});
     newCaptcha();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -118,9 +120,9 @@ export function LoginForm({ lang }: { lang: AuthLang }) {
     if (Object.keys(missing).length) return;
     setBusy(true);
     try {
-      await api("/auth/login", { body: { email, password, area: "manufacturer", captcha: captcha ? { token: captcha.token, answer } : undefined } });
+      await api("/auth/login", { body: { email, password, area, captcha: captcha ? { token: captcha.token, answer } : undefined } });
       setPassword("");
-      router.replace("/manufacturer");
+      router.replace(HOME[area].path);
     } catch (err) {
       setError(message(t, err));
       newCaptcha(); // every sum is single-use
@@ -139,7 +141,7 @@ export function LoginForm({ lang }: { lang: AuthLang }) {
         <PasswordInput lang={lang} label={t("password")} value={password} onChange={setPassword} autoComplete="current-password" error={errors.password} />
         <Captcha t={t} answer={answer} setAnswer={setAnswer} captcha={captcha} refresh={newCaptcha} error={errors.captcha} />
       </div>
-      <p className="auth-forgot"><a href={authPath(lang, "forgot")}>{t("forgot")}</a></p>
+      <p className="auth-forgot"><a href={authPath(lang, "forgot", undefined, area)}>{t("forgot")}</a></p>
       <Submit busy={busy} label={t("signIn")} busyLabel={t("signingIn")} disabled={!captcha} />
     </form>
   );
@@ -147,8 +149,8 @@ export function LoginForm({ lang }: { lang: AuthLang }) {
 
 // ───────────────────────────── forgotten password: e-mail → code pop-up → new-password page
 
-export function ForgotForm({ lang }: { lang: AuthLang }) {
-  const t = useTr(lang);
+export function ForgotForm({ lang, area = "manufacturer" }: { lang: AuthLang; area?: AuthArea }) {
+  const t = useTr(lang, area);
   const [email, setEmail] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
@@ -156,7 +158,7 @@ export function ForgotForm({ lang }: { lang: AuthLang }) {
   const [codeOpen, setCodeOpen] = useState(false);
 
   const send = async () => {
-    await api("/auth/manufacturer/password/forgot", { body: { email: email.trim(), locale: lang } });
+    await api(`/auth/${area}/password/forgot`, { body: { email: email.trim(), locale: lang } });
   };
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -174,17 +176,17 @@ export function ForgotForm({ lang }: { lang: AuthLang }) {
           <Field label={t("email")} type="email" inputMode="email" autoComplete="email" value={email} onChange={setEmail} required error={errors.email} autoFocus />
         </div>
         <Submit busy={busy} label={t("sendCode")} busyLabel={t("sending")} />
-        <p className="auth-switch"><a href={authPath(lang, "login")}>{t("toLogin")}</a></p>
+        <p className="auth-switch"><a href={authPath(lang, "login", undefined, area)}>{t("toLogin")}</a></p>
       </form>
-      {codeOpen ? <CodeDialog lang={lang} email={email.trim()} resend={send} onClose={() => setCodeOpen(false)} /> : null}
+      {codeOpen ? <CodeDialog lang={lang} area={area} email={email.trim()} resend={send} onClose={() => setCodeOpen(false)} /> : null}
     </>
   );
 }
 
 const RESEND_AFTER = 30;
 
-function CodeDialog({ lang, email, resend, onClose }: { lang: AuthLang; email: string; resend: () => Promise<void>; onClose: () => void }) {
-  const t = useTr(lang);
+function CodeDialog({ lang, area, email, resend, onClose }: { lang: AuthLang; area: AuthArea; email: string; resend: () => Promise<void>; onClose: () => void }) {
+  const t = useTr(lang, area);
   const router = useRouter();
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -210,9 +212,9 @@ function CodeDialog({ lang, email, resend, onClose }: { lang: AuthLang; email: s
     if (!/^\d{6}$/.test(code)) { setError(t("codeFormat")); return; }
     setError(""); setBusy(true);
     try {
-      const r = await api<{ token: string }>("/auth/manufacturer/password/verify-code", { body: { email, code } });
-      sessionStorage.setItem(RESET_KEY, JSON.stringify({ token: r.token, email }));
-      router.push(authPath(lang, "newPassword"));
+      const r = await api<{ token: string }>(`/auth/${area}/password/verify-code`, { body: { email, code } });
+      sessionStorage.setItem(resetKey(area), JSON.stringify({ token: r.token, email }));
+      router.push(authPath(lang, "newPassword", undefined, area));
     } catch (err) {
       setError(err instanceof ApiError && err.code === "CODE_INVALID" ? t("codeWrong") : message(t, err));
       setBusy(false);
@@ -246,8 +248,9 @@ function CodeDialog({ lang, email, resend, onClose }: { lang: AuthLang; email: s
   );
 }
 
-export function NewPasswordForm({ lang }: { lang: AuthLang }) {
-  const t = useTr(lang);
+export function NewPasswordForm({ lang, area = "manufacturer" }: { lang: AuthLang; area?: AuthArea }) {
+  const t = useTr(lang, area);
+  const RESET_KEY = resetKey(area);
   const router = useRouter();
   const [reset, setReset] = useState<{ token: string; email: string } | null | undefined>(undefined);
   const [password, setPassword] = useState("");
@@ -264,8 +267,8 @@ export function NewPasswordForm({ lang }: { lang: AuthLang }) {
       <div className="form-card auth-card">
         <Head icon="lock" title={t("newTitle")} />
         <Notice tone="info">{t("expired")}</Notice>
-        <a className="btn btn-primary auth-submit" href={authPath(lang, "forgot")}>{t("startAgain")}</a>
-        <p className="auth-switch"><a href={authPath(lang, "login")}>{t("toLogin")}</a></p>
+        <a className="btn btn-primary auth-submit" href={authPath(lang, "forgot", undefined, area)}>{t("startAgain")}</a>
+        <p className="auth-switch"><a href={authPath(lang, "login", undefined, area)}>{t("toLogin")}</a></p>
       </div>
     );
   }
@@ -277,7 +280,7 @@ export function NewPasswordForm({ lang }: { lang: AuthLang }) {
     try {
       await api("/auth/password/reset", { body: { token: reset.token, password } });
       sessionStorage.removeItem(RESET_KEY);
-      router.replace(authPath(lang, "login", { reset: "1" }));
+      router.replace(authPath(lang, "login", { reset: "1" }, area));
     } catch (err) {
       if (err instanceof ApiError && err.code === "TOKEN_INVALID") { sessionStorage.removeItem(RESET_KEY); setReset(null); return; }
       setError(message(t, err));
@@ -293,7 +296,7 @@ export function NewPasswordForm({ lang }: { lang: AuthLang }) {
         <PasswordInput lang={lang} label={t("newPassword")} value={password} onChange={setPassword} autoComplete="new-password" rules error={errors.password} autoFocus />
       </div>
       <Submit busy={busy} label={t("save")} busyLabel={t("saving")} />
-      <p className="auth-switch"><a href={authPath(lang, "login")}>{t("toLogin")}</a></p>
+      <p className="auth-switch"><a href={authPath(lang, "login", undefined, area)}>{t("toLogin")}</a></p>
     </form>
   );
 }

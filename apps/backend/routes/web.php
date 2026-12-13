@@ -11,6 +11,8 @@ Route::get('/media/{key}', [FileController::class, 'media'])->where('key', '[A-Z
 // Admin panel and manufacturer area: the React screens (public/build/app.js) in one HTML shell.
 Route::get('/manufacturer/login', fn (\Illuminate\Http\Request $r) => redirect($r->cookie('ft_lang') === 'en' ? '/en/manufacturer/login' : '/nl/fabrikant/inloggen'));
 Route::get('/admin/{path?}', fn () => response()->view('app-shell', ['title' => 'Admin · Fermeditech']))->where('path', '.*');
+Route::get('/customer/login', fn (\Illuminate\Http\Request $r) => redirect($r->cookie('ft_lang') === 'en' ? '/en/customer/login' : '/nl/klant/inloggen'));
+Route::get('/customer/{path?}', fn () => response()->view('app-shell', ['title' => 'Klantenportaal · Fermeditech']))->where('path', '.*');
 Route::get('/manufacturer/{path?}', fn () => response()->view('app-shell', ['title' => 'Manufacturer · Fermeditech']))->where('path', '.*');
 
 Route::get('/robots.txt', [PageController::class, 'robotsTxt']);
@@ -33,6 +35,11 @@ foreach (['handleidingen', 'manuals'] as $segment) {
 // Manufacturer sign-in pages: /nl/fabrikant/inloggen, /en/manufacturer/login, …
 foreach (['fabrikant', 'manufacturer'] as $base) {
     Route::get("/{locale}/{$base}/{page}", [\App\Http\Controllers\Site\ManufacturerAuthController::class, 'show'])->defaults('base', $base)->where('locale', '[a-z]{2}');
+}
+
+// Customer portal sign-in pages: /nl/klant/inloggen, /en/customer/login, …
+foreach (['klant', 'customer'] as $base) {
+    Route::get("/{locale}/{$base}/{page}", [\App\Http\Controllers\Site\CustomerAuthController::class, 'show'])->defaults('base', $base)->where('locale', '[a-z]{2}');
 }
 
 // CMS pages: /nl, /nl/contact, /en/services/maintenance, … (catalogue routes are registered before this).

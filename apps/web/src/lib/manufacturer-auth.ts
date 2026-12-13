@@ -9,19 +9,27 @@ const SEGMENTS: Record<AuthLang, { base: string; pages: Record<AuthPage, string>
   en: { base: "manufacturer", pages: { login: "login", forgot: "forgot-password", newPassword: "new-password" } },
 };
 
+/** Which sign-in pages: manufacturers (default) or the customer portal (same forms, own addresses). */
+export type AuthArea = "manufacturer" | "customer";
+
+const CUSTOMER_SEGMENTS: typeof SEGMENTS = {
+  nl: { base: "klant", pages: { login: "inloggen", forgot: "wachtwoord-vergeten", newPassword: "nieuw-wachtwoord" } },
+  en: { base: "customer", pages: { login: "login", forgot: "forgot-password", newPassword: "new-password" } },
+};
+
 export const authLang = (locale: string): AuthLang => (locale === "en" ? "en" : "nl");
 
-/** /nl/fabrikant/inloggen, /en/manufacturer/login, … */
-export function authPath(lang: AuthLang, page: AuthPage, query?: Record<string, string>) {
-  const s = SEGMENTS[lang];
+/** /nl/fabrikant/inloggen, /en/manufacturer/login, … (customer area: /nl/klant/inloggen, /en/customer/login, …) */
+export function authPath(lang: AuthLang, page: AuthPage, query?: Record<string, string>, area: AuthArea = "manufacturer") {
+  const s = (area === "customer" ? CUSTOMER_SEGMENTS : SEGMENTS)[lang];
   const qs = query ? `?${new URLSearchParams(query)}` : "";
   return `/${lang}/${s.base}/${s.pages[page]}${qs}`;
 }
 
 /** In the browser: the sign-in page in the language the visitor last browsed in (ft_lang cookie). */
-export function loginPathForBrowser() {
+export function loginPathForBrowser(area: AuthArea = "manufacturer") {
   const lang: AuthLang = typeof document !== "undefined" && /(?:^|;\s*)ft_lang=en/.test(document.cookie) ? "en" : "nl";
-  return authPath(lang, "login");
+  return authPath(lang, "login", undefined, area);
 }
 
 /** The page for /<locale>/<base>/<slug>, or null when the address is not a sign-in page in that language. */
@@ -104,8 +112,15 @@ const T = {
 
 export type AuthKey = keyof typeof T;
 
-export function tr(lang: AuthLang, key: AuthKey, vars?: Record<string, string | number>): string {
-  let s: string = T[key][lang === "en" ? 1 : 0];
+/** Texts that differ on the customer portal's sign-in pages. */
+const CUSTOMER_T: Partial<Record<AuthKey, readonly [string, string]>> = {
+  label: ["Klantenportaal", "Customer portal"],
+  codeIntro: ["Als {email} een account in het klantenportaal heeft, hebben we een code van 6 cijfers gestuurd. De code is 10 minuten geldig.", "If {email} has a customer portal account, we have sent a 6-digit code. The code is valid for 10 minutes."],
+  benefitsTitle: ["Het klantenportaal", "The customer portal"],
+};
+
+export function tr(lang: AuthLang, key: AuthKey, vars?: Record<string, string | number>, area: AuthArea = "manufacturer"): string {
+  let s: string = ((area === "customer" ? CUSTOMER_T[key] : undefined) ?? T[key])[lang === "en" ? 1 : 0];
   if (vars) for (const [k, v] of Object.entries(vars)) s = s.replaceAll(`{${k}}`, String(v));
   return s;
 }
