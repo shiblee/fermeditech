@@ -59,7 +59,6 @@ function AccessRequests({ customers, onChanged }: { customers: Row[]; onChanged:
 
   if (!data) return null;
   const rows = showHandled ? data.handled : data.pending;
-  if (!data.pending.length && !data.handled.length) return null;
 
   return (
     <section className="card" style={{ marginBottom: 16 }}>
@@ -67,7 +66,7 @@ function AccessRequests({ customers, onChanged }: { customers: Row[]; onChanged:
         <h2 style={{ margin: 0, fontSize: "1.125rem" }}>Access requests {data.pending.length ? <span className="badge badge-warning">{data.pending.length} new</span> : null}</h2>
         {data.handled.length ? <button className="btn btn-ghost btn-sm" onClick={() => setShowHandled((v) => !v)}>{showHandled ? "Show new requests" : "Show handled requests"}</button> : null}
       </div>
-      {!rows.length ? <p className="muted small" style={{ margin: 0 }}>{showHandled ? "No handled requests yet." : "No new requests. Customers ask for access at /nl/klant/toegang-aanvragen."}</p> : (
+      {!rows.length ? <p className="muted small" style={{ margin: 0 }}>{showHandled ? "No handled requests yet." : <>No new requests. Customers ask for access on the website at <a href="/nl/klant/toegang-aanvragen" target="_blank" rel="noreferrer">/nl/klant/toegang-aanvragen</a> (also linked from the customer login page).</>}</p> : (
         <div className="table-wrap">
           <table className="data">
             <thead><tr><th>Received</th><th>Organisation</th><th>Person</th><th>Comments</th><th>{showHandled ? "Result" : ""}</th></tr></thead>
