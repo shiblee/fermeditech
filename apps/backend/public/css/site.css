@@ -269,6 +269,13 @@ main { display: block; }
 /* Service cards */
 .card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: var(--space-5); }
 @media (max-width: 400px) { .card-grid { grid-template-columns: 1fr; } }
+/* Service cards: a grid on larger screens; on phones one row to swipe through, the next card peeking in. */
+.card-scroll { list-style: none; padding: 0; margin: 0; }
+@media (max-width: 700px) {
+  .card-scroll { display: flex; gap: var(--space-4); overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-padding-inline: var(--space-5); margin-inline: calc(-1 * var(--space-5)); padding: var(--space-1) var(--space-5) var(--space-3); scrollbar-width: none; }
+  .card-scroll::-webkit-scrollbar { display: none; }
+  .card-scroll > .service-card { flex: 0 0 min(80%, 320px); scroll-snap-align: start; padding: var(--space-5); }
+}
 .service-card { position: relative; display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-6); background: #fff; border: 1px solid var(--color-border); border-radius: var(--radius-lg); transition: box-shadow .2s var(--ease), border-color .2s var(--ease); }
 .service-card:hover { box-shadow: var(--shadow-2); border-color: var(--color-border-strong); }
 .service-card img { border-radius: var(--radius-md); aspect-ratio: 16/9; object-fit: cover; margin: calc(-1 * var(--space-3)) calc(-1 * var(--space-3)) var(--space-2); width: calc(100% + 2 * var(--space-3)); max-width: none; }

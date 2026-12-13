@@ -15,7 +15,7 @@
 @case('serviceCards')
 <section class="section"><div class="container">
 @if ($d['title'] || $d['intro'])<div class="section-head">@if ($d['title'])<h2>{{ $d['title'] }}</h2>@endif @if ($d['intro'])<p>{{ $d['intro'] }}</p>@endif</div>@endif
-<ul class="card-grid" style="list-style:none;padding:0;margin:0">@foreach ($d['items'] as $i)<li class="service-card">@if ($i['image']['url'] ?? null)<img src="{{ $i['image']['url'] }}" alt="{{ $i['image']['alt'] ?? '' }}" loading="lazy" width="640" height="360">@else<span class="icon-circle">{!! icon($i['icon']) !!}</span>@endif
+<ul class="card-grid card-scroll">@foreach ($d['items'] as $i)<li class="service-card">@if ($i['image']['url'] ?? null)<img src="{{ $i['image']['url'] }}" alt="{{ $i['image']['alt'] ?? '' }}" loading="lazy" width="640" height="360">@else<span class="icon-circle">{!! icon($i['icon']) !!}</span>@endif
 @if ($d['title'])<h3><a href="{{ $i['href'] }}">{{ $i['title'] }}</a></h3>@else<h2><a href="{{ $i['href'] }}">{{ $i['title'] }}</a></h2>@endif
 @if ($i['text'])<p>{{ $i['text'] }}</p>@endif<span class="more" aria-hidden="true">{{ $t('common.readMore') }} {!! icon('arrowRight') !!}</span></li>@endforeach</ul>
 </div></section>
