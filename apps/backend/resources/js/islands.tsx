@@ -6,8 +6,9 @@ import { ContactForm } from "@/components/sections/ContactForm";
 import { ServiceRequestForm } from "@/components/sections/ServiceRequestForm";
 import { HolidayRequestForm } from "@/components/sections/HolidayRequestForm";
 import { ForgotForm, LoginForm, NewPasswordForm } from "@/components/manufacturer-auth/AuthForms";
+import { RequestAccessForm } from "@/components/customer-auth/RequestAccessForm";
 
-const ISLANDS: Record<string, ComponentType<any>> = { ContactForm, ServiceRequestForm, HolidayRequestForm, LoginForm, ForgotForm, NewPasswordForm };
+const ISLANDS: Record<string, ComponentType<any>> = { ContactForm, ServiceRequestForm, HolidayRequestForm, LoginForm, ForgotForm, NewPasswordForm, RequestAccessForm };
 
 for (const el of document.querySelectorAll<HTMLElement>("[data-island]")) {
   const Component = ISLANDS[el.dataset.island ?? ""];

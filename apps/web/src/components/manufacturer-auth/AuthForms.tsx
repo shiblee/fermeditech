@@ -5,7 +5,7 @@ import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type R
 import { useRouter, useSearchParams } from "next/navigation";
 import { passwordProblems } from "@fermeditech/shared";
 import { api, ApiError, type Me } from "@/lib/admin-api";
-import { authPath, tr, type AuthArea, type AuthKey, type AuthLang } from "@/lib/manufacturer-auth";
+import { authPath, customerRequestPath, tr, type AuthArea, type AuthKey, type AuthLang } from "@/lib/manufacturer-auth";
 import { Icon } from "../Icon";
 import { PasswordInput } from "./PasswordInput";
 
@@ -143,6 +143,7 @@ export function LoginForm({ lang, area = "manufacturer" }: { lang: AuthLang; are
       </div>
       <p className="auth-forgot"><a href={authPath(lang, "forgot", undefined, area)}>{t("forgot")}</a></p>
       <Submit busy={busy} label={t("signIn")} busyLabel={t("signingIn")} disabled={!captcha} />
+      {area === "customer" ? <p className="auth-switch"><a href={customerRequestPath(lang)}>{t("requestAccess")}</a></p> : null}
     </form>
   );
 }

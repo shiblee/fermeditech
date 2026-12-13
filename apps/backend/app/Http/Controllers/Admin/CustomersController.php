@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Exceptions\ApiError;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Site\CustomerAuthController;
+use App\Models\CustomerAccessRequest;
 use App\Models\CustomerFile;
 use App\Models\CustomerLocation;
 use App\Models\CustomerOrganization;
@@ -322,6 +323,101 @@ class CustomersController extends Controller
         $email = $m->user->email;
         DB::transaction(fn () => $m->user->delete()); // sessions and the link go with it
         Audit::log($request, 'customer.user_delete', 'user', $userId, ['email' => $email]);
+
+        return response()->json(['ok' => true]);
+    }
+
+    /* ───── access requests from the website ───── */
+
+    public function accessRequests(): JsonResponse
+    {
+        $pending = CustomerAccessRequest::where('status', 'PENDING')->orderBy('created_at')->get();
+        $handled = CustomerAccessRequest::where('status', '<>', 'PENDING')->orderByDesc('handled_at')->limit(20)->get();
+        $orgs = CustomerOrganization::whereIn('id', $handled->pluck('organization_id')->filter())->pluck('name', 'id');
+        $names = Actor::names($handled->pluck('handled_by')->filter());
+        $row = fn (CustomerAccessRequest $r) => [
+            'id' => $r->id, 'organization' => $r->organization_name, 'branch' => $r->branch ?? '', 'name' => $r->name, 'email' => $r->email, 'phone' => $r->phone ?? '',
+            'message' => $r->message ?? '', 'locale' => $r->locale, 'status' => $r->status, 'createdAt' => Model::iso($r->created_at), 'handledAt' => Model::iso($r->handled_at),
+            'handledBy' => $r->handled_by ? ($names[$r->handled_by] ?? null) : null, 'customer' => $r->organization_id ? ['id' => $r->organization_id, 'name' => $orgs[$r->organization_id] ?? ''] : null,
+            // Suggests the existing customer with the same name, if there is one.
+            'match' => $r->status === 'PENDING' ? CustomerOrganization::where('name', $r->organization_name)->value('id') : null,
+            'emailInUse' => $r->status === 'PENDING' && User::where('email', $r->email)->exists(),
+        ];
+
+        return response()->json(['pending' => $pending->map($row)->values()->all(), 'handled' => $handled->map($row)->values()->all()]);
+    }
+
+    private static function accessRequest(string $id): CustomerAccessRequest
+    {
+        Http::uuid($id);
+
+        return CustomerAccessRequest::find($id) ?? throw ApiError::notFound('Request');
+    }
+
+    /** Approves a request: the account is made for an existing customer (or a new one with the requested name) and invited. */
+    public function approveAccess(Request $request, string $requestId): JsonResponse
+    {
+        $r = self::accessRequest($requestId);
+        if ($r->status !== 'PENDING') {
+            throw ApiError::conflict('This request has already been handled');
+        }
+        $b = $request->validate([
+            'organizationId' => ['sometimes', 'nullable', 'uuid'], 'newOrganization' => ['sometimes', 'boolean'],
+            'locationId' => ['sometimes', 'nullable', 'uuid'], 'locale' => ['sometimes', Rule::in(['nl', 'en'])], 'sendInvite' => ['sometimes', 'boolean'],
+        ]);
+        $new = (bool) ($b['newOrganization'] ?? false);
+        if (! $new && empty($b['organizationId'])) {
+            throw self::field('organizationId', 'Choose the customer this person belongs to');
+        }
+        if (User::where('email', $r->email)->exists()) {
+            throw self::field('email', 'This e-mail address already has an account', 409, 'EMAIL_IN_USE');
+        }
+        [$org, $user] = DB::transaction(function () use ($r, $b, $new, $request) {
+            if ($new) {
+                if (CustomerOrganization::where('name', $r->organization_name)->exists()) {
+                    throw self::field('organizationId', 'A customer with this name already exists: choose it from the list', 409, 'NAME_IN_USE');
+                }
+                $org = CustomerOrganization::create(['name' => $r->organization_name, 'is_active' => true]);
+            } else {
+                $org = CustomerOrganization::find($b['organizationId']) ?? throw self::field('organizationId', 'Choose the customer this person belongs to');
+            }
+            $locationId = $b['locationId'] ?? null;
+            if ($locationId && ! CustomerLocation::whereKey($locationId)->where('organization_id', $org->id)->exists()) {
+                throw self::field('locationId', 'Choose a branch of this customer');
+            }
+            $user = User::create(['email' => $r->email, 'name' => $r->name, 'phone' => $r->phone, 'type' => 'CUSTOMER', 'locale' => $b['locale'] ?? $r->locale,
+                'is_active' => true, 'password_hash' => Password::hash(Crypto::randomToken(32))]);
+            CustomerUser::create(['user_id' => $user->id, 'organization_id' => $org->id, 'location_id' => $locationId]);
+            $r->forceFill(['status' => 'APPROVED', 'organization_id' => $org->id, 'user_id' => $user->id, 'handled_by' => Actor::id($request), 'handled_at' => now()])->save();
+
+            return [$org, $user];
+        });
+        if ($b['sendInvite'] ?? true) {
+            self::invite($user, $org->name);
+        }
+        Audit::log($request, 'customer.access_approve', 'customer_access_request', $r->id, ['email' => $r->email, 'organization' => $org->name, 'newOrganization' => $new]);
+
+        return response()->json(['ok' => true, 'organizationId' => $org->id, 'userId' => $user->id]);
+    }
+
+    public function rejectAccess(Request $request, string $requestId): JsonResponse
+    {
+        $r = self::accessRequest($requestId);
+        if ($r->status !== 'PENDING') {
+            throw ApiError::conflict('This request has already been handled');
+        }
+        $r->forceFill(['status' => 'REJECTED', 'handled_by' => Actor::id($request), 'handled_at' => now()])->save();
+        Audit::log($request, 'customer.access_reject', 'customer_access_request', $r->id, ['email' => $r->email, 'organization' => $r->organization_name]);
+
+        return response()->json(['ok' => true]);
+    }
+
+    /** Removes a request with its personal data (e.g. spam). */
+    public function destroyAccess(Request $request, string $requestId): JsonResponse
+    {
+        $r = self::accessRequest($requestId);
+        $r->delete();
+        Audit::log($request, 'customer.access_delete', 'customer_access_request', $r->id, ['status' => $r->status]);
 
         return response()->json(['ok' => true]);
     }

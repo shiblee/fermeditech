@@ -26,6 +26,9 @@ export function authPath(lang: AuthLang, page: AuthPage, query?: Record<string, 
   return `/${lang}/${s.base}/${s.pages[page]}${qs}`;
 }
 
+/** The customer portal's request-access page: /nl/klant/toegang-aanvragen, /en/customer/request-access. */
+export const customerRequestPath = (lang: AuthLang) => (lang === "en" ? "/en/customer/request-access" : "/nl/klant/toegang-aanvragen");
+
 /** In the browser: the sign-in page in the language the visitor last browsed in (ft_lang cookie). */
 export function loginPathForBrowser(area: AuthArea = "manufacturer") {
   const lang: AuthLang = typeof document !== "undefined" && /(?:^|;\s*)ft_lang=en/.test(document.cookie) ? "en" : "nl";
@@ -51,6 +54,7 @@ const T = {
   newPassword: ["Nieuw wachtwoord", "New password"],
   required: ["Vul dit veld in.", "Please fill in this field."],
   forgot: ["Wachtwoord vergeten?", "Forgot your password?"],
+  requestAccess: ["Nog geen account? Toegang aanvragen", "No account yet? Request access"],
   forgotTitle: ["Wachtwoord vergeten", "Forgot your password"],
   forgotIntro: ["Vul uw e-mailadres in. U ontvangt een code van 6 cijfers waarmee u een nieuw wachtwoord instelt.", "Enter your e-mail address. You will receive a 6-digit code to set a new password."],
   sendCode: ["Code versturen", "Send code"],

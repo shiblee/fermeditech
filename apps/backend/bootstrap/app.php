@@ -92,6 +92,9 @@ return Application::configure(basePath: dirname(__DIR__))
             if (! $r->is('api', 'api/*') || $e instanceof Symfony\Component\HttpKernel\Exception\HttpExceptionInterface) {
                 return null;
             }
+            if ($e instanceof Illuminate\Http\Exceptions\HttpResponseException) {
+                return $e->getResponse(); // e.g. the public forms' "too many requests" answer (429)
+            }
             report($e);
 
             return $json(500, 'INTERNAL', 'An unexpected error occurred', config('app.debug') ? $e->getMessage() : null);

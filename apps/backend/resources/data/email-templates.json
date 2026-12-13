@@ -234,5 +234,38 @@
       "body": "Dear {{name}},\n\nThe status of repair {{orderNumber}} for branch {{location}} is now: {{status}}.\n\nThe customer portal shows the devices, the work performed and the documents.",
       "action": "View the repair"
     }
+  },
+  "customer.access_received": {
+    "variables": [
+      "name",
+      "organization",
+      "supportPhone"
+    ],
+    "nl": {
+      "subject": "Uw aanvraag voor het klantenportaal is ontvangen",
+      "body": "Beste {{name}},\n\nBedankt voor uw aanvraag voor toegang tot het klantenportaal van Fermeditech voor {{organization}}. Wij controleren uw aanvraag en sturen u een e-mail zodra uw account klaarstaat.\n\nVragen? Bel ons op {{supportPhone}}."
+    },
+    "en": {
+      "subject": "We have received your request for the customer portal",
+      "body": "Dear {{name}},\n\nThank you for requesting access to the Fermeditech customer portal for {{organization}}. We will check your request and e-mail you as soon as your account is ready.\n\nQuestions? Call us on {{supportPhone}}."
+    }
+  },
+  "customer.access_request": {
+    "variables": [
+      "name",
+      "organization",
+      "email",
+      "actionUrl"
+    ],
+    "nl": {
+      "subject": "Nieuwe aanvraag klantenportaal: {{organization}}",
+      "body": "{{name}} ({{email}}) van {{organization}} vraagt toegang tot het klantenportaal.\n\nKeur de aanvraag goed of af in het beheer onder Klantenportaal.",
+      "action": "Aanvraag bekijken"
+    },
+    "en": {
+      "subject": "New customer portal request: {{organization}}",
+      "body": "{{name}} ({{email}}) of {{organization}} requests access to the customer portal.\n\nApprove or reject the request in the admin panel under Customer portal.",
+      "action": "View the request"
+    }
   }
 }

@@ -69,6 +69,7 @@ Route::prefix('public')->group(function () {
     Route::post('/service-requests', [PublicFormsController::class, 'serviceRequest'])->middleware('throttle:requests');
     Route::get('/holiday/destinations', [PublicFormsController::class, 'destinations']);
     Route::post('/holiday', [PublicFormsController::class, 'holiday'])->middleware('throttle:requests');
+    Route::post('/customer-access-requests', [\App\Http\Controllers\Api\CustomerAccessController::class, 'store'])->middleware('throttle:requests');
 
     Route::prefix('catalogue')->controller(PublicCatalogueController::class)->group(function () {
         Route::get('/categories', 'categories');
@@ -209,6 +210,10 @@ Route::prefix('admin')->middleware('admin')->group(function () {
         Route::post('/customers/{id}/users', 'storeUser');
         Route::post('/customers/{id}/jobs', 'storeJob');
         Route::get('/customer-files/{fileId}', 'file');
+        Route::get('/customer-access-requests', 'accessRequests');
+        Route::post('/customer-access-requests/{requestId}/approve', 'approveAccess');
+        Route::post('/customer-access-requests/{requestId}/reject', 'rejectAccess');
+        Route::delete('/customer-access-requests/{requestId}', 'destroyAccess');
         Route::put('/customer-locations/{locationId}', 'updateLocation');
         Route::delete('/customer-locations/{locationId}', 'destroyLocation');
         Route::put('/customer-users/{userId}', 'updateUser');

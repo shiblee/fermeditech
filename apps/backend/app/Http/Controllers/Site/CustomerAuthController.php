@@ -5,15 +5,15 @@ namespace App\Http\Controllers\Site;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 
-/** Customer portal sign-in pages on the website: /nl/klant/{inloggen,…} and /en/customer/{login,…}. */
+/** Customer portal sign-in pages on the website: /nl/klant/{inloggen,…} and /en/customer/{login,…}, plus the request-access form. */
 class CustomerAuthController extends SiteController
 {
     public const SEGMENTS = [
-        'nl' => ['base' => 'klant', 'pages' => ['login' => 'inloggen', 'forgot' => 'wachtwoord-vergeten', 'newPassword' => 'nieuw-wachtwoord']],
-        'en' => ['base' => 'customer', 'pages' => ['login' => 'login', 'forgot' => 'forgot-password', 'newPassword' => 'new-password']],
+        'nl' => ['base' => 'klant', 'pages' => ['login' => 'inloggen', 'forgot' => 'wachtwoord-vergeten', 'newPassword' => 'nieuw-wachtwoord', 'request' => 'toegang-aanvragen']],
+        'en' => ['base' => 'customer', 'pages' => ['login' => 'login', 'forgot' => 'forgot-password', 'newPassword' => 'new-password', 'request' => 'request-access']],
     ];
 
-    private const TITLES = ['login' => 'signIn', 'forgot' => 'forgotTitle', 'newPassword' => 'newTitle'];
+    private const TITLES = ['login' => 'signIn', 'forgot' => 'forgotTitle', 'newPassword' => 'newTitle', 'request' => 'requestTitle'];
 
     public static function path(string $lang, string $page): string
     {

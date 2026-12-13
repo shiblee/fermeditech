@@ -1,13 +1,50 @@
 {
- "label": ["Klantenportaal", "Customer portal"],
- "signIn": ["Inloggen", "Sign in"],
- "forgotTitle": ["Wachtwoord vergeten", "Forgot your password"],
- "newTitle": ["Nieuw wachtwoord instellen", "Set a new password"],
- "secure": ["Beveiligde verbinding. Elke aanmelding wordt vastgelegd.", "Secure connection. Every sign-in is logged."],
- "benefitsTitle": ["Het klantenportaal", "The customer portal"],
- "benefit1": ["Alle reparaties per vestiging", "Every repair per branch"],
- "benefit2": ["Werkbonnen en facturen downloaden", "Download work orders and invoices"],
- "benefit3": ["Uitgevoerde werkzaamheden per apparaat", "The work performed on each device"],
- "helpTitle": ["Hulp nodig?", "Need help?"],
- "helpText": ["Nog geen inloggegevens of lukt inloggen niet? Neem contact met ons op.", "No sign-in details yet, or trouble signing in? Please contact us."]
+ "label": [
+  "Klantenportaal",
+  "Customer portal"
+ ],
+ "signIn": [
+  "Inloggen",
+  "Sign in"
+ ],
+ "forgotTitle": [
+  "Wachtwoord vergeten",
+  "Forgot your password"
+ ],
+ "newTitle": [
+  "Nieuw wachtwoord instellen",
+  "Set a new password"
+ ],
+ "secure": [
+  "Beveiligde verbinding. Elke aanmelding wordt vastgelegd.",
+  "Secure connection. Every sign-in is logged."
+ ],
+ "benefitsTitle": [
+  "Het klantenportaal",
+  "The customer portal"
+ ],
+ "benefit1": [
+  "Alle reparaties per vestiging",
+  "Every repair per branch"
+ ],
+ "benefit2": [
+  "Werkbonnen en facturen downloaden",
+  "Download work orders and invoices"
+ ],
+ "benefit3": [
+  "Uitgevoerde werkzaamheden per apparaat",
+  "The work performed on each device"
+ ],
+ "helpTitle": [
+  "Hulp nodig?",
+  "Need help?"
+ ],
+ "helpText": [
+  "Nog geen inloggegevens of lukt inloggen niet? Neem contact met ons op.",
+  "No sign-in details yet, or trouble signing in? Please contact us."
+ ],
+ "requestTitle": [
+  "Toegang aanvragen",
+  "Request access"
+ ]
 }

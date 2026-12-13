@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\AuthToken;
+use App\Models\CustomerAccessRequest;
 use App\Models\CustomerLocation;
 use App\Models\CustomerOrganization;
 use App\Models\CustomerRepairJob;
@@ -193,5 +194,67 @@ class CustomerPortalTest extends TestCase
         $this->assertSame(12, CustomerRepairJob::where('organization_id', $o->id)->count());
         $hadv = CustomerRepairJob::where('order_number', '5487236')->with('items')->firstOrFail();
         $this->assertSame(['1226589', '8096222', '666580'], $hadv->items->pluck('serial_number')->all());
+    }
+
+    private function requestAccess(array $over = []): \Illuminate\Testing\TestResponse
+    {
+        return $this->api('POST', '/api/public/customer-access-requests', array_merge([
+            'organization' => 'Axion Continu', 'branch' => 'Huis aan de Vecht', 'name' => 'Anne Dirkse', 'email' => 'Anne@Axion.test',
+            'phone' => '030 264 66 68', 'message' => 'Graag toegang', 'locale' => 'nl', 'website' => '', 'startedAt' => (int) (microtime(true) * 1000) - 10000,
+        ], $over));
+    }
+
+    public function test_access_requests_from_the_website(): void
+    {
+        $this->withoutMiddleware(\Illuminate\Routing\Middleware\ThrottleRequests::class); // more than 5 requests in this test
+        // Spam (honeypot or too fast) is answered like a success but not stored.
+        $this->requestAccess(['website' => 'http://spam'])->assertCreated();
+        $this->requestAccess(['startedAt' => (int) (microtime(true) * 1000)])->assertCreated();
+        $this->assertSame(0, CustomerAccessRequest::count());
+
+        $this->requestAccess()->assertCreated();
+        $this->requestAccess(['message' => 'Nogmaals'])->assertCreated(); // the open request is updated, not duplicated
+        $this->assertSame(1, CustomerAccessRequest::count());
+        $this->assertSame('Nogmaals', CustomerAccessRequest::first()->message);
+        $this->assertSame(1, EmailLog::where('recipient', 'anne@axion.test')->where('template_key', 'customer.access_received')->count());
+        $this->requestAccess(['email' => 'nope'])->assertStatus(400);
+
+        // Nothing is granted until an admin approves: the person cannot sign in.
+        $this->assertNull(User::where('email', 'anne@axion.test')->first());
+
+        $c = $this->customer();
+        $this->signIn($this->makeUser())->assertOk();
+        $list = $this->api('GET', '/api/admin/customer-access-requests')->assertOk();
+        $list->assertJsonPath('pending.0.email', 'anne@axion.test')->assertJsonPath('pending.0.match', $c['o']->id);
+        $id = $list->json('pending.0.id');
+        $this->api('POST', "/api/admin/customer-access-requests/{$id}/approve", [])->assertStatus(400);
+        $this->api('POST', "/api/admin/customer-access-requests/{$id}/approve", ['organizationId' => $c['o']->id, 'locationId' => $c['b']->id])->assertOk();
+        $this->api('POST', "/api/admin/customer-access-requests/{$id}/approve", ['organizationId' => $c['o']->id])->assertStatus(409);
+        $u = User::where('email', 'anne@axion.test')->firstOrFail();
+        $this->assertSame('CUSTOMER', $u->type);
+        $this->assertSame($c['b']->id, CustomerUser::find($u->id)->location_id);
+        $this->assertSame(1, EmailLog::where('recipient', 'anne@axion.test')->where('template_key', 'customer.invite')->count());
+
+        // A request for a new organisation; another one is rejected.
+        $this->signOut();
+        $this->requestAccess(['organization' => 'Zorg Nieuw', 'email' => 'jan@nieuw.test'])->assertCreated();
+        $this->requestAccess(['organization' => 'Spam BV', 'email' => 'x@spam.test'])->assertCreated();
+        $this->signIn($this->makeUser())->assertOk();
+        $pending = collect($this->api('GET', '/api/admin/customer-access-requests')->json('pending'))->keyBy('email');
+        $this->api('POST', "/api/admin/customer-access-requests/{$pending['jan@nieuw.test']['id']}/approve", ['newOrganization' => true, 'sendInvite' => false])->assertOk();
+        $this->assertTrue(CustomerOrganization::where('name', 'Zorg Nieuw')->exists());
+        $this->api('POST', "/api/admin/customer-access-requests/{$pending['x@spam.test']['id']}/reject")->assertOk();
+        $this->assertNull(User::where('email', 'x@spam.test')->first());
+        $this->api('GET', '/api/admin/customer-access-requests')->assertJsonPath('pending', [])->assertJsonCount(3, 'handled');
+        $this->api('DELETE', "/api/admin/customer-access-requests/{$pending['x@spam.test']['id']}")->assertOk();
+        $this->assertSame(2, CustomerAccessRequest::count());
+    }
+
+    public function test_too_many_form_requests_get_the_rate_limit_message(): void
+    {
+        for ($i = 0; $i < 5; $i++) {
+            $this->requestAccess(['email' => "p{$i}@x.test"])->assertCreated();
+        }
+        $this->requestAccess(['email' => 'p6@x.test'])->assertStatus(429)->assertJsonPath('error.code', 'RATE_LIMITED');
     }
 }
