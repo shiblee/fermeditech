@@ -32,8 +32,12 @@ final class Mail
 
     /** @param array<string,string> $vars */
     /**
-     * @param  bool  $immediate  Send during this request (one-time codes the person is waiting for). On failure the
-     *                           e-mail stays queued for the scheduler, without counting as a failed attempt.
+     * Queues an e-mail and starts sending it at once in a background process, so neither the page nor the e-mail
+     * waits: the mail server on the live host takes about 7 seconds to accept a message, and the host stops a web
+     * request as soon as its response is sent. When no background process can be started, the e-mail is sent
+     * during this request instead. The scheduler (every minute) picks up anything left over, with retries.
+     *
+     * @param  bool  $immediate  Kept for callers that marked time-critical e-mails; every e-mail is now sent at once.
      */
     public static function queue(string $to, string $templateKey, string $locale, array $vars, ?string $relatedType = null, ?string $relatedId = null, ?string $idempotencyKey = null, bool $immediate = false): void
     {
@@ -52,22 +56,69 @@ final class Mail
         if (! config('fermeditech.mail_send_after_response')) {
             return;
         }
-        if ($immediate && $row) {
+        if ($row && ! self::startWorker()) {
             self::sendNow($row);
         }
-        app()->terminating(function () {
-            try {
-                self::processQueue();
-            } catch (Throwable $e) {
-                Log::warning('Sending queued e-mail after the response failed: '.$e->getMessage());
+    }
+
+    private static bool $workerStarted = false;
+
+    /** Starts `php artisan mail:send-queued` detached from this request (once per request). False when that is not possible. */
+    private static function startWorker(): bool
+    {
+        if (self::$workerStarted) {
+            return true;
+        }
+        $php = self::cliPhp();
+        if ($php === null || ! function_exists('exec') || DIRECTORY_SEPARATOR !== '/') {
+            return false;
+        }
+        try {
+            // setsid: its own session, so the web server cannot stop it together with the request.
+            $detach = is_executable('/usr/bin/setsid') ? '/usr/bin/setsid ' : '';
+            exec(sprintf('%snohup %s %s mail:send-queued >> %s 2>&1 < /dev/null &', $detach, escapeshellarg($php), escapeshellarg(base_path('artisan')), escapeshellarg(storage_path('logs/mail-worker.log'))), $out, $code);
+        } catch (Throwable $e) {
+            Log::warning('Could not start the e-mail worker: '.$e->getMessage());
+
+            return false;
+        }
+        if ($code !== 0) {
+            Log::warning("Could not start the e-mail worker (exit code {$code})");
+
+            return false;
+        }
+
+        return self::$workerStarted = true;
+    }
+
+    /**
+     * The command-line PHP of the same version as this one: MAIL_WORKER_PHP, or the CloudLinux / cPanel binary for
+     * this PHP version, or the `php` next to the web server's PHP. (On the live host the plain `php` is an older
+     * version that cannot run the site.)
+     */
+    private static function cliPhp(): ?string
+    {
+        $configured = (string) config('fermeditech.mail_worker_php');
+        if ($configured !== '') {
+            return is_executable($configured) ? $configured : null;
+        }
+        if (PHP_SAPI === 'cli') {
+            return PHP_BINARY;
+        }
+        $v = PHP_MAJOR_VERSION.PHP_MINOR_VERSION;
+        foreach (["/opt/alt/php{$v}/usr/bin/php", "/opt/cpanel/ea-php{$v}/root/usr/bin/php", PHP_BINARY !== '' ? dirname(PHP_BINARY).'/php' : ''] as $candidate) {
+            if ($candidate !== '' && is_executable($candidate)) {
+                return $candidate;
             }
-        });
+        }
+
+        return null;
     }
 
     /** Delivers one queued e-mail now. A failure leaves it queued for the scheduler and is logged. */
     private static function sendNow(EmailLog $row): void
     {
-        if (! EmailLog::whereKey($row->id)->where('status', 'QUEUED')->update(['status' => 'SENDING'])) {
+        if (! EmailLog::whereKey($row->id)->where('status', 'QUEUED')->update(['status' => 'SENDING', 'next_attempt_at' => now()])) {
             return;
         }
         try {
@@ -77,7 +128,7 @@ final class Mail
             $row->forceFill(['status' => 'SENT', 'sent_at' => now(), 'provider_message_id' => $id, 'subject' => $rendered['subject'], 'payload' => null, 'failure_reason' => null])->save();
         } catch (Throwable $e) {
             EmailLog::whereKey($row->id)->update(['status' => 'QUEUED', 'failure_reason' => mb_substr($e->getMessage(), 0, 500)]);
-            Log::warning("Immediate e-mail {$row->template_key} failed, left for the queue: ".$e->getMessage());
+            Log::warning("E-mail {$row->template_key} failed, left for the queue: ".$e->getMessage());
         }
     }
 
@@ -255,11 +306,13 @@ final class Mail
     public static function processQueue(int $limit = 20): int
     {
         $sent = 0;
+        // A worker that died while sending leaves its e-mail SENDING: after 10 minutes it is queued again.
+        EmailLog::where('status', 'SENDING')->where('next_attempt_at', '<', now()->subMinutes(10))->update(['status' => 'QUEUED']);
         $due = EmailLog::where('status', 'QUEUED')->where(fn ($w) => $w->whereNull('next_attempt_at')->orWhere('next_attempt_at', '<=', now()))
             ->orderBy('created_at')->limit($limit)->get();
         foreach ($due as $row) {
             // Claim: only one worker moves QUEUED → SENDING.
-            if (! EmailLog::whereKey($row->id)->where('status', 'QUEUED')->update(['status' => 'SENDING'])) {
+            if (! EmailLog::whereKey($row->id)->where('status', 'QUEUED')->update(['status' => 'SENDING', 'next_attempt_at' => now()])) {
                 continue;
             }
             try {

@@ -19,8 +19,10 @@ return [
     /** Outgoing mail, e.g. smtps://user:password@smtp.example.com:465. Empty: e-mails are written to STORAGE_DIR/mail-outbox. */
     'smtp_url' => env('SMTP_URL', ''),
     'mail_from' => env('MAIL_FROM', 'Fermeditech <no-reply@fermeditech.nl>'),
-    /** Deliver queued e-mails right after the response (off in test runs, which process the queue themselves). */
+    /** Send each e-mail at once in a background process (off in test runs, which process the queue themselves). */
     'mail_send_after_response' => ! in_array(env('APP_ENV'), ['testing', 'contract'], true),
+    /** Command-line PHP for that background process. Empty: the `php` next to the web server's PHP binary. */
+    'mail_worker_php' => env('MAIL_WORKER_PHP', ''),
 
     /** ClamAV daemon for scanning uploads. Empty: uploads are not scanned (shared hosting has no ClamAV). */
     'clamav_host' => env('CLAMAV_HOST', ''),
