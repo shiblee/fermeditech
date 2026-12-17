@@ -152,7 +152,8 @@ export function LoginForm({ lang, area = "manufacturer" }: { lang: AuthLang; are
 
 export function ForgotForm({ lang, area = "manufacturer" }: { lang: AuthLang; area?: AuthArea }) {
   const t = useTr(lang, area);
-  const [email, setEmail] = useState("");
+  // The approval e-mail links here with ?email=…, so the address is already filled in.
+  const [email, setEmail] = useState(() => (typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("email") ?? "").slice(0, 200));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);

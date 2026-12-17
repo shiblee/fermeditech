@@ -4,11 +4,11 @@
 // the person belongs to and approves, or rejects it.
 import { useCallback, useEffect, useState } from "react";
 import { api, errorText } from "@/lib/admin-api";
-import { Alert, Dialog, Empty, fmtDate, Pagination, Select, SelectField, SkeletonRows, useConfirm, useToast } from "@/components/admin/ui";
+import { Alert, Dialog, Empty, fmtDate, Pagination, Select, SelectField, SkeletonRows, TextField, useConfirm, useToast } from "@/components/admin/ui";
 
 interface AccessRequest {
   id: string; organization: string; branch: string; name: string; email: string; phone: string; message: string; locale: string; status: string;
-  createdAt: string; handledAt: string | null; handledBy: string | null; customer: { id: string; name: string } | null; emailInUse: boolean;
+  createdAt: string; handledAt: string | null; handledBy: string | null; customer: { id: string; name: string } | null; emailInUse: boolean; rejectionReason: string;
 }
 interface Page { items: AccessRequest[]; total: number; pageCount: number; counts: Record<string, number> }
 
@@ -91,7 +91,7 @@ export function AccessRequests() {
   );
 }
 
-/** The whole request; a new one is approved (for the customer chosen here) or rejected (each after one confirmation). */
+/** The whole request; a new one is approved (after one confirmation) or rejected with a reason that is e-mailed to the person. */
 function RequestDetails({ req, onClose, onDone }: { req: AccessRequest; onClose: () => void; onDone: () => void }) {
   const toast = useToast();
   const confirm = useConfirm();
@@ -106,6 +106,9 @@ function RequestDetails({ req, onClose, onDone }: { req: AccessRequest; onClose:
       .catch((e) => toast(errorText(e), true));
   }, [pending, toast]);
   const chosen = customers?.find((c) => c.id === orgId);
+  const [rejecting, setRejecting] = useState(false);
+  const [reason, setReason] = useState("");
+  const [reasonError, setReasonError] = useState("");
 
   const approve = async () => {
     if (!chosen) return;
@@ -118,11 +121,10 @@ function RequestDetails({ req, onClose, onDone }: { req: AccessRequest; onClose:
     } catch (e) { toast(errorText(e), true); } finally { setBusy(false); }
   };
   const reject = async () => {
-    const ok = await confirm({ title: `Reject the request of ${req.name}?`, message: <>No account is made, and {req.email} is e-mailed that the request has been rejected.</>, confirmLabel: "Reject", tone: "danger" });
-    if (!ok) return;
-    setBusy(true);
+    if (reason.trim().length < 3) { setReasonError("Write why the request is rejected."); return; }
+    setReasonError(""); setBusy(true);
     try {
-      await api(`/admin/customer-access-requests/${req.id}/reject`, { method: "POST" });
+      await api(`/admin/customer-access-requests/${req.id}/reject`, { method: "POST", body: JSON.stringify({ reason: reason.trim() }) });
       toast(`Request rejected; ${req.name} has been e-mailed`); onDone();
     } catch (e) { toast(errorText(e), true); } finally { setBusy(false); }
   };
@@ -140,10 +142,14 @@ function RequestDetails({ req, onClose, onDone }: { req: AccessRequest; onClose:
   if (!pending) {
     facts.push([req.status === "APPROVED" ? "Approved" : "Rejected", <>{fmtDate(req.handledAt)}{req.handledBy ? ` by ${req.handledBy}` : ""}</>]);
     if (req.customer) facts.push(["Customer", <a key="c" href={`/admin/customers/${req.customer.id}#accounts`}>{req.customer.name}</a>]);
+    if (req.status === "REJECTED" && req.rejectionReason) facts.push(["Reason", <span key="r" style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{req.rejectionReason}</span>]);
   }
 
-  const footer = !pending ? <button className="btn btn-secondary" onClick={onClose}>Close</button> : <>
-    <button className="btn btn-secondary" disabled={busy} onClick={reject}>Reject</button>
+  const footer = !pending ? <button className="btn btn-secondary" onClick={onClose}>Close</button> : rejecting ? <>
+    <button className="btn btn-secondary" disabled={busy} onClick={() => { setRejecting(false); setReasonError(""); }}>Back</button>
+    <button className="btn btn-danger" disabled={busy} onClick={reject}>{busy ? "Rejecting…" : "Reject and send e-mail"}</button>
+  </> : <>
+    <button className="btn btn-secondary" disabled={busy} onClick={() => setRejecting(true)}>Reject</button>
     <button className="btn btn-primary" disabled={busy || req.emailInUse || !chosen} onClick={approve}>{busy ? "Saving…" : "Approve"}</button>
   </>;
 
@@ -155,7 +161,12 @@ function RequestDetails({ req, onClose, onDone }: { req: AccessRequest; onClose:
       </dl>
       <h3 style={{ fontSize: "1rem", margin: "16px 0 6px" }}>Comments</h3>
       {req.message ? <p style={{ whiteSpace: "pre-wrap", margin: 0, overflowWrap: "anywhere" }}>{req.message}</p> : <p className="muted" style={{ margin: 0 }}>No comments.</p>}
-      {pending && !req.emailInUse ? (
+      {pending && rejecting ? (
+        <div style={{ marginTop: 16 }}>
+          <TextField label="Reason for rejection" required multiline rows={4} max={2000} value={reason} onChange={(v) => { setReason(v); if (reasonError) setReasonError(""); }}
+            error={reasonError} hint={`Sent to ${req.email} in the rejection e-mail.`} />
+        </div>
+      ) : pending && !req.emailInUse ? (
         <div style={{ marginTop: 16 }}>
           {customers && customers.length === 0 ? (
             <Alert tone="warning">There are no customers yet. Add the customer under <a href="/admin/customers">Customer portal</a> first, then approve this request.</Alert>

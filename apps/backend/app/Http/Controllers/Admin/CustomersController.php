@@ -262,6 +262,15 @@ class CustomersController extends Controller
             'loginUrl' => $origin.CustomerAuthController::path($lang, 'login'), 'actionUrl' => $origin.CustomerAuthController::path($lang, 'forgot')], 'user', $u->id, immediate: true);
     }
 
+    /** After an approved access request: the request was approved, and the button opens the set-password page for this address. */
+    private static function inviteApproved(User $u, string $orgName): void
+    {
+        $origin = config('fermeditech.web_origin');
+        Mail::queue($u->email, 'customer.access_approved', 'en', ['name' => $u->name, 'organization' => $orgName, 'email' => $u->email,
+            'loginUrl' => $origin.CustomerAuthController::path('en', 'login'),
+            'actionUrl' => $origin.CustomerAuthController::path('en', 'forgot').'?email='.rawurlencode($u->email)], 'user', $u->id, immediate: true);
+    }
+
     public function storeUser(Request $request, string $id): JsonResponse
     {
         $o = self::org($id);
@@ -349,6 +358,7 @@ class CustomersController extends Controller
             'message' => $r->message ?? '', 'locale' => $r->locale, 'status' => $r->status, 'createdAt' => Model::iso($r->created_at), 'handledAt' => Model::iso($r->handled_at),
             'handledBy' => $r->handled_by ? ($names[$r->handled_by] ?? null) : null, 'customer' => $r->organization_id ? ['id' => $r->organization_id, 'name' => $orgs[$r->organization_id] ?? ''] : null,
             'emailInUse' => $r->status === 'PENDING' && User::where('email', $r->email)->exists(),
+            'rejectionReason' => $r->rejection_reason ?? '',
         ])->values()->all();
         $counts = CustomerAccessRequest::query()->selectRaw('status, COUNT(*) AS n')->groupBy('status')->pluck('n', 'status')->map(fn ($n) => (int) $n);
 
@@ -385,22 +395,26 @@ class CustomersController extends Controller
 
             return $user;
         });
-        self::invite($user, $org->name);
+        self::inviteApproved($user, $org->name);
         Audit::log($request, 'customer.access_approve', 'customer_access_request', $r->id, ['email' => $r->email, 'organization' => $org->name]);
 
         return response()->json(['ok' => true, 'organizationId' => $org->id, 'userId' => $user->id]);
     }
 
-    /** Rejects a request; the person is e-mailed that it was rejected. */
+    /** Rejects a request with the admin's reason; the person is e-mailed that it was rejected, with that reason. */
     public function rejectAccess(Request $request, string $requestId): JsonResponse
     {
         $r = self::accessRequest($requestId);
         if ($r->status !== 'PENDING') {
             throw ApiError::conflict('This request has already been handled');
         }
-        $r->forceFill(['status' => 'REJECTED', 'handled_by' => Actor::id($request), 'handled_at' => now()])->save();
+        $reason = trim((string) $request->validate(['reason' => ['required', 'string', 'min:3', 'max:2000']], ['reason.*' => 'Write why the request is rejected (3 to 2000 characters)'])['reason']);
+        if (mb_strlen($reason) < 3) {
+            throw self::field('reason', 'Write why the request is rejected (3 to 2000 characters)');
+        }
+        $r->forceFill(['status' => 'REJECTED', 'rejection_reason' => $reason, 'handled_by' => Actor::id($request), 'handled_at' => now()])->save();
         $contact = (array) (Settings::get('business.contact') ?? []);
-        Mail::queue($r->email, 'customer.access_rejected', 'en', ['name' => $r->name, 'supportPhone' => (string) ($contact['customerServicePhone'] ?? '')], 'customer_access_request', $r->id, "customer.access_rejected:{$r->id}");
+        Mail::queue($r->email, 'customer.access_rejected', 'en', ['name' => $r->name, 'reason' => $reason, 'supportPhone' => (string) ($contact['customerServicePhone'] ?? '')], 'customer_access_request', $r->id, "customer.access_rejected:{$r->id}", immediate: true);
         Audit::log($request, 'customer.access_reject', 'customer_access_request', $r->id, ['email' => $r->email, 'organization' => $r->organization_name]);
 
         return response()->json(['ok' => true]);

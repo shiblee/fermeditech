@@ -266,18 +266,38 @@
       "action": "View the request"
     }
   },
+  "customer.access_approved": {
+    "variables": [
+      "name",
+      "organization",
+      "email",
+      "loginUrl",
+      "actionUrl"
+    ],
+    "nl": {
+      "subject": "Uw aanvraag voor het klantenportaal is goedgekeurd",
+      "body": "Beste {{name}},\n\nGoed nieuws: uw aanvraag voor toegang tot het klantenportaal van Fermeditech is goedgekeurd. U heeft nu een account bij {{organization}}.\n\nU logt in met dit e-mailadres: {{email}}\n\nMaak nu uw wachtwoord aan met de knop hieronder: u ontvangt een code van 6 cijfers per e-mail. Daarna logt u in via {{loginUrl}}",
+      "action": "Wachtwoord aanmaken"
+    },
+    "en": {
+      "subject": "Your request for the customer portal has been approved",
+      "body": "Dear {{name}},\n\nGood news: your request for access to the Fermeditech customer portal has been approved. You now have an account at {{organization}}.\n\nYou sign in with this e-mail address: {{email}}\n\nCreate your password now with the button below: you will receive a 6-digit code by e-mail. Then sign in at {{loginUrl}}",
+      "action": "Create your password"
+    }
+  },
   "customer.access_rejected": {
     "variables": [
       "name",
+      "reason",
       "supportPhone"
     ],
     "nl": {
       "subject": "Uw aanvraag voor het klantenportaal is afgewezen",
-      "body": "Beste {{name}},\n\nUw aanvraag voor toegang tot het klantenportaal van Fermeditech is helaas afgewezen.\n\nDenkt u dat dit niet klopt? Bel ons op {{supportPhone}}."
+      "body": "Beste {{name}},\n\nUw aanvraag voor toegang tot het klantenportaal van Fermeditech is helaas afgewezen.\n\nReden: {{reason}}\n\nVragen? Bel ons op {{supportPhone}}."
     },
     "en": {
       "subject": "Your request for the customer portal has been rejected",
-      "body": "Dear {{name}},\n\nUnfortunately, your request for access to the Fermeditech customer portal has been rejected.\n\nDo you think this is a mistake? Call us on {{supportPhone}}."
+      "body": "Dear {{name}},\n\nUnfortunately, your request for access to the Fermeditech customer portal has been rejected.\n\nReason: {{reason}}\n\nQuestions? Call us on {{supportPhone}}."
     }
   }
 }

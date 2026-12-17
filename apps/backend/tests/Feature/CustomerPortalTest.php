@@ -242,7 +242,10 @@ class CustomerPortalTest extends TestCase
         $u = User::where('email', 'anne@axion.test')->firstOrFail();
         $this->assertSame('CUSTOMER', $u->type);
         $this->assertNull(CustomerUser::find($u->id)->location_id);
-        $this->assertSame(1, EmailLog::where('recipient', 'anne@axion.test')->where('template_key', 'customer.invite')->count());
+        // The approval e-mail: its button opens the set-password page with the address filled in.
+        $approved = EmailLog::where('recipient', 'anne@axion.test')->where('template_key', 'customer.access_approved')->firstOrFail();
+        $this->assertStringEndsWith('/en/customer/forgot-password?email=anne%40axion.test', (string) ((array) $approved->payload)['actionUrl']);
+        $this->assertSame(0, EmailLog::where('recipient', 'anne@axion.test')->where('template_key', 'customer.invite')->count());
         // An address with an account cannot register again.
         $this->signOut();
         $this->requestAccess()->assertStatus(409)->assertJsonPath('error.code', 'EMAIL_REGISTERED');
@@ -257,8 +260,14 @@ class CustomerPortalTest extends TestCase
         $orgs = CustomerOrganization::count();
         $this->api('POST', "/api/admin/customer-access-requests/{$pending['jan@nieuw.test']['id']}/approve", ['organizationId' => $c['o']->id])->assertOk();
         $this->assertSame($orgs, CustomerOrganization::count());
-        $this->assertSame(1, EmailLog::where('recipient', 'jan@nieuw.test')->where('template_key', 'customer.invite')->count());
-        $this->api('POST', "/api/admin/customer-access-requests/{$pending['x@spam.test']['id']}/reject")->assertOk();
+        $this->assertSame(1, EmailLog::where('recipient', 'jan@nieuw.test')->where('template_key', 'customer.access_approved')->count());
+        // Rejecting needs a reason; it is stored, shown in the list and e-mailed.
+        $this->api('POST', "/api/admin/customer-access-requests/{$pending['x@spam.test']['id']}/reject")->assertStatus(400)->assertJsonPath('error.details.0.path', 'reason');
+        $this->api('POST', "/api/admin/customer-access-requests/{$pending['x@spam.test']['id']}/reject", ['reason' => '  '])->assertStatus(400);
+        $this->assertSame('PENDING', CustomerAccessRequest::find($pending['x@spam.test']['id'])->status);
+        $this->api('POST', "/api/admin/customer-access-requests/{$pending['x@spam.test']['id']}/reject", ['reason' => 'We could not confirm that you work for one of our customers.'])->assertOk();
+        $this->assertSame('We could not confirm that you work for one of our customers.', CustomerAccessRequest::find($pending['x@spam.test']['id'])->rejection_reason);
+        $this->assertSame('We could not confirm that you work for one of our customers.', (string) ((array) EmailLog::where('recipient', 'x@spam.test')->where('template_key', 'customer.access_rejected')->value('payload'))['reason']);
         $this->assertNull(User::where('email', 'x@spam.test')->first());
         $this->assertSame(1, EmailLog::where('recipient', 'x@spam.test')->where('template_key', 'customer.access_rejected')->count());
         $this->signOut();
