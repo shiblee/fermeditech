@@ -32,10 +32,11 @@ export default function JobsPage() {
       <div className="page-header">
         <div>
           <h1>{who ? `Jobs of ${who.name}` : "Jobs"}</h1>
-          <p className="muted" style={{ margin: 0 }}>
-            {who ? <>Repair jobs of this {who.kind === "person" ? "customer" : "organisation"}. <a href={who.kind === "person" ? `/admin/customer-accounts/${who.id}` : `/admin/customers/${who.id}`}>Customer details</a></>
-              : <>Repair jobs of all <a href="/admin/customers">customers</a>. The customer sees each job in the customer portal.</>}
-          </p>
+          {who ? (
+            <p className="muted" style={{ margin: 0 }}>
+              Repair jobs of this {who.kind === "person" ? "customer" : "organisation"}. <a href={who.kind === "person" ? `/admin/customer-accounts/${who.id}` : `/admin/customers/${who.id}`}>Customer details</a>
+            </p>
+          ) : null}
         </div>
         <a className="btn btn-primary" href={f.customer ? `/admin/jobs/new?customer=${f.customer}` : "/admin/jobs/new"}>New repair job</a>
       </div>
