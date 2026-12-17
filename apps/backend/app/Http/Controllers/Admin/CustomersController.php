@@ -375,8 +375,7 @@ class CustomersController extends Controller
 
     /**
      * Customers: one list of everyone the portal knows. A request that is new or rejected is listed as such; an
-     * approved request is the person's account (with the request date); organisations (imported from the old
-     * portal) are listed as well. ?q (name, e-mail, phone), ?status (PENDING, ACTIVE, BLOCKED, REJECTED), ?page.
+     * approved request is the person's account (with the request date). ?q (name, e-mail, phone), ?status (PENDING, ACTIVE, BLOCKED, REJECTED), ?page.
      */
     public function customerDirectory(Request $request): JsonResponse
     {
@@ -404,10 +403,6 @@ class CustomersController extends Controller
             $rows->push(['kind' => 'person', 'id' => $u->id, 'name' => $u->name, 'email' => $u->email, 'phone' => $u->phone ?? '', 'status' => $u->is_active ? 'ACTIVE' : 'BLOCKED',
                 'jobs' => (int) ($jobsByOwner[$u->id] ?? 0), 'since' => Model::iso($requestedAt[$u->id] ?? $u->created_at), 'request' => null]);
         }
-        foreach (CustomerOrganization::withCount('jobs')->get() as $o) {
-            $rows->push(['kind' => 'organization', 'id' => $o->id, 'name' => $o->name, 'email' => $o->email ?? '', 'phone' => $o->phone ?? '', 'status' => $o->is_active ? 'ACTIVE' : 'BLOCKED',
-                'jobs' => (int) $o->jobs_count, 'since' => Model::iso($o->created_at), 'request' => null]);
-        }
         $counts = $rows->countBy('status');
         $needle = mb_strtolower($p['q'] ?? '');
         $rows = $rows->filter(fn ($r) => (! $status || $r['status'] === $status)
@@ -417,14 +412,13 @@ class CustomersController extends Controller
         return response()->json(array_merge(Http::paged($rows->forPage($p['page'], $p['pageSize'])->values()->all(), $rows->count(), $p['page'], $p['pageSize']), ['counts' => $counts]));
     }
 
-    /** Customers a repair job can be added to: every personal account and every organisation, by name. */
+    /** Customers a repair job can be added to: every customer account, by name. */
     public function jobCustomers(): JsonResponse
     {
         $people = User::where('type', 'CUSTOMER')->whereNull('deleted_at')->whereNotIn('id', CustomerUser::select('user_id'))->orderBy('name')->get()
             ->map(fn (User $u) => ['kind' => 'person', 'id' => $u->id, 'name' => $u->name, 'email' => $u->email, 'active' => (bool) $u->is_active]);
-        $orgs = CustomerOrganization::orderBy('name')->get()->map(fn ($o) => ['kind' => 'organization', 'id' => $o->id, 'name' => $o->name, 'email' => $o->email ?? '', 'active' => (bool) $o->is_active]);
 
-        return response()->json(['items' => $people->concat($orgs)->sortBy(fn ($c) => mb_strtolower($c['name']))->values()->all()]);
+        return response()->json(['items' => $people->values()->all()]);
     }
 
     /**

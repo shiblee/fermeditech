@@ -2,7 +2,7 @@
 // Customers → one organisation (imported from the old portal): its details. Its repair jobs are under Jobs.
 import { use, useCallback, useEffect, useState } from "react";
 import { api, errorText } from "@/lib/admin-api";
-import { Alert, Checkbox, SkeletonRows, TextField, useConfirm, useToast } from "@/components/admin/ui";
+import { Alert, Checkbox, SkeletonRows, TextField, useToast } from "@/components/admin/ui";
 import { fieldErrorsOf, FilePicker, type FileRef } from "@/components/admin/CustomerPortalAdmin";
 
 interface Org { id: string; name: string; email: string; phone: string; notes: string; isActive: boolean; logo: FileRef | null; loanTerms: FileRef | null }
@@ -11,7 +11,6 @@ interface Data { organization: Org; locations: { id: string }[]; jobs: { id: str
 export default function CustomerAdminPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const toast = useToast();
-  const confirm = useConfirm();
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState("");
   const [org, setOrg] = useState<Org | null>(null);
@@ -33,12 +32,6 @@ export default function CustomerAdminPage({ params }: { params: Promise<{ id: st
   const saveOrg = () => run(() => api(`/admin/customers/${id}`, { method: "PUT", body: {
     name: org.name, email: org.email, phone: org.phone, notes: org.notes, isActive: org.isActive, logoFileId: org.logo?.id ?? null, loanTermsFileId: org.loanTerms?.id ?? null,
   } }), "Customer saved");
-  const deleteOrg = async () => {
-    if (await confirm({ title: `Delete ${o.name}?`, message: <>This deletes the customer with <strong>all</strong> its branches, accounts, repair jobs and files. This cannot be undone.</>, confirmLabel: "Delete everything", tone: "danger" })) {
-      setBusy(true);
-      try { await api(`/admin/customers/${id}`, { method: "DELETE" }); location.href = "/admin/customers"; } catch (e) { toast(errorText(e), true); setBusy(false); }
-    }
-  };
 
   return (
     <>
@@ -55,8 +48,8 @@ export default function CustomerAdminPage({ params }: { params: Promise<{ id: st
         </div>
       </div>
 
-      <div className="split">
-        <section className="card">
+      <div>
+        <section className="card" style={{ maxWidth: 820 }}>
           <h2 style={{ marginTop: 0 }}>Details</h2>
           <TextField label="Organisation name" value={org.name} onChange={(name) => setOrg({ ...org, name })} required max={200} error={errs.name} />
           <div className="grid grid-2">
@@ -69,11 +62,6 @@ export default function CustomerAdminPage({ params }: { params: Promise<{ id: st
           <Checkbox label="Active: the customer's accounts may sign in" checked={org.isActive} onChange={(isActive) => setOrg({ ...org, isActive })} />
           <button className="btn btn-primary" disabled={busy || !org.name.trim()} onClick={saveOrg}>{busy ? "Saving…" : "Save"}</button>
         </section>
-        <aside className="card">
-          <h2 style={{ marginTop: 0 }}>Delete customer</h2>
-          <p className="small">Deletes the customer with all branches, accounts, repair jobs and files.</p>
-          <button className="btn btn-danger" disabled={busy} onClick={deleteOrg}>Delete {o.name}</button>
-        </aside>
       </div>
     </>
   );

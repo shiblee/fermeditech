@@ -290,16 +290,15 @@ class CustomerPortalTest extends TestCase
 
         $d = $this->api('GET', '/api/admin/customer-directory')->assertOk();
         $byName = collect($d->json('items'))->keyBy('name');
-        $this->assertEqualsCanonicalizing(['Piet', 'Rik', 'Anne', 'Axion Continu'], $byName->keys()->all());
+        $this->assertEqualsCanonicalizing(['Piet', 'Rik', 'Anne'], $byName->keys()->all()); // organisations are not customers any more
         $this->assertSame('PENDING', $byName['Piet']['status']);
         $this->assertSame('PENDING', $d->json('items.0.status')); // new requests first
         $this->assertSame(['request', 'REJECTED'], [$byName['Rik']['kind'], $byName['Rik']['status']]);
         $this->assertSame(['person', 'ACTIVE', 1], [$byName['Anne']['kind'], $byName['Anne']['status'], $byName['Anne']['jobs']]); // the approved request is the account
         $this->assertSame(1, collect($d->json('items'))->where('email', 'anne@personal.test')->count());
-        $this->assertSame(['organization', 2], [$byName['Axion Continu']['kind'], $byName['Axion Continu']['jobs']]);
         $this->assertSame(1, $d->json('counts.PENDING'));
         $this->api('GET', '/api/admin/customer-directory?status=PENDING')->assertJsonCount(1, 'items')->assertJsonPath('items.0.request.email', 'piet@new.test');
-        $this->api('GET', '/api/admin/customer-directory?q=axion')->assertJsonCount(1, 'items');
+        $this->api('GET', '/api/admin/customer-directory?q=axion')->assertJsonCount(0, 'items');
 
         $j = $this->api('GET', '/api/admin/repair-jobs')->assertOk();
         $this->assertSame(3, $j->json('total'));
@@ -309,7 +308,7 @@ class CustomerPortalTest extends TestCase
         $this->api('GET', "/api/admin/repair-jobs?customer=organization:{$c['o']->id}")->assertJsonPath('total', 2)->assertJsonPath('customer.kind', 'organization');
         $this->api('GET', '/api/admin/repair-jobs?customer=person:'.Str::uuid())->assertNotFound();
         $names = collect($this->api('GET', '/api/admin/repair-job-customers')->assertOk()->json('items'))->pluck('name')->all();
-        $this->assertSame(['Anne', 'Axion Continu'], array_values(array_intersect($names, ['Anne', 'Axion Continu'])));
+        $this->assertSame(['Anne'], $names);
         $this->assertNotContains('Piet', $names);
     }
 

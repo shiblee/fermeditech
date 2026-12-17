@@ -45,7 +45,7 @@ export function CustomersDirectory() {
       <div className="page-header">
         <div>
           <h1>Customers</h1>
-          <p className="muted" style={{ margin: 0 }}>Requests from the website, approved customers and organisations. Repair jobs are added under <a href="/admin/jobs">Jobs</a>.</p>
+          <p className="muted" style={{ margin: 0 }}>Requests from the website and approved customers. Repair jobs are added under <a href="/admin/jobs">Jobs</a>.</p>
         </div>
         <a className="btn btn-primary" href="/admin/jobs/new">New repair job</a>
       </div>
