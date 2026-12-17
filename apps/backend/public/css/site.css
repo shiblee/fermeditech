@@ -743,6 +743,8 @@ body:has(main > .partners:last-child) .site-footer { margin-top: 0; }
 @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.4s; } }
 
 .auth-aside { display: grid; gap: var(--space-5); padding-top: calc(var(--space-3) + 1.5rem); }
+/* The side column stays in view while the form scrolls, when the window is tall enough to show all of it. */
+@media (min-width: 901px) and (min-height: 720px) { .auth-aside { position: sticky; top: calc(var(--header-h) + var(--space-4)); } }
 .auth-benefits { padding: clamp(var(--space-5), 3vw, var(--space-6)); border-radius: var(--radius-lg); background: var(--color-navy); color: #fff; }
 .auth-benefits h2 { color: #fff; font-size: 1.375rem; margin-bottom: var(--space-5); }
 .auth-benefits ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-4); }
