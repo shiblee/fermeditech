@@ -329,7 +329,7 @@ class CustomersController extends Controller
 
     /* ───── access requests from the website ───── */
 
-    /** Requests for portal access, newest first: ?status=PENDING|APPROVED|REJECTED, ?q (organisation, name, e-mail), ?page. */
+    /** Requests for portal access, newest first: ?status=PENDING|APPROVED|REJECTED, ?q (name, e-mail, phone, organisation), ?page. */
     public function accessRequests(Request $request): JsonResponse
     {
         $p = Http::pagination($request);
@@ -338,7 +338,7 @@ class CustomersController extends Controller
             ->when($status, fn ($q) => $q->where('status', $status))
             ->when($p['q'], fn ($q) => $q->where(function ($w) use ($p) {
                 $s = "%{$p['q']}%";
-                $w->where('organization_name', 'like', $s)->orWhere('branch', 'like', $s)->orWhere('name', 'like', $s)->orWhere('email', 'like', $s);
+                $w->where('organization_name', 'like', $s)->orWhere('branch', 'like', $s)->orWhere('name', 'like', $s)->orWhere('email', 'like', $s)->orWhere('phone', 'like', $s);
             }));
         $total = (clone $query)->count();
         $rows = $query->orderByRaw("status = 'PENDING' DESC")->orderByDesc('created_at')->forPage($p['page'], $p['pageSize'])->get();

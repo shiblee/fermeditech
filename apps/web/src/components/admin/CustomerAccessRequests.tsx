@@ -42,7 +42,7 @@ export function AccessRequests() {
       </div>
       {error ? <Alert tone="danger">{error}</Alert> : null}
       <div className="inquiry-toolbar toolbar-search-first">
-        <input type="search" aria-label="Search requests" placeholder="Name or e-mail…" value={f.q} onChange={(e) => setFilter({ q: e.target.value })} />
+        <input type="search" aria-label="Search requests" placeholder="Name, e-mail or phone…" value={f.q} onChange={(e) => setFilter({ q: e.target.value })} />
         <Select keepOrder aria-label="Filter by status" value={f.status} onChange={(e) => setFilter({ status: e.target.value })}>
           <option value="">All statuses{data ? ` (${all})` : ""}</option>
           {Object.entries(STATUS).map(([k, s]) => <option key={k} value={k}>{s.label}{data ? ` (${data.counts[k] ?? 0})` : ""}</option>)}
@@ -54,14 +54,32 @@ export function AccessRequests() {
         <>
           <div className="table-wrap">
             <table className="data">
-              <thead><tr><th>Person</th><th>Customer</th><th>Status</th><th>Received</th><th><span className="visually-hidden">Actions</span></th></tr></thead>
+              <thead><tr><th>Name</th><th>E-mail</th><th>Phone</th><th>Comments</th><th>Status</th><th>Received</th><th><span className="visually-hidden">Actions</span></th></tr></thead>
               <tbody>
                 {data.items.map((r) => (
                   <tr key={r.id} style={r.status === "PENDING" ? { boxShadow: "inset 3px 0 0 var(--color-warning)" } : undefined}>
-                    <td><strong>{r.name}</strong><div className="small muted">{r.email}</div></td>
-                    <td className="small">{r.customer ? r.customer.name : r.organization ? <span className="muted">{r.organization}</span> : <span className="muted">—</span>}</td>
-                    <td><StatusBadge status={r.status} /></td>
-                    <td className="small muted">{fmtDate(r.createdAt)}</td>
+                    <td>
+                      <strong>{r.name}</strong>
+                      {r.organization ? <div className="small muted">{r.organization}{r.branch ? ` · ${r.branch}` : ""}</div> : null}
+                    </td>
+                    <td className="small">
+                      <a href={`mailto:${r.email}`} style={{ whiteSpace: "nowrap" }}>{r.email}</a>
+                      {r.emailInUse ? <div className="small" style={{ color: "var(--color-warning-text)" }}>Already has an account</div> : null}
+                    </td>
+                    <td className="small" style={{ whiteSpace: "nowrap" }}>{r.phone ? <a href={`tel:${r.phone.replace(/\s/g, "")}`}>{r.phone}</a> : <span className="muted">—</span>}</td>
+                    <td className="small" style={{ maxWidth: 260 }}>
+                      {r.message ? <span title={r.message} style={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", overflowWrap: "anywhere" }}>{r.message}</span> : <span className="muted">—</span>}
+                    </td>
+                    <td>
+                      <StatusBadge status={r.status} />
+                      {r.status !== "PENDING" ? (
+                        <div className="small muted" style={{ marginTop: 4 }}>
+                          {r.customer && r.status === "APPROVED" ? <>{r.customer.name}<br /></> : null}
+                          {fmtDate(r.handledAt)}{r.handledBy ? ` · ${r.handledBy}` : ""}
+                        </div>
+                      ) : null}
+                    </td>
+                    <td className="small muted" style={{ whiteSpace: "nowrap" }}>{fmtDate(r.createdAt)}</td>
                     <td><button className="btn btn-secondary btn-sm" onClick={() => setOpen(r)} aria-label={`View details of the request from ${r.name}`}>View details</button></td>
                   </tr>
                 ))}
@@ -144,11 +162,12 @@ function RequestDetails({ req, onClose, onDone }: { req: AccessRequest; onClose:
         <div style={{ marginTop: 16 }}>
           {customers && customers.length === 0 ? (
             <Alert tone="warning">There are no customers yet. Add the customer under <a href="/admin/customers">Customer portal</a> first, then approve this request.</Alert>
-          ) : (
+          ) : customers && customers.length > 1 ? (
+            // Only asked when there is more than one customer; a single customer is chosen automatically.
             <SelectField label="Customer *" keepOrder value={orgId} onChange={setOrgId} disabled={!customers || busy}
               options={[{ value: "", label: customers ? "Choose the customer…" : "Loading…" }, ...(customers ?? []).map((c) => ({ value: c.id, label: c.name }))]}
               hint="The person gets access to all branches of this customer." />
-          )}
+          ) : null}
         </div>
       ) : null}
     </Dialog>
