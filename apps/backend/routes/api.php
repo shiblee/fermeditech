@@ -213,14 +213,12 @@ Route::prefix('admin')->middleware('admin')->group(function () {
         Route::get('/customer-access-requests', 'accessRequests');
         Route::post('/customer-access-requests/{requestId}/approve', 'approveAccess');
         Route::post('/customer-access-requests/{requestId}/reject', 'rejectAccess');
-        Route::delete('/customer-access-requests/{requestId}', 'destroyAccess');
         Route::put('/customer-locations/{locationId}', 'updateLocation');
         Route::delete('/customer-locations/{locationId}', 'destroyLocation');
         Route::put('/customer-users/{userId}', 'updateUser');
         Route::delete('/customer-users/{userId}', 'destroyUser');
         Route::get('/customer-jobs/{jobId}', 'showJob');
         Route::put('/customer-jobs/{jobId}', 'updateJob');
-        Route::delete('/customer-jobs/{jobId}', 'destroyJob');
     });
     Route::controller(\App\Http\Controllers\Admin\HolidayController::class)->group(function () {
         Route::get('/holiday', 'index')->middleware('permission:holiday.view');

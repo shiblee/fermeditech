@@ -267,5 +267,20 @@
       "body": "{{name}} ({{email}}) of {{organization}} requests access to the customer portal.\n\nApprove or reject the request in the admin panel under Customer portal.",
       "action": "View the request"
     }
+  },
+  "customer.access_rejected": {
+    "variables": [
+      "name",
+      "organization",
+      "supportPhone"
+    ],
+    "nl": {
+      "subject": "Uw aanvraag voor het klantenportaal is afgewezen",
+      "body": "Beste {{name}},\n\nUw aanvraag voor toegang tot het klantenportaal van Fermeditech voor {{organization}} is helaas afgewezen.\n\nDenkt u dat dit niet klopt? Bel ons op {{supportPhone}}."
+    },
+    "en": {
+      "subject": "Your request for the customer portal has been rejected",
+      "body": "Dear {{name}},\n\nUnfortunately, your request for access to the Fermeditech customer portal for {{organization}} has been rejected.\n\nDo you think this is a mistake? Call us on {{supportPhone}}."
+    }
   }
 }

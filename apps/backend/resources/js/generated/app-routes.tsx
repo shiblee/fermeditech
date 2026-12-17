@@ -10,6 +10,7 @@ export const routes: { pattern: string; panel: boolean; page: ComponentType<{ pa
   { pattern: "/admin/categories", panel: true, page: lazy(() => import("@/app/admin/(panel)/categories/page")) },
   { pattern: "/admin/certificates", panel: true, page: lazy(() => import("@/app/admin/(panel)/certificates/page")) },
   { pattern: "/admin/confirm-email", panel: false, page: lazy(() => import("@/app/admin/confirm-email/page")) },
+  { pattern: "/admin/customer-requests", panel: true, page: lazy(() => import("@/app/admin/(panel)/customer-requests/page")) },
   { pattern: "/admin/customers", panel: true, page: lazy(() => import("@/app/admin/(panel)/customers/page")) },
   { pattern: "/admin/documents", panel: true, page: lazy(() => import("@/app/admin/(panel)/documents/page")) },
   { pattern: "/admin/email-logs", panel: true, page: lazy(() => import("@/app/admin/(panel)/email-logs/page")) },

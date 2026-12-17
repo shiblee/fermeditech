@@ -156,14 +156,13 @@ export default function CustomerAdminPage({ params }: { params: Promise<{ id: st
           {!data.users.length ? <Empty icon="user" title="No accounts yet">Add the people who may sign in to the customer portal for {o.name}.</Empty> : (
             <div className="table-wrap">
               <table className="data">
-                <thead><tr><th>Name</th><th>E-mail</th><th>Sees</th><th>Language</th><th>Sign-in</th><th /></tr></thead>
+                <thead><tr><th>Name</th><th>E-mail</th><th>Sees</th><th>Sign-in</th><th /></tr></thead>
                 <tbody>
                   {data.users.map((a) => (
                     <tr key={a.id}>
                       <td><strong>{a.name}</strong></td>
                       <td>{a.email}</td>
                       <td>{a.location ? `Only ${a.location.name}` : "All branches"}</td>
-                      <td>{a.locale.toUpperCase()}</td>
                       <td className="small">{!a.canSignIn ? <span className="badge badge-warning">Blocked</span> : a.lastLoginAt ? `Last sign-in ${fmtDate(a.lastLoginAt)}` : <span className="muted">Never signed in</span>}</td>
                       <td className="btn-row">
                         <button className="btn btn-secondary btn-sm" onClick={() => { setErrs({}); setShowPw(false); setAcc({ id: a.id, name: a.name, email: a.email, locale: a.locale, locationId: a.location?.id ?? "", password: "", canSignIn: a.canSignIn, sendInvite: false }); }}>Edit</button>
@@ -233,7 +232,6 @@ export default function CustomerAdminPage({ params }: { params: Promise<{ id: st
               <TextField label="E-mail address (sign-in)" type="email" value={acc.email} onChange={(email) => setAcc({ ...acc, email })} required error={errs.email} />
               <SelectField label="Sees" keepOrder value={acc.locationId} onChange={(locationId) => setAcc({ ...acc, locationId })}
                 options={[{ value: "", label: "All branches" }, ...data.locations.map((l) => ({ value: l.id, label: `Only ${l.name}` }))]} />
-              <SelectField label="Language of e-mails" keepOrder value={acc.locale} onChange={(locale) => setAcc({ ...acc, locale })} options={[{ value: "nl", label: "Dutch" }, { value: "en", label: "English" }]} />
             </div>
             {errs.locationId ? <p className="small" style={{ color: "var(--color-danger)" }}>{errs.locationId}</p> : null}
             <div className="field" style={{ marginBottom: 4 }}>

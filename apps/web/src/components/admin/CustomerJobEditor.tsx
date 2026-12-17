@@ -3,7 +3,7 @@
 // the repaired devices (with photo and work performed) and loan equipment. Used for new and existing jobs.
 import { useEffect, useState } from "react";
 import { api, errorText } from "@/lib/admin-api";
-import { Alert, Checkbox, SelectField, SkeletonRows, TextField, useConfirm, useToast } from "./ui";
+import { Alert, Checkbox, SelectField, SkeletonRows, TextField, useToast } from "./ui";
 import { fieldErrorsOf, FilePicker, INVOICE_STATUSES, JOB_STATUSES, type FileRef } from "./CustomerPortalAdmin";
 
 interface Loc { id: string; name: string; contactName: string; phone: string }
@@ -20,7 +20,6 @@ const EMPTY_LOAN: Loan = { brand: "", model: "", serialNumber: "", deliveredOn: 
 
 export function CustomerJobEditor({ customerId, jobId }: { customerId: string; jobId?: string }) {
   const toast = useToast();
-  const confirm = useConfirm();
   const [customer, setCustomer] = useState<{ name: string; locations: Loc[] } | null>(null);
   const [f, setF] = useState<Form | null>(null);
   const [errs, setErrs] = useState<Record<string, string>>({});
@@ -78,11 +77,6 @@ export function CustomerJobEditor({ customerId, jobId }: { customerId: string; j
       setBusy(false);
     }
   };
-  const remove = async () => {
-    if (!jobId || !(await confirm({ title: "Delete this repair job?", message: "The job with its devices and loan equipment is removed from the customer portal.", confirmLabel: "Delete", tone: "danger" }))) return;
-    setBusy(true);
-    try { await api(`/admin/customer-jobs/${jobId}`, { method: "DELETE" }); location.href = back; } catch (e) { toast(errorText(e), true); setBusy(false); }
-  };
 
   return (
     <>
@@ -90,7 +84,6 @@ export function CustomerJobEditor({ customerId, jobId }: { customerId: string; j
       <div className="page-header">
         <div><h1>{jobId ? "Edit repair job" : "New repair job"}</h1><p className="muted" style={{ margin: 0 }}>{customer.name}</p></div>
         <div className="btn-row">
-          {jobId ? <button className="btn btn-ghost" disabled={busy} onClick={remove}>Delete</button> : null}
           <button className="btn btn-primary" disabled={busy || !f.locationId} onClick={save}>{busy ? "Saving…" : "Save"}</button>
         </div>
       </div>

@@ -144,6 +144,7 @@ class CustomerPortalTest extends TestCase
         $this->api('PUT', "/api/admin/customer-jobs/{$job}", ['locationId' => $loc, 'orderNumber' => '5487236', 'status' => 'DELIVERED', 'invoiceStatus' => 'PAID', 'workOrderFileId' => $file['id'],
             'items' => [['brand' => 'Visionaire', 'model' => '5']], 'notify' => true])->assertOk()->assertJsonPath('notified', 1);
         $this->api('DELETE', "/api/admin/customer-locations/{$loc}")->assertStatus(409);
+        $this->api('DELETE', "/api/admin/customer-jobs/{$job}")->assertNotFound(); // repair jobs cannot be deleted
         $this->api('GET', "/api/admin/customers/{$id}")->assertOk()->assertJsonPath('users.0.email', 'anne@axion.test')->assertJsonPath('jobs.0.itemCount', 1);
 
         // The customer sees the job and can download its work order; a file of another customer stays hidden.
@@ -172,6 +173,7 @@ class CustomerPortalTest extends TestCase
         $this->assertSame(0, AuthToken::where('user_id', $u->id)->count());
 
         $this->api('POST', '/api/auth/customer/password/forgot', ['email' => $u->email, 'locale' => 'nl'])->assertOk();
+        $this->assertSame('en', EmailLog::where('template_key', 'customer.password_code')->latest('created_at')->value('locale'));
         $log = EmailLog::where('recipient', $u->email)->firstOrFail();
         $this->assertSame('customer.password_code', $log->template_key);
         $code = (string) ((array) $log->payload)['code'];
@@ -213,9 +215,10 @@ class CustomerPortalTest extends TestCase
         $this->assertSame(0, CustomerAccessRequest::count());
 
         $this->requestAccess()->assertCreated();
-        $this->requestAccess(['message' => 'Nogmaals'])->assertCreated(); // the open request is updated, not duplicated
+        // One request per e-mail address (any capitals); the first one stays as it was.
+        $this->requestAccess(['message' => 'Nogmaals', 'email' => 'ANNE@axion.test'])->assertStatus(409)->assertJsonPath('error.code', 'REQUEST_EXISTS')->assertJsonPath('error.details.0.path', 'email');
         $this->assertSame(1, CustomerAccessRequest::count());
-        $this->assertSame('Nogmaals', CustomerAccessRequest::first()->message);
+        $this->assertSame('Graag toegang', CustomerAccessRequest::first()->message);
         $this->assertSame(1, EmailLog::where('recipient', 'anne@axion.test')->where('template_key', 'customer.access_received')->count());
         $this->requestAccess(['email' => 'nope'])->assertStatus(400);
 
@@ -225,29 +228,44 @@ class CustomerPortalTest extends TestCase
         $c = $this->customer();
         $this->signIn($this->makeUser())->assertOk();
         $list = $this->api('GET', '/api/admin/customer-access-requests')->assertOk();
-        $list->assertJsonPath('pending.0.email', 'anne@axion.test')->assertJsonPath('pending.0.match', $c['o']->id);
-        $id = $list->json('pending.0.id');
-        $this->api('POST', "/api/admin/customer-access-requests/{$id}/approve", [])->assertStatus(400);
-        $this->api('POST', "/api/admin/customer-access-requests/{$id}/approve", ['organizationId' => $c['o']->id, 'locationId' => $c['b']->id])->assertOk();
-        $this->api('POST', "/api/admin/customer-access-requests/{$id}/approve", ['organizationId' => $c['o']->id])->assertStatus(409);
+        $list->assertJsonPath('items.0.email', 'anne@axion.test')->assertJsonPath('items.0.match', $c['o']->id)->assertJsonPath('counts.PENDING', 1);
+        $id = $list->json('items.0.id');
+        // One step: the existing customer with the requested name, all branches, invitation e-mailed.
+        $this->api('POST', "/api/admin/customer-access-requests/{$id}/approve")->assertOk()->assertJsonPath('organizationId', $c['o']->id)->assertJsonPath('newOrganization', false);
+        $this->api('POST', "/api/admin/customer-access-requests/{$id}/approve")->assertStatus(409);
         $u = User::where('email', 'anne@axion.test')->firstOrFail();
         $this->assertSame('CUSTOMER', $u->type);
-        $this->assertSame($c['b']->id, CustomerUser::find($u->id)->location_id);
+        $this->assertNull(CustomerUser::find($u->id)->location_id);
         $this->assertSame(1, EmailLog::where('recipient', 'anne@axion.test')->where('template_key', 'customer.invite')->count());
+        // An address with an account cannot register again.
+        $this->signOut();
+        $this->requestAccess(['organization' => 'Ander BV'])->assertStatus(409)->assertJsonPath('error.code', 'EMAIL_REGISTERED');
+        $this->signIn($this->makeUser())->assertOk();
 
         // A request for a new organisation; another one is rejected.
         $this->signOut();
         $this->requestAccess(['organization' => 'Zorg Nieuw', 'email' => 'jan@nieuw.test'])->assertCreated();
         $this->requestAccess(['organization' => 'Spam BV', 'email' => 'x@spam.test'])->assertCreated();
         $this->signIn($this->makeUser())->assertOk();
-        $pending = collect($this->api('GET', '/api/admin/customer-access-requests')->json('pending'))->keyBy('email');
-        $this->api('POST', "/api/admin/customer-access-requests/{$pending['jan@nieuw.test']['id']}/approve", ['newOrganization' => true, 'sendInvite' => false])->assertOk();
+        $pending = collect($this->api('GET', '/api/admin/customer-access-requests?status=PENDING')->json('items'))->keyBy('email');
+        $this->api('POST', "/api/admin/customer-access-requests/{$pending['jan@nieuw.test']['id']}/approve")->assertOk()->assertJsonPath('newOrganization', true);
         $this->assertTrue(CustomerOrganization::where('name', 'Zorg Nieuw')->exists());
+        $this->assertSame(1, EmailLog::where('recipient', 'jan@nieuw.test')->where('template_key', 'customer.invite')->count());
         $this->api('POST', "/api/admin/customer-access-requests/{$pending['x@spam.test']['id']}/reject")->assertOk();
         $this->assertNull(User::where('email', 'x@spam.test')->first());
-        $this->api('GET', '/api/admin/customer-access-requests')->assertJsonPath('pending', [])->assertJsonCount(3, 'handled');
-        $this->api('DELETE', "/api/admin/customer-access-requests/{$pending['x@spam.test']['id']}")->assertOk();
-        $this->assertSame(2, CustomerAccessRequest::count());
+        $this->assertSame(1, EmailLog::where('recipient', 'x@spam.test')->where('template_key', 'customer.access_rejected')->count());
+        $this->signOut();
+        $this->requestAccess(['organization' => 'Spam BV', 'email' => 'x@spam.test'])->assertStatus(409)->assertJsonPath('error.code', 'REQUEST_EXISTS');
+        $this->signIn($this->makeUser())->assertOk();
+        $this->api('GET', '/api/admin/customer-access-requests?status=PENDING')->assertJsonPath('items', [])->assertJsonPath('total', 0);
+        $this->api('GET', '/api/admin/customer-access-requests')->assertJsonPath('total', 3)->assertJsonPath('counts.APPROVED', 2)->assertJsonPath('counts.REJECTED', 1);
+        $this->api('GET', '/api/admin/customer-access-requests?q=nieuw')->assertJsonPath('total', 1)->assertJsonPath('items.0.email', 'jan@nieuw.test');
+        // Requests are never deleted: handled ones stay on record.
+        $this->api('DELETE', "/api/admin/customer-access-requests/{$pending['x@spam.test']['id']}")->assertNotFound();
+        $this->assertSame(3, CustomerAccessRequest::count());
+        // Customer-portal e-mails are always English, even for a Dutch request.
+        $this->assertGreaterThan(0, EmailLog::where('template_key', 'like', 'customer.%')->count());
+        $this->assertSame(0, EmailLog::where('template_key', 'like', 'customer.%')->where('locale', '!=', 'en')->count());
     }
 
     public function test_too_many_form_requests_get_the_rate_limit_message(): void

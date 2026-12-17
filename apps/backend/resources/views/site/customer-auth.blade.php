@@ -14,6 +14,6 @@
 @endsection
 @once
 @push('scripts')
-<script type="module" src="{{ asset('build/islands.js') }}"></script>
+<script type="module" src="{{ asset('build/islands.js') }}?v={{ @filemtime(public_path('build/islands.js')) }}"></script>
 @endpush
 @endonce
