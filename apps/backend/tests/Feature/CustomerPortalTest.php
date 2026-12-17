@@ -10,6 +10,7 @@ use App\Models\CustomerRepairJob;
 use App\Models\CustomerUser;
 use App\Models\EmailLog;
 use App\Models\Manufacturer;
+use App\Models\Setting;
 use App\Models\User;
 use App\Support\Password;
 use Illuminate\Http\UploadedFile;
@@ -92,6 +93,25 @@ class CustomerPortalTest extends TestCase
         $this->api('GET', "/api/customer/locations/{$other['a']->id}")->assertStatus(404);
         $this->assertCount(2, $this->api('GET', '/api/customer/locations')->assertOk()->json('items'));
         $this->assertCount(2, $this->api('GET', "/api/customer/locations/{$c['a']->id}")->assertOk()->json('repairs'));
+    }
+
+    public function test_customer_changes_the_status_of_its_own_repair_and_staff_is_emailed(): void
+    {
+        Setting::updateOrCreate(['key' => 'business.contact'], ['group' => 'business', 'value' => ['customerServiceEmail' => 'service@fermeditech.test']]);
+        $c = $this->customer();
+        $other = $this->customer('Andere Zorg');
+        $this->signIn($this->customerUser($c['o']), area: 'customer')->assertOk();
+
+        $this->api('PUT', "/api/customer/jobs/{$c['ja']->id}/status", ['status' => 'DELIVERED'])->assertOk()->assertJsonPath('status', 'DELIVERED');
+        $this->assertSame('DELIVERED', $c['ja']->fresh()->status);
+        $this->api('GET', "/api/customer/jobs/{$c['ja']->id}")->assertJsonPath('status', 'DELIVERED');
+        $this->assertSame(1, EmailLog::where('recipient', 'service@fermeditech.test')->where('template_key', 'customer.job_status_by_customer')->count());
+        // The same status again changes nothing and sends nothing.
+        $this->api('PUT', "/api/customer/jobs/{$c['ja']->id}/status", ['status' => 'DELIVERED'])->assertOk();
+        $this->assertSame(1, EmailLog::where('template_key', 'customer.job_status_by_customer')->count());
+        $this->api('PUT', "/api/customer/jobs/{$c['ja']->id}/status", ['status' => 'LOST'])->assertStatus(400);
+        $this->api('PUT', "/api/customer/jobs/{$other['ja']->id}/status", ['status' => 'DELIVERED'])->assertNotFound();
+        $this->assertNotSame('DELIVERED', $other['ja']->fresh()->status);
     }
 
     public function test_an_account_limited_to_one_branch_sees_only_that_branch(): void

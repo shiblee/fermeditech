@@ -316,5 +316,26 @@
       "subject": "Your request for the customer portal has been rejected",
       "body": "Dear {{name}},\n\nUnfortunately, your request for access to the Fermeditech customer portal has been rejected.\n\nReason: {{reason}}\n\nQuestions? Call us on {{supportPhone}}."
     }
+  },
+  "customer.job_status_by_customer": {
+    "variables": [
+      "name",
+      "email",
+      "orderNumber",
+      "location",
+      "from",
+      "to",
+      "actionUrl"
+    ],
+    "nl": {
+      "subject": "Klant wijzigde de status van order #{{orderNumber}}: {{to}}",
+      "body": "{{name}} ({{email}}) heeft in het klantenportaal de status van reparatie order #{{orderNumber}} gewijzigd.\n\nVestiging: {{location}}\nVan: {{from}}\nNaar: {{to}}",
+      "action": "Reparatie bekijken"
+    },
+    "en": {
+      "subject": "Customer changed the status of order #{{orderNumber}}: {{to}}",
+      "body": "{{name}} ({{email}}) changed the status of repair order #{{orderNumber}} in the customer portal.\n\nBranch: {{location}}\nFrom: {{from}}\nTo: {{to}}",
+      "action": "View the repair"
+    }
   }
 }

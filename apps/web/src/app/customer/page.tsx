@@ -69,15 +69,15 @@ function Home({ me, t }: Portal) {
             <h2 style={{ marginTop: 0, fontSize: "1.125rem" }}>{t("jobs")}</h2>
             {!data.jobs.length ? <Empty icon="wrench" title={t("noJobs")}>{t("noJobsText")}</Empty> : (
               <>
-                <div className="btn-row" style={{ flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
-                  <input type="search" aria-label={t("search")} placeholder={t("searchPlaceholder")} value={q} onChange={(e) => setQ(e.target.value)} style={{ flex: "1 1 240px", minHeight: 40 }} />
+                <div className="btn-row" style={{ flexWrap: "wrap", alignItems: "stretch", gap: 8, marginBottom: 12 }}>
+                  <input type="search" aria-label={t("search")} placeholder={t("searchPlaceholder")} value={q} onChange={(e) => setQ(e.target.value)} style={{ flex: "1 1 260px", width: "auto", minWidth: 0 }} />
                   {branches.length > 1 ? (
-                    <Select keepOrder aria-label={t("branch")} value={branch} onChange={(e) => setBranch(e.target.value)}>
+                    <Select keepOrder style={{ flex: "0 1 220px", width: "auto", minWidth: 160 }} aria-label={t("branch")} value={branch} onChange={(e) => setBranch(e.target.value)}>
                       <option value="">{t("allBranches")}</option>
                       {branches.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
                     </Select>
                   ) : null}
-                  <Select keepOrder aria-label={t("invoice")} value={invoice} onChange={(e) => setInvoice(e.target.value)}>
+                  <Select keepOrder style={{ flex: "0 1 220px", width: "auto", minWidth: 160 }} aria-label={t("invoice")} value={invoice} onChange={(e) => setInvoice(e.target.value)}>
                     <option value="">{t("allInvoices")}</option>
                     {(["OPEN", "PAID", "NONE"] as const).map((s) => <option key={s} value={s}>{t(`invoice.${s}`)}</option>)}
                   </Select>

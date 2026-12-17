@@ -52,6 +52,7 @@ Route::prefix('customer')->middleware('customer')->controller(\App\Http\Controll
     Route::get('/me', 'me');
     Route::get('/dashboard', 'dashboard');
     Route::get('/jobs/{id}', 'job');
+    Route::put('/jobs/{id}/status', 'updateJobStatus')->middleware('throttle:requests');
     Route::get('/locations', 'locations');
     Route::get('/locations/{id}', 'location');
     Route::get('/contact', 'contact');

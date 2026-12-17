@@ -8,8 +8,11 @@ use App\Models\CustomerFile;
 use App\Models\CustomerLocation;
 use App\Models\CustomerRepairItem;
 use App\Models\CustomerUser;
+use App\Http\Controllers\Admin\CustomersController;
 use App\Services\CustomerPortal;
+use App\Services\Mail;
 use App\Services\Settings;
+use App\Support\Audit;
 use App\Support\AuthContext;
 use App\Support\Http;
 use Illuminate\Http\JsonResponse;
@@ -65,6 +68,37 @@ class CustomerAreaController extends Controller
         $j = CustomerPortal::jobsQuery(self::m($request))->with(['location', 'items', 'loans', 'organization'])->find($id) ?? throw ApiError::notFound('Repair');
 
         return response()->json(CustomerPortal::jobDetail($j, self::FILES));
+    }
+
+    /**
+     * The customer sets the status of one of their repair jobs (any of the four). Fermeditech's customer service
+     * address is e-mailed about the change, and it is written to the audit log.
+     */
+    public function updateJobStatus(Request $request, string $id): JsonResponse
+    {
+        Http::uuid($id);
+        $status = (string) $request->input('status', '');
+        if (! in_array($status, CustomersController::STATUSES, true)) {
+            throw ApiError::badRequest('Choose a status', [['path' => 'status', 'message' => 'Choose a status']]);
+        }
+        $j = CustomerPortal::jobsQuery(self::m($request))->with('location')->find($id) ?? throw ApiError::notFound('Repair');
+        $from = $j->status;
+        if ($from !== $status) {
+            $j->update(['status' => $status]);
+            Audit::log($request, 'customer.job_status_by_customer', 'customer_repair_job', $j->id, ['from' => $from, 'to' => $status]);
+            $staff = (string) (((array) (Settings::get('business.contact') ?? []))['customerServiceEmail'] ?? '');
+            if ($staff !== '') {
+                $labels = ['PLANNED' => 'Planned', 'PICKED_UP' => 'Picked up', 'IN_REPAIR' => 'In repair', 'DELIVERED' => 'Delivered'];
+                $user = AuthContext::of($request)->user;
+                $back = $j->owner_user_id ? "/admin/customer-accounts/{$j->owner_user_id}/jobs/{$j->id}" : "/admin/customers/{$j->organization_id}/jobs/{$j->id}";
+                Mail::queue($staff, 'customer.job_status_by_customer', 'en', [
+                    'name' => $user->name, 'email' => $user->email, 'orderNumber' => $j->order_number ?: '-', 'location' => $j->location?->name ?? '-',
+                    'from' => $labels[$from] ?? $from, 'to' => $labels[$status], 'actionUrl' => config('fermeditech.web_origin').$back,
+                ], 'customer_repair_job', $j->id, immediate: true);
+            }
+        }
+
+        return response()->json(['ok' => true, 'status' => $j->status]);
     }
 
     public function locations(Request $request): JsonResponse

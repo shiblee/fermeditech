@@ -7,6 +7,8 @@ import { fmtDay, INVOICE_TONE, STATUS_TONE } from "@/lib/customer-portal";
 import { Alert, Empty, SkeletonRows, Tabs } from "@/components/admin/ui";
 import { CustomerShell, FileButton, type FileRef, type Portal } from "@/components/customer/CustomerShell";
 
+const STATUSES = ["PLANNED", "PICKED_UP", "IN_REPAIR", "DELIVERED"] as const;
+
 export interface Location { id: string; name: string; address: string; postcode: string; city: string; contactName: string; phone: string; email: string; facilityManager: string }
 interface Job {
   id: string; orderNumber: string; status: string; invoiceStatus: string; pickupDate: string | null; deliveryDate: string | null;
@@ -18,6 +20,8 @@ interface Job {
 
 function Detail({ id, t }: Portal & { id: string }) {
   const [job, setJob] = useState<Job | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [note, setNote] = useState("");
   const [error, setError] = useState("");
   const [tab, setTab] = useState("repairs");
   useEffect(() => {
@@ -27,6 +31,16 @@ function Detail({ id, t }: Portal & { id: string }) {
   if (error) return <><p><a href="/customer">← {t("back")}</a></p><Alert tone="danger">{error}</Alert></>;
   if (!job) return <SkeletonRows rows={8} />;
   const l = job.location;
+  const changeStatus = async (status: string) => {
+    const before = job.status;
+    setJob({ ...job, status }); setSaving(true); setNote("");
+    try {
+      await api(`/customer/jobs/${job.id}/status`, { method: "PUT", body: { status } });
+      setNote(t("statusSaved"));
+    } catch (e) {
+      setJob({ ...job, status: before }); setNote(errorText(e));
+    } finally { setSaving(false); }
+  };
   const fact = (label: string, value: React.ReactNode) => <div><dt>{label}</dt><dd>{value || "—"}</dd></div>;
 
   return (
@@ -38,11 +52,16 @@ function Detail({ id, t }: Portal & { id: string }) {
           {l && job.orderNumber ? <p className="muted" style={{ margin: 0 }}>{t("orderNumber")} #{job.orderNumber}</p> : null}
         </div>
         <div className="btn-row">
-          <span className={`badge ${STATUS_TONE[job.status] ?? "badge-neutral"}`}>{t(`status.${job.status}` as "status.PLANNED")}</span>
+          <label className="visually-hidden" htmlFor="job-status">{t("changeStatus")}</label>
+          <select id="job-status" value={job.status} disabled={saving} title={t("changeStatus")}
+            className={`status-select ${STATUS_TONE[job.status] ?? "badge-neutral"}`} onChange={(e) => changeStatus(e.target.value)}>
+            {STATUSES.map((s) => <option key={s} value={s}>{t(`status.${s}` as "status.PLANNED")}</option>)}
+          </select>
           <span className={`badge ${INVOICE_TONE[job.invoiceStatus] ?? "badge-neutral"}`}>{t("invoice")}: {t(`invoice.${job.invoiceStatus}` as "invoice.OPEN")}</span>
         </div>
       </div>
 
+      {note ? <p role="status" className="small" style={{ margin: "-4px 0 12px", color: "var(--color-text-muted)" }}>{note}</p> : null}
       <div className="split" style={{ marginBottom: 16 }}>
         <section className="card">
           <dl className="inquiry-facts">

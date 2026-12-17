@@ -160,6 +160,9 @@ table.data tbody tr:hover { background: #fafcfe; }
 .badge-DRAFT, .badge-neutral { background: #eef2f6; color: #475569; }
 .badge-IN_REVIEW, .badge-warning { background: var(--color-warning-bg); color: var(--color-warning-text); }
 .badge-SCHEDULED, .badge-info { background: var(--color-light); color: var(--color-primary); }
+/* A status that can be changed: a drop-down coloured like its badge. */
+select.status-select { width: auto; height: 36px; min-height: 36px; padding: 4px 34px 4px 14px; border-radius: var(--radius-pill); border-color: transparent; font-weight: 600; font-size: .875rem; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23475569' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; }
+select.status-select:hover { border-color: currentColor; }
 .badge-ARCHIVED { background: #f1f1f1; color: #6b7280; }
 .badge-danger { background: var(--color-danger-bg); color: var(--color-danger); }
 .badge-violet { background: #f1ebff; color: #6d28d9; }

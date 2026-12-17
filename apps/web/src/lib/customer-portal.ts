@@ -102,6 +102,8 @@ const T = {
   passwordChanged: ["Uw wachtwoord is gewijzigd.", "Your password has been changed."],
   notFound: ["Niet gevonden", "Not found"],
   sortBy: ["Sorteer op {col}", "Sort by {col}"],
+  changeStatus: ["Status van deze reparatie", "Status of this repair"],
+  statusSaved: ["Status opgeslagen. Fermeditech is op de hoogte gebracht.", "Status saved. Fermeditech has been notified."],
 } as const satisfies Record<string, readonly [string, string]>;
 
 export type PortalKey = keyof typeof T;
