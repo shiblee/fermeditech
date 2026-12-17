@@ -450,3 +450,23 @@ dialog::backdrop { background: rgb(10 37 64 / .5); }
 .segmented button + button { border-left: 1px solid var(--color-border); }
 .segmented button[aria-pressed="true"] { background: var(--color-primary); color: #fff; }
 .segmented button:focus-visible { outline: 3px solid var(--color-primary); outline-offset: -3px; }
+
+/* Searchable drop-down (combobox), e.g. the customer of a new repair job. */
+.combo { position: relative; }
+.combo-input { position: relative; display: flex; align-items: center; }
+.combo-input > svg { position: absolute; left: 12px; color: var(--color-text-muted); pointer-events: none; }
+.combo-input input { padding-left: 38px; padding-right: 38px; }
+.combo-clear { position: absolute; right: 6px; width: 30px; height: 30px; border: 0; border-radius: 50%; background: none; color: var(--color-text-muted); font-size: 20px; line-height: 1; cursor: pointer; }
+.combo-clear:hover { background: var(--color-light); color: var(--color-navy); }
+.combo-sub { margin-top: 4px; font-size: .8125rem; color: var(--color-text-muted); }
+.combo-list { position: absolute; z-index: 40; top: calc(100% + 6px); left: 0; right: 0; max-height: 320px; overflow-y: auto; margin: 0; padding: 6px; list-style: none; background: #fff; border: 1px solid var(--color-border); border-radius: var(--radius-sm); box-shadow: 0 12px 32px rgba(15, 23, 42, .16); }
+.combo-opt { display: grid; grid-template-columns: 34px 1fr auto; grid-template-areas: "group group group" "avatar text check"; align-items: center; column-gap: 10px; padding: 6px 8px; border-radius: 8px; cursor: pointer; }
+.combo-opt.active { background: var(--color-light); }
+.combo-group { grid-area: group; margin: 4px 0 6px; font-size: .6875rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--color-text-muted); cursor: default; }
+.combo-opt:has(.combo-group) { padding-top: 2px; }
+.combo-avatar { grid-area: avatar; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #eef4f7; color: var(--color-primary); font-weight: 700; font-size: .8125rem; }
+.combo-text { grid-area: text; display: flex; flex-direction: column; min-width: 0; }
+.combo-text strong { color: var(--color-navy); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.combo-text small { color: var(--color-text-muted); font-size: .8125rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.combo-check { grid-area: check; color: var(--color-primary); font-weight: 700; }
+.combo-empty { padding: 12px; color: var(--color-text-muted); }

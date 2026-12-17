@@ -305,6 +305,9 @@ class CustomerPortalTest extends TestCase
         $this->assertSame(3, $j->json('total'));
         $this->api('GET', '/api/admin/repair-jobs?q=anne')->assertJsonCount(1, 'items')->assertJsonPath('items.0.customer.kind', 'person')->assertJsonPath('items.0.orderNumber', '1001');
         $this->api('GET', '/api/admin/repair-jobs?status=IN_REPAIR')->assertJsonCount(1, 'items');
+        $this->api('GET', "/api/admin/repair-jobs?customer=person:{$anne->id}")->assertJsonCount(1, 'items')->assertJsonPath('customer.name', 'Anne')->assertJsonPath('counts.IN_REPAIR', 1);
+        $this->api('GET', "/api/admin/repair-jobs?customer=organization:{$c['o']->id}")->assertJsonPath('total', 2)->assertJsonPath('customer.kind', 'organization');
+        $this->api('GET', '/api/admin/repair-jobs?customer=person:'.Str::uuid())->assertNotFound();
         $names = collect($this->api('GET', '/api/admin/repair-job-customers')->assertOk()->json('items'))->pluck('name')->all();
         $this->assertSame(['Anne', 'Axion Continu'], array_values(array_intersect($names, ['Anne', 'Axion Continu'])));
         $this->assertNotContains('Piet', $names);

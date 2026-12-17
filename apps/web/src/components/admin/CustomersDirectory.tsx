@@ -83,7 +83,7 @@ export function CustomersDirectory() {
                       <td className="small" style={{ whiteSpace: "nowrap" }}>{r.email || <span className="muted">—</span>}</td>
                       <td className="small" style={{ whiteSpace: "nowrap" }}>{r.phone || <span className="muted">—</span>}</td>
                       <td><span className={`badge badge-${STATUS[r.status]?.tone ?? "neutral"}`}>{STATUS[r.status]?.label ?? r.status}</span></td>
-                      <td>{r.kind === "request" ? <span className="muted">—</span> : r.jobs}</td>
+                      <td>{r.kind === "request" ? <span className="muted">—</span> : <a href={`/admin/jobs?customer=${r.kind}:${r.id}`} aria-label={`${r.jobs} repair jobs of ${r.name}`}>{r.jobs}</a>}</td>
                       <td className="small muted" style={{ whiteSpace: "nowrap" }}>{fmtDate(r.since)}</td>
                       <td style={{ whiteSpace: "nowrap" }}>
                         {r.request ? (

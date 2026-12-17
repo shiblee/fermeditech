@@ -5,8 +5,8 @@ import { useEffect, useState } from "react";
 import { api, errorText } from "@/lib/admin-api";
 import { Alert, SkeletonRows } from "@/components/admin/ui";
 import { CustomerJobEditor } from "@/components/admin/CustomerJobEditor";
+import { CustomerPicker, type CustomerChoice as Choice } from "@/components/admin/CustomerPicker";
 
-interface Choice { kind: "person" | "organization"; id: string; name: string; email: string; active: boolean }
 
 export default function NewJobPage() {
   const [choices, setChoices] = useState<Choice[] | null>(null);
@@ -27,8 +27,6 @@ export default function NewJobPage() {
     const [kind, id] = chosen.split(":");
     return <CustomerJobEditor key={chosen} accountId={kind === "person" ? id : undefined} customerId={kind === "organization" ? id : ""} onChangeCustomer={() => setChosen("")} />;
   }
-  const people = choices.filter((c) => c.kind === "person");
-  const orgs = choices.filter((c) => c.kind === "organization");
 
   return (
     <>
@@ -40,12 +38,8 @@ export default function NewJobPage() {
         ) : (
           <form onSubmit={(e) => { e.preventDefault(); if (value) setChosen(value); }}>
             <div className="field">
-              <label htmlFor="job-customer">Customer<span className="req-star" aria-hidden="true"> *</span></label>
-              <select id="job-customer" value={value} onChange={(e) => setValue(e.target.value)} autoFocus>
-                <option value="">Choose a customer…</option>
-                {people.length ? <optgroup label="People">{people.map((c) => <option key={c.id} value={`person:${c.id}`}>{c.name} — {c.email}{c.active ? "" : " (blocked)"}</option>)}</optgroup> : null}
-                {orgs.length ? <optgroup label="Organisations">{orgs.map((c) => <option key={c.id} value={`organization:${c.id}`}>{c.name}{c.active ? "" : " (inactive)"}</option>)}</optgroup> : null}
-              </select>
+              <span className="label">Customer<span className="req-star" aria-hidden="true"> *</span></span>
+              <CustomerPicker choices={choices} value={value} onChange={setValue} autoFocus />
               <span className="hint">The job, its documents and its status are shown to this customer in the customer portal.</span>
             </div>
             <div className="btn-row" style={{ marginTop: 16 }}>

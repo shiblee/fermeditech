@@ -427,12 +427,23 @@ class CustomersController extends Controller
         return response()->json(['items' => $people->concat($orgs)->sortBy(fn ($c) => mb_strtolower($c['name']))->values()->all()]);
     }
 
-    /** Jobs: every repair job of every customer, newest first. ?q (order number, customer, contact), ?status, ?invoice, ?page. */
+    /**
+     * Jobs: every repair job of every customer, newest first. ?q (order number, customer, contact), ?status, ?invoice,
+     * ?customer (person:<id> or organization:<id>: the jobs of that one customer), ?page.
+     */
     public function allJobs(Request $request): JsonResponse
     {
         $p = Http::pagination($request);
-        $f = $request->validate(['status' => ['sometimes', 'nullable', Rule::in(self::STATUSES)], 'invoice' => ['sometimes', 'nullable', Rule::in(['NONE', 'OPEN', 'PAID'])]]);
-        $query = CustomerRepairJob::query()->with(['organization', 'owner', 'location'])->withCount('items')
+        $f = $request->validate(['status' => ['sometimes', 'nullable', Rule::in(self::STATUSES)], 'invoice' => ['sometimes', 'nullable', Rule::in(['NONE', 'OPEN', 'PAID'])],
+            'customer' => ['sometimes', 'nullable', 'regex:/^(person|organization):[0-9a-fA-F-]{36}$/']]);
+        $who = null;
+        if (! empty($f['customer'])) {
+            [$kind, $cid] = explode(':', $f['customer'], 2);
+            $who = $kind === 'person' ? self::personal($cid) : self::org($cid);
+            $who = ['kind' => $kind, 'id' => $who->id, 'name' => $who->name];
+        }
+        $scope = fn ($q) => $who ? ($who['kind'] === 'person' ? $q->whereNull('organization_id')->where('owner_user_id', $who['id']) : $q->where('organization_id', $who['id'])) : $q;
+        $query = $scope(CustomerRepairJob::query())->with(['organization', 'owner', 'location'])->withCount('items')
             ->when($f['status'] ?? null, fn ($q, $s) => $q->where('status', $s))
             ->when($f['invoice'] ?? null, fn ($q, $s) => $q->where('invoice_status', $s))
             ->when($p['q'], fn ($q) => $q->where(function ($w) use ($p) {
@@ -443,7 +454,7 @@ class CustomersController extends Controller
                     ->orWhereHas('location', fn ($o) => $o->where('name', 'like', $s));
             }));
         $total = (clone $query)->count();
-        $counts = CustomerRepairJob::query()->selectRaw('status, COUNT(*) AS n')->groupBy('status')->pluck('n', 'status')->map(fn ($n) => (int) $n);
+        $counts = $scope(CustomerRepairJob::query())->selectRaw('status, COUNT(*) AS n')->groupBy('status')->pluck('n', 'status')->map(fn ($n) => (int) $n);
         $rows = $query->orderByDesc('created_at')->forPage($p['page'], $p['pageSize'])->get();
 
         return response()->json(array_merge(Http::paged($rows->map(fn (CustomerRepairJob $j) => [
@@ -452,7 +463,7 @@ class CustomersController extends Controller
             'customer' => $j->owner ? ['kind' => 'person', 'id' => $j->owner->id, 'name' => $j->owner->name]
                 : ($j->organization ? ['kind' => 'organization', 'id' => $j->organization->id, 'name' => $j->organization->name] : null),
             'location' => $j->location?->name, 'createdAt' => Model::iso($j->created_at),
-        ])->values()->all(), $total, $p['page'], $p['pageSize']), ['counts' => $counts]));
+        ])->values()->all(), $total, $p['page'], $p['pageSize']), ['counts' => $counts, 'customer' => $who]));
     }
 
     private static function accessRequest(string $id): CustomerAccessRequest

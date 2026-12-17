@@ -9,10 +9,10 @@ interface Row {
   id: string; orderNumber: string; status: string; invoiceStatus: string; pickupDate: string | null; deliveryDate: string | null; devices: number;
   customer: { kind: "person" | "organization"; id: string; name: string } | null; location: string | null;
 }
-interface Page { items: Row[]; total: number; pageCount: number; counts: Record<string, number> }
+interface Page { items: Row[]; total: number; pageCount: number; counts: Record<string, number>; customer: { kind: "person" | "organization"; id: string; name: string } | null }
 
 export default function JobsPage() {
-  const [f, setF] = useState({ q: "", status: "", invoice: "" });
+  const [f, setF] = useState(() => ({ q: "", status: "", invoice: "", customer: typeof location !== "undefined" ? new URLSearchParams(location.search).get("customer") ?? "" : "" }));
   const [page, setPage] = useState(1);
   const [data, setData] = useState<Page | null>(null);
   const [error, setError] = useState("");
@@ -23,16 +23,21 @@ export default function JobsPage() {
   }, [f, page]);
   useEffect(() => { const h = setTimeout(load, 200); return () => clearTimeout(h); }, [load]);
   const setFilter = (p: Partial<typeof f>) => { setF({ ...f, ...p }); setPage(1); };
+  const clearCustomer = () => { setFilter({ customer: "" }); history.replaceState(null, "", "/admin/jobs"); };
+  const who = data?.customer;
   const all = data ? Object.values(data.counts).reduce((a, n) => a + n, 0) : 0;
 
   return (
     <>
       <div className="page-header">
         <div>
-          <h1>Jobs</h1>
-          <p className="muted" style={{ margin: 0 }}>Repair jobs of all <a href="/admin/customers">customers</a>. The customer sees each job in the customer portal.</p>
+          <h1>{who ? `Jobs of ${who.name}` : "Jobs"}</h1>
+          <p className="muted" style={{ margin: 0 }}>
+            {who ? <>Repair jobs of this {who.kind === "person" ? "customer" : "organisation"}. <a href={who.kind === "person" ? `/admin/customer-accounts/${who.id}` : `/admin/customers/${who.id}`}>Customer details</a></>
+              : <>Repair jobs of all <a href="/admin/customers">customers</a>. The customer sees each job in the customer portal.</>}
+          </p>
         </div>
-        <a className="btn btn-primary" href="/admin/jobs/new">New repair job</a>
+        <a className="btn btn-primary" href={f.customer ? `/admin/jobs/new?customer=${f.customer}` : "/admin/jobs/new"}>New repair job</a>
       </div>
       {error ? <Alert tone="danger">{error}</Alert> : null}
       <div className="inquiry-toolbar toolbar-search-first">
@@ -45,9 +50,16 @@ export default function JobsPage() {
           <option value="">All invoices</option>
           {INVOICE_STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
         </Select>
+        {who ? (
+          <span className="badge badge-info" style={{ alignSelf: "center", padding: "6px 6px 6px 12px", gap: 6 }}>
+            Customer: {who.name}
+            <button type="button" onClick={clearCustomer} aria-label="Show the jobs of all customers"
+              style={{ border: 0, background: "none", cursor: "pointer", color: "inherit", fontSize: 16, lineHeight: 1, padding: "0 4px" }}>×</button>
+          </span>
+        ) : null}
       </div>
       {!data ? <SkeletonRows /> : data.items.length === 0 ? (
-        <div className="card"><Empty icon="wrench" title="No repair jobs">{f.q || f.status || f.invoice ? "No jobs match these filters." : "Add the first one with “New repair job”."}</Empty></div>
+        <div className="card"><Empty icon="wrench" title="No repair jobs">{f.q || f.status || f.invoice ? "No jobs match these filters." : who ? `${who.name} has no repair jobs yet. Add one with “New repair job”.` : "Add the first one with “New repair job”."}</Empty></div>
       ) : (
         <>
           <div className="table-wrap">

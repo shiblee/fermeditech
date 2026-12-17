@@ -1,11 +1,11 @@
 "use client";
-// Customer portal (admin) → one customer: its repair jobs, branches, sign-in accounts and details.
+// Customers → one organisation: its details, branches and sign-in accounts. Its repair jobs are under Jobs.
 import { use, useCallback, useEffect, useState } from "react";
 import { passwordProblems } from "@fermeditech/shared";
 import { api, errorText } from "@/lib/admin-api";
 import { PASSWORD_HINT } from "@/lib/password-hint";
 import { Alert, Checkbox, Dialog, Empty, fmtDate, SelectField, SkeletonRows, Tabs, TextField, useConfirm, useToast } from "@/components/admin/ui";
-import { fieldErrorsOf, FilePicker, fmtDay, generatePassword, INVOICE_STATUSES, INVOICE_TONE, JOB_STATUSES, label, STATUS_TONE, type FileRef } from "@/components/admin/CustomerPortalAdmin";
+import { fieldErrorsOf, FilePicker, generatePassword, type FileRef } from "@/components/admin/CustomerPortalAdmin";
 
 interface Loc { id: string; name: string; address: string; postcode: string; city: string; contactName: string; phone: string; email: string; facilityManager: string; isActive: boolean; jobs?: number }
 interface Account { id: string; name: string; email: string; locale: string; canSignIn: boolean; location: { id: string; name: string } | null; lastLoginAt: string | null }
@@ -22,14 +22,13 @@ export default function CustomerAdminPage({ params }: { params: Promise<{ id: st
   const confirm = useConfirm();
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState("");
-  const [tab, setTab] = useState(() => (typeof location !== "undefined" && location.hash ? location.hash.slice(1) : "jobs"));
+  const [tab, setTab] = useState(() => (typeof location !== "undefined" && location.hash && location.hash !== "#jobs" ? location.hash.slice(1) : "details"));
   const [loc, setLoc] = useState<Loc | null>(null);
   const [acc, setAcc] = useState<AccountEdit | null>(null);
   const [org, setOrg] = useState<Org | null>(null);
   const [errs, setErrs] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [showPw, setShowPw] = useState(false);
-  const [jobQ, setJobQ] = useState("");
 
   const load = useCallback(() => api<Data>(`/admin/customers/${id}`).then((d) => { setData(d); setOrg(d.organization); }).catch((e) => setError(errorText(e))), [id]);
   useEffect(() => { load(); }, [load]);
@@ -71,8 +70,6 @@ export default function CustomerAdminPage({ params }: { params: Promise<{ id: st
       try { await api(`/admin/customers/${id}`, { method: "DELETE" }); location.href = "/admin/customers"; } catch (e) { toast(errorText(e), true); setBusy(false); }
     }
   };
-  const needle = jobQ.trim().toLowerCase();
-  const jobs = data.jobs.filter((j) => !needle || [j.location?.name, j.orderNumber, j.contactName].some((s) => s?.toLowerCase().includes(needle)));
 
   return (
     <>
@@ -80,45 +77,18 @@ export default function CustomerAdminPage({ params }: { params: Promise<{ id: st
       <div className="page-header">
         <div>
           <h1>{o.name} {o.isActive ? null : <span className="badge badge-neutral">Blocked</span>}</h1>
-          <p className="muted" style={{ margin: 0 }}>{data.locations.length} branches · {data.users.length} accounts · {data.jobs.length} repair jobs</p>
+          <p className="muted" style={{ margin: 0 }}>Organisation · {data.locations.length} branches · {data.users.length} accounts</p>
         </div>
-        <button className="btn btn-primary" disabled={!data.locations.length} title={data.locations.length ? undefined : "Add a branch first"}
+        <div className="btn-row">
+          <a className="btn btn-secondary" href={`/admin/jobs?customer=organization:${id}`}>View repair jobs ({data.jobs.length})</a>
+          <button className="btn btn-primary" disabled={!data.locations.length} title={data.locations.length ? undefined : "Add a branch first"}
           onClick={() => { location.href = `/admin/jobs/new?customer=organization:${id}`; }}>New repair job</button>
+        </div>
       </div>
 
       <Tabs label="Customer" active={tab} onChange={switchTab} tabs={[
-        { id: "jobs", label: `Repair jobs (${data.jobs.length})` }, { id: "branches", label: `Branches (${data.locations.length})` },
-        { id: "accounts", label: `Accounts (${data.users.length})` }, { id: "details", label: "Details" },
+        { id: "details", label: "Details" }, { id: "branches", label: `Branches (${data.locations.length})` }, { id: "accounts", label: `Accounts (${data.users.length})` },
       ]} />
-
-      {tab === "jobs" ? (
-        !data.jobs.length ? <Empty icon="wrench" title="No repair jobs yet">{data.locations.length ? "Add the first repair job with “New repair job”." : "Add the customer's branches first (tab Branches)."}</Empty> : (
-          <>
-            <input type="search" aria-label="Search repair jobs" placeholder="Search branch, order number, contact…" value={jobQ} onChange={(e) => setJobQ(e.target.value)} style={{ width: "100%", maxWidth: 360, minHeight: 40, marginBottom: 12 }} />
-            <div className="table-wrap">
-              <table className="data">
-                <thead><tr><th>Branch</th><th>Order number</th><th>Pickup</th><th>Delivery</th><th>Devices</th><th>Contact</th><th>Status</th><th>Invoice</th><th>Documents</th><th /></tr></thead>
-                <tbody>
-                  {jobs.map((j) => (
-                    <tr key={j.id}>
-                      <td><a href={`/admin/jobs/${j.id}`}><strong>{j.location?.name ?? "—"}</strong></a></td>
-                      <td>{j.orderNumber || "—"}</td>
-                      <td>{fmtDay(j.pickupDate)}</td>
-                      <td>{fmtDay(j.deliveryDate)}</td>
-                      <td>{j.itemCount}</td>
-                      <td>{j.contactName || "—"}</td>
-                      <td><span className={`badge ${STATUS_TONE[j.status]}`}>{label(JOB_STATUSES, j.status)}</span></td>
-                      <td><span className={`badge ${INVOICE_TONE[j.invoiceStatus]}`}>{label(INVOICE_STATUSES, j.invoiceStatus)}</span></td>
-                      <td className="small">{[j.hasWorkOrder && "Work order", j.hasInvoice && "Invoice"].filter(Boolean).join(", ") || <span className="muted">—</span>}</td>
-                      <td><a className="btn btn-secondary btn-sm" href={`/admin/jobs/${j.id}`}>Edit</a></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </>
-        )
-      ) : null}
 
       {tab === "branches" ? (
         <>
