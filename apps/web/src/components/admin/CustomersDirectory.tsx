@@ -70,20 +70,19 @@ export function CustomersDirectory() {
         <>
           <div className="table-wrap">
             <table className="data">
-              <thead><tr><th>Name</th><th>E-mail</th><th>Phone</th><th>Status</th><th>Repair jobs</th><th>Since</th><th><span className="visually-hidden">Actions</span></th></tr></thead>
+              <thead><tr><th>Name</th><th>E-mail</th><th>Phone</th><th>Status</th><th>Since</th><th><span className="visually-hidden">Actions</span></th></tr></thead>
               <tbody>
                 {data.items.map((r) => {
                   const link = href(r);
                   return (
                     <tr key={`${r.kind}-${r.id}`} style={r.status === "PENDING" ? { boxShadow: "inset 3px 0 0 var(--color-warning)" } : undefined}>
                       <td>
-                        {link ? <a href={link}><strong>{r.name}</strong></a> : <strong>{r.name}</strong>}
+                        <strong>{r.name}</strong>
                         <div className="small muted">{KIND[r.kind]}</div>
                       </td>
                       <td className="small" style={{ whiteSpace: "nowrap" }}>{r.email || <span className="muted">—</span>}</td>
                       <td className="small" style={{ whiteSpace: "nowrap" }}>{r.phone || <span className="muted">—</span>}</td>
                       <td><span className={`badge badge-${STATUS[r.status]?.tone ?? "neutral"}`}>{STATUS[r.status]?.label ?? r.status}</span></td>
-                      <td>{r.kind === "request" ? <span className="muted">—</span> : <a href={`/admin/jobs?customer=${r.kind}:${r.id}`} aria-label={`${r.jobs} repair jobs of ${r.name}`}>{r.jobs}</a>}</td>
                       <td className="small muted" style={{ whiteSpace: "nowrap" }}>{fmtDate(r.since)}</td>
                       <td style={{ whiteSpace: "nowrap" }}>
                         {r.request ? (
