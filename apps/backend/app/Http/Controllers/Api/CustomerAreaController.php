@@ -3,12 +3,12 @@
 namespace App\Http\Controllers\Api;
 
 use App\Exceptions\ApiError;
+use App\Http\Controllers\Admin\CustomersController;
 use App\Http\Controllers\Controller;
 use App\Models\CustomerFile;
 use App\Models\CustomerLocation;
 use App\Models\CustomerRepairItem;
 use App\Models\CustomerUser;
-use App\Http\Controllers\Admin\CustomersController;
 use App\Services\CustomerPortal;
 use App\Services\Mail;
 use App\Services\Settings;

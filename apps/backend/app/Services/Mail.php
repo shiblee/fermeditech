@@ -5,7 +5,6 @@ namespace App\Services;
 use App\Models\EmailLog;
 use App\Models\EmailTemplateTranslation;
 use App\Support\Crypto;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Symfony\Component\Mailer\Transport;
 use Symfony\Component\Mime\Address;
@@ -100,38 +99,129 @@ final class Mail
         $override = $draft ? ['subject' => $draft['subject'], 'body_text' => $draft['bodyText'], 'body_html' => ''] : EmailTemplateTranslation::where('locale', $lang)
             ->whereHas('template', fn ($q) => $q->where('key', $templateKey))->first()?->only(['subject', 'body_text', 'body_html']);
         $contact = (array) (Settings::get('business.contact') ?? []);
-        $company = Settings::COMPANY['name'];
         $t = $def[$lang];
+        $staff = ($def['audience'] ?? 'customer') === 'staff';
+        $nl = $lang === 'nl';
+        $plain = fn (string $tpl) => trim(self::fill($tpl, $vars, fn ($s) => $s));
+        $html = fn (string $tpl) => trim(str_replace("\n", '<br>', self::fill(self::e($tpl), $vars, fn ($s) => self::e($s))));
+        // A value counts as given unless it is empty or the "-" placeholder used for a missing order number or branch.
+        $given = fn (string $tpl) => ! in_array($plain($tpl), ['', '-', '—'], true);
+
         $subject = self::fill($override['subject'] ?? $t['subject'], $vars, fn ($s) => $s);
         $bodyText = $override['body_text'] ?? $t['body'];
-        $action = ! empty($t['action']) && ! empty($vars['actionUrl']) ? ['label' => $t['action'], 'url' => $vars['actionUrl']] : null;
+        $paragraphs = array_values(array_filter(preg_split('/\n{2,}/', $bodyText), fn ($x) => $plain($x) !== ''));
+        $closing = array_values(array_filter(preg_split('/\n{2,}/', (string) ($t['closing'] ?? '')), fn ($x) => $plain($x) !== ''));
+        $details = array_values(array_filter($t['details'] ?? [], fn ($d) => $given($d[1])));
+        $note = isset($t['note']) && $given($t['note'][1]) ? $t['note'] : null;
+        $steps = $t['steps'] ?? [];
+        $code = isset($t['code']) ? $plain($t['code']) : '';
+        $status = isset($t['status']) && $given($t['status']) ? $t['status'] : '';
+        $action = ! empty($t['action']) && ! empty($vars['actionUrl']) ? ['label' => $t['action'], 'url' => (string) $vars['actionUrl']] : null;
+        $stepsTitle = $code !== '' || str_contains($templateKey, 'password_reset') || str_contains($templateKey, 'email_change')
+            ? ($nl ? 'Goed om te weten' : 'Good to know') : ($nl ? 'Zo gaat het verder' : 'What happens next');
 
-        $footer = $lang === 'nl'
-            ? "{$company} · Klantenservice ".($contact['customerServicePhone'] ?? '').' · 24/7 storingsdienst '.($contact['emergencyPhone'] ?? '')
-            : "{$company} · Customer service ".($contact['customerServicePhone'] ?? '').' · 24/7 breakdown service '.($contact['emergencyPhone'] ?? '');
-        $text = implode("\n\n", array_filter([self::fill($bodyText, $vars, fn ($s) => $s), $action ? "{$action['label']}: {$action['url']}" : '', "—\n{$footer}"]));
-
-        // Template text is escaped as well as the variables: templates are editable by admins.
-        $paragraphs = implode('', array_map(
-            fn ($p) => '<p style="margin:0 0 16px">'.str_replace("\n", '<br>', $p).'</p>',
-            preg_split('/\n{2,}/', self::fill(self::e($bodyText), $vars, [self::class, 'e'])),
-        ));
-        $primary = Settings::BRANDING['primary'];
-        $navy = Settings::BRANDING['navy'];
-        $button = $action
-            ? '<p style="margin:24px 0"><a href="'.self::e($action['url']).'" style="background:'.$primary.';color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:600;display:inline-block">'.self::e($action['label']).'</a></p><p style="margin:0 0 16px;font-size:13px;color:#4b5563">'.($lang === 'nl' ? 'Werkt de knop niet? Kopieer deze link:' : 'Button not working? Copy this link:').'<br><span style="word-break:break-all">'.self::e($action['url']).'</span></p>'
+        $group = explode('.', $templateKey)[0];
+        $category = $staff ? ($nl ? 'Melding voor Fermeditech' : 'Fermeditech notification') : match ($group) {
+            'service' => $nl ? 'Service en reparatie' : 'Service & repair',
+            'holiday' => $nl ? 'Vakantiezuurstof' : 'Holiday oxygen',
+            'inquiry' => $nl ? 'Contact' : 'Contact',
+            'customer' => $nl ? 'Klantenportaal' : 'Customer portal',
+            default => $nl ? 'Uw account' : 'Your account',
+        };
+        $holiday = $group === 'holiday';
+        $phone = (string) ($holiday ? ($contact['holidayPhone'] ?? '') : ($contact['customerServicePhone'] ?? ''));
+        $mail = (string) ($holiday ? ($contact['holidayEmail'] ?? '') : ($contact['customerServiceEmail'] ?? ''));
+        $emergency = (string) ($contact['emergencyPhone'] ?? '');
+        $hours = trim((string) (Settings::texts($lang, 'nl')['openingHours'] ?? ''));
+        $tel = fn (string $n) => '<a href="tel:'.self::e(preg_replace('/[^\d+]/', '', $n)).'" style="color:inherit;text-decoration:none;white-space:nowrap">'.self::e($n).'</a>';
+        $help = [];
+        if (! $staff) {
+            if ($phone !== '') {
+                $help[] = [$holiday ? ($nl ? 'Vakantieservice' : 'Holiday service') : ($nl ? 'Klantenservice' : 'Customer service'), $tel($phone)];
+            }
+            if ($mail !== '') {
+                $help[] = [$nl ? 'E-mail' : 'E-mail', '<a href="mailto:'.self::e($mail).'" style="color:inherit">'.self::e($mail).'</a>'];
+            }
+            if ($hours !== '') {
+                $help[] = [$nl ? 'Bereikbaar' : 'Opening hours', self::e($hours)];
+            }
+        }
+        $emergencyHtml = ! $staff && $emergency !== '' && in_array($group, ['service', 'inquiry', 'customer', 'holiday'], true)
+            ? ($nl ? 'Storing aan uw zuurstofapparatuur? Bel 24/7 de storingsdienst: ' : 'Oxygen equipment not working? Call the 24/7 breakdown service: ').'<strong>'.$tel($emergency).'</strong>'
             : '';
-        $html = ! empty($override['body_html'])
-            ? self::fill($override['body_html'], $vars, [self::class, 'e'])
-            : '<!doctype html><html lang="'.$lang.'"><body style="margin:0;background:#f3f6f8;font-family:Arial,Helvetica,sans-serif;color:#1f2937;line-height:1.55">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border-radius:12px;overflow:hidden">
-<tr><td style="background:'.$navy.';padding:18px 28px;color:#ffffff;font-size:20px;font-weight:700">'.self::e($company).'</td></tr>
-<tr><td style="padding:28px">'.$paragraphs.$button.'</td></tr>
-<tr><td style="padding:16px 28px;background:#f8fafc;font-size:12px;color:#4b5563">'.self::e($footer).'</td></tr>
-</table></td></tr></table></body></html>';
+        $footerNote = $staff
+            ? ($nl ? 'Automatische melding van de Fermeditech-website.' : 'Automatic notification from the Fermeditech website.')
+            : ($nl ? 'U ontvangt deze e-mail over uw aanvraag of account bij Fermeditech. Beantwoorden kan: uw reactie komt direct bij ons team.'
+                : 'You receive this e-mail about your request or account with Fermeditech. You can reply: your reply goes straight to our team.');
 
-        return ['subject' => $subject, 'text' => $text, 'html' => $html];
+        // Plain-text version: the same content, in reading order.
+        $lines = [mb_strtoupper($plain($t['heading'] ?? $subject))];
+        foreach ($paragraphs as $x) {
+            $lines[] = $plain($x);
+        }
+        if ($code !== '') {
+            $lines[] = ($nl ? 'Uw code: ' : 'Your code: ').$code;
+        }
+        if ($details) {
+            $lines[] = implode("\n", array_map(fn ($d) => $d[0].': '.$plain($d[1]), $details));
+        }
+        if ($note) {
+            $lines[] = $note[0].":\n".$plain($note[1]);
+        }
+        foreach ($closing as $x) {
+            $lines[] = $plain($x);
+        }
+        if ($action) {
+            $lines[] = "{$action['label']}: {$action['url']}";
+        }
+        if ($steps) {
+            $lines[] = $stepsTitle.":\n".implode("\n", array_map(fn ($i, $x) => ($i + 1).'. '.$plain($x), array_keys($steps), $steps));
+        }
+        if ($help) {
+            $lines[] = ($nl ? 'Hulp nodig? ' : 'Need help? ').implode(' · ', array_filter([$phone, $mail, $hours]));
+        }
+        if ($emergencyHtml !== '') {
+            $lines[] = ($nl ? 'Storingsdienst 24/7: ' : '24/7 breakdown service: ').$emergency;
+        }
+        $addr = Settings::COMPANY['address'];
+        $lines[] = "—\n".Settings::COMPANY['legalName'].' · '.$addr['street'].', '.$addr['postalCode'].' '.$addr['city'].' · '.config('fermeditech.web_origin');
+        $text = implode("\n\n", array_filter($lines, fn ($x) => $x !== ''));
+
+        $out = ! empty($override['body_html'])
+            ? self::fill($override['body_html'], $vars, [self::class, 'e'])
+            : MailLayout::html([
+                'lang' => $lang, 'category' => self::e($category), 'preheader' => $html($t['preheader'] ?? ''), 'heading' => $html($t['heading'] ?? $subject),
+                'status' => $status !== '' ? $html($status) : '', 'paragraphs' => array_map($html, $paragraphs), 'closing' => array_map($html, $closing), 'code' => self::e($code),
+                'details' => array_map(fn ($d) => [self::e($d[0]), self::linkify($html($d[1]))], $details), 'note' => $note ? [self::e($note[0]), $html($note[1])] : null,
+                'stepsTitle' => self::e($stepsTitle), 'steps' => array_map($html, $steps), 'action' => $action ? [self::e($action['label']), self::e($action['url'])] : null,
+                'help' => $help, 'emergency' => $emergencyHtml, 'footerNote' => self::e($footerNote),
+            ]);
+
+        return ['subject' => $subject, 'text' => $text, 'html' => $out];
+    }
+
+    /** Web and e-mail addresses in a detail value become links (the value is already escaped). */
+    private static function linkify(string $v): string
+    {
+        if (preg_match('#^https?://\S+$#', html_entity_decode($v))) {
+            return '<a href="'.$v.'" style="color:#1e7395;word-break:break-all">'.$v.'</a>';
+        }
+        if (filter_var(html_entity_decode($v), FILTER_VALIDATE_EMAIL)) {
+            return '<a href="mailto:'.$v.'" style="color:#1e7395">'.$v.'</a>';
+        }
+
+        return $v;
+    }
+
+    /** Replies go to a person: customer service (or the holiday desk), or for staff notices the customer who wrote. */
+    private static function replyTo(string $templateKey, array $vars): string
+    {
+        $contact = (array) (Settings::get('business.contact') ?? []);
+        if ((self::templates()[$templateKey]['audience'] ?? 'customer') === 'staff') {
+            return filter_var($vars['email'] ?? '', FILTER_VALIDATE_EMAIL) ? (string) $vars['email'] : '';
+        }
+
+        return (string) (str_starts_with($templateKey, 'holiday.') ? ($contact['holidayEmail'] ?? '') : ($contact['customerServiceEmail'] ?? ''));
     }
 
     private static function deliver(string $to, string $templateKey, array $vars, array $m): string
@@ -142,6 +232,9 @@ final class Mail
             return 'memory-'.count(self::$memoryOutbox);
         }
         $email = (new Email)->from(Address::create((string) config('fermeditech.mail_from')))->to($to)->subject($m['subject'])->text($m['text'])->html($m['html']);
+        if (($reply = self::replyTo($templateKey, $vars)) !== '' && filter_var($reply, FILTER_VALIDATE_EMAIL)) {
+            $email->replyTo($reply);
+        }
         if ($dsn = (string) config('fermeditech.smtp_url')) {
             $sent = Transport::fromDsn($dsn)->send($email);
 
