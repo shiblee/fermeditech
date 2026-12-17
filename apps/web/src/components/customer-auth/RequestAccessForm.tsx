@@ -9,14 +9,11 @@ import { authPath, type AuthLang } from "@/lib/manufacturer-auth";
 /** Longest comment allowed; the server checks the same limit (CustomerAccessController). */
 const MESSAGE_MAX = 2000;
 
-type Field = "organization" | "branch" | "name" | "email" | "phone" | "message";
+type Field = "name" | "email" | "phone" | "message";
 
 const T = {
   title: ["Toegang aanvragen", "Request access"],
   intro: ["Vraag een account aan voor het klantenportaal. U ontvangt een e-mail zodra het klaarstaat.", "Request a customer portal account. We'll e-mail you once it's ready."],
-  organization: ["Organisatie", "Organisation"],
-  branch: ["Vestiging (optioneel)", "Branch (optional)"],
-  branchHint: ["Laat leeg als u alle vestigingen wilt zien.", "Leave empty to see all branches."],
   name: ["Uw naam", "Your name"],
   email: ["Zakelijk e-mailadres", "Work e-mail address"],
   phone: ["Telefoonnummer", "Phone number"],
@@ -37,7 +34,7 @@ const T = {
 
 export function RequestAccessForm({ lang }: { lang: AuthLang }) {
   const t = (k: keyof typeof T) => T[k][lang === "en" ? 1 : 0];
-  const [v, setV] = useState<Record<Field, string>>({ organization: "", branch: "", name: "", email: "", phone: "", message: "" });
+  const [v, setV] = useState<Record<Field, string>>({ name: "", email: "", phone: "", message: "" });
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
   const [state, setState] = useState<"idle" | "sending" | "done" | "error">("idle");
   const [errorText, setErrorText] = useState("");
@@ -54,7 +51,6 @@ export function RequestAccessForm({ lang }: { lang: AuthLang }) {
   const submit = async (ev: FormEvent<HTMLFormElement>) => {
     ev.preventDefault();
     const e: Partial<Record<Field, string>> = {};
-    if (v.organization.trim().length < 2) e.organization = t("required");
     if (v.name.trim().length < 2) e.name = t("required");
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email.trim())) e.email = t("errEmail");
     if (v.phone.trim() && (!/^[+0-9 ()-]*$/.test(v.phone) || v.phone.replace(/\D/g, "").length < 6)) e.phone = t("errPhone");
@@ -125,8 +121,6 @@ export function RequestAccessForm({ lang }: { lang: AuthLang }) {
         {state === "error" ? <div className="form-summary" role="alert"><strong>{errorText || t("errGeneric")}</strong></div> : null}
       </div>
       <div className="auth-fields">
-        {field("organization", { required: true, autoComplete: "organization" })}
-        {field("branch", { hint: t("branchHint") })}
         {field("name", { required: true, autoComplete: "name" })}
         {field("email", { type: "email", required: true, autoComplete: "email" })}
         {field("phone", { type: "tel", autoComplete: "tel" })}

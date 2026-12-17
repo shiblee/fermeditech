@@ -345,11 +345,9 @@ class CustomersController extends Controller
         $orgs = CustomerOrganization::whereIn('id', $rows->pluck('organization_id')->filter())->pluck('name', 'id');
         $names = Actor::names($rows->pluck('handled_by')->filter());
         $items = $rows->map(fn (CustomerAccessRequest $r) => [
-            'id' => $r->id, 'organization' => $r->organization_name, 'branch' => $r->branch ?? '', 'name' => $r->name, 'email' => $r->email, 'phone' => $r->phone ?? '',
+            'id' => $r->id, 'organization' => $r->organization_name ?? '', 'branch' => $r->branch ?? '', 'name' => $r->name, 'email' => $r->email, 'phone' => $r->phone ?? '',
             'message' => $r->message ?? '', 'locale' => $r->locale, 'status' => $r->status, 'createdAt' => Model::iso($r->created_at), 'handledAt' => Model::iso($r->handled_at),
             'handledBy' => $r->handled_by ? ($names[$r->handled_by] ?? null) : null, 'customer' => $r->organization_id ? ['id' => $r->organization_id, 'name' => $orgs[$r->organization_id] ?? ''] : null,
-            // Suggests the existing customer with the same name, if there is one.
-            'match' => $r->status === 'PENDING' ? CustomerOrganization::where('name', $r->organization_name)->value('id') : null,
             'emailInUse' => $r->status === 'PENDING' && User::where('email', $r->email)->exists(),
         ])->values()->all();
         $counts = CustomerAccessRequest::query()->selectRaw('status, COUNT(*) AS n')->groupBy('status')->pluck('n', 'status')->map(fn ($n) => (int) $n);
@@ -365,8 +363,8 @@ class CustomersController extends Controller
     }
 
     /**
-     * Approves a request in one step: the person gets an account at the customer with the requested name (made if there
-     * is none yet), sees all its branches, and is e-mailed the invitation to set a password.
+     * Approves a request: the person gets an account at the customer the admin chose (organizationId), sees all its
+     * branches, and is e-mailed the invitation to set a password.
      */
     public function approveAccess(Request $request, string $requestId): JsonResponse
     {
@@ -374,23 +372,23 @@ class CustomersController extends Controller
         if ($r->status !== 'PENDING') {
             throw ApiError::conflict('This request has already been handled');
         }
+        $orgId = $request->validate(['organizationId' => ['required', 'uuid']], ['organizationId.*' => 'Choose the customer this person belongs to'])['organizationId'];
+        $org = CustomerOrganization::find($orgId) ?? throw self::field('organizationId', 'Choose the customer this person belongs to');
         if (User::where('email', $r->email)->exists()) {
             throw ApiError::conflict('This e-mail address already has an account');
         }
-        $existing = CustomerOrganization::where('name', $r->organization_name)->first();
-        [$org, $user] = DB::transaction(function () use ($r, $existing, $request) {
-            $org = $existing ?? CustomerOrganization::create(['name' => $r->organization_name, 'is_active' => true]);
+        $user = DB::transaction(function () use ($r, $org, $request) {
             $user = User::create(['email' => $r->email, 'name' => $r->name, 'phone' => $r->phone, 'type' => 'CUSTOMER', 'locale' => 'en',
                 'is_active' => true, 'password_hash' => Password::hash(Crypto::randomToken(32))]);
             CustomerUser::create(['user_id' => $user->id, 'organization_id' => $org->id, 'location_id' => null]);
             $r->forceFill(['status' => 'APPROVED', 'organization_id' => $org->id, 'user_id' => $user->id, 'handled_by' => Actor::id($request), 'handled_at' => now()])->save();
 
-            return [$org, $user];
+            return $user;
         });
         self::invite($user, $org->name);
-        Audit::log($request, 'customer.access_approve', 'customer_access_request', $r->id, ['email' => $r->email, 'organization' => $org->name, 'newOrganization' => ! $existing]);
+        Audit::log($request, 'customer.access_approve', 'customer_access_request', $r->id, ['email' => $r->email, 'organization' => $org->name]);
 
-        return response()->json(['ok' => true, 'organizationId' => $org->id, 'userId' => $user->id, 'newOrganization' => ! $existing]);
+        return response()->json(['ok' => true, 'organizationId' => $org->id, 'userId' => $user->id]);
     }
 
     /** Rejects a request; the person is e-mailed that it was rejected. */
@@ -402,8 +400,7 @@ class CustomersController extends Controller
         }
         $r->forceFill(['status' => 'REJECTED', 'handled_by' => Actor::id($request), 'handled_at' => now()])->save();
         $contact = (array) (Settings::get('business.contact') ?? []);
-        Mail::queue($r->email, 'customer.access_rejected', 'en', ['name' => $r->name, 'organization' => $r->organization_name,
-            'supportPhone' => (string) ($contact['customerServicePhone'] ?? '')], 'customer_access_request', $r->id, "customer.access_rejected:{$r->id}");
+        Mail::queue($r->email, 'customer.access_rejected', 'en', ['name' => $r->name, 'supportPhone' => (string) ($contact['customerServicePhone'] ?? '')], 'customer_access_request', $r->id, "customer.access_rejected:{$r->id}");
         Audit::log($request, 'customer.access_reject', 'customer_access_request', $r->id, ['email' => $r->email, 'organization' => $r->organization_name]);
 
         return response()->json(['ok' => true]);

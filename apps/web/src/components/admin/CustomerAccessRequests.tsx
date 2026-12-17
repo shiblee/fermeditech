@@ -1,13 +1,14 @@
 "use client";
 // Customer requests: care organisations that asked for customer-portal access on the website form. The list works like the
-// other admin queues (search, status filter, pages); "View details" opens the full request, where it is approved or rejected.
+// other admin queues (search, status filter, pages); "View details" opens the full request, where the admin picks the customer
+// the person belongs to and approves, or rejects it.
 import { useCallback, useEffect, useState } from "react";
 import { api, errorText } from "@/lib/admin-api";
-import { Alert, Dialog, Empty, fmtDate, Pagination, Select, SkeletonRows, useConfirm, useToast } from "@/components/admin/ui";
+import { Alert, Dialog, Empty, fmtDate, Pagination, Select, SelectField, SkeletonRows, useConfirm, useToast } from "@/components/admin/ui";
 
 interface AccessRequest {
   id: string; organization: string; branch: string; name: string; email: string; phone: string; message: string; locale: string; status: string;
-  createdAt: string; handledAt: string | null; handledBy: string | null; customer: { id: string; name: string } | null; match: string | null; emailInUse: boolean;
+  createdAt: string; handledAt: string | null; handledBy: string | null; customer: { id: string; name: string } | null; emailInUse: boolean;
 }
 interface Page { items: AccessRequest[]; total: number; pageCount: number; counts: Record<string, number> }
 
@@ -41,7 +42,7 @@ export function AccessRequests() {
       </div>
       {error ? <Alert tone="danger">{error}</Alert> : null}
       <div className="inquiry-toolbar toolbar-search-first">
-        <input type="search" aria-label="Search requests" placeholder="Organisation, name, e-mail…" value={f.q} onChange={(e) => setFilter({ q: e.target.value })} />
+        <input type="search" aria-label="Search requests" placeholder="Name or e-mail…" value={f.q} onChange={(e) => setFilter({ q: e.target.value })} />
         <Select keepOrder aria-label="Filter by status" value={f.status} onChange={(e) => setFilter({ status: e.target.value })}>
           <option value="">All statuses{data ? ` (${all})` : ""}</option>
           {Object.entries(STATUS).map(([k, s]) => <option key={k} value={k}>{s.label}{data ? ` (${data.counts[k] ?? 0})` : ""}</option>)}
@@ -53,12 +54,12 @@ export function AccessRequests() {
         <>
           <div className="table-wrap">
             <table className="data">
-              <thead><tr><th>Organisation</th><th>Person</th><th>Status</th><th>Received</th><th><span className="visually-hidden">Actions</span></th></tr></thead>
+              <thead><tr><th>Person</th><th>Customer</th><th>Status</th><th>Received</th><th><span className="visually-hidden">Actions</span></th></tr></thead>
               <tbody>
                 {data.items.map((r) => (
                   <tr key={r.id} style={r.status === "PENDING" ? { boxShadow: "inset 3px 0 0 var(--color-warning)" } : undefined}>
-                    <td><strong>{r.organization}</strong>{r.branch ? <div className="small muted">{r.branch}</div> : null}</td>
-                    <td className="small">{r.name}<div className="muted">{r.email}</div></td>
+                    <td><strong>{r.name}</strong><div className="small muted">{r.email}</div></td>
+                    <td className="small">{r.customer ? r.customer.name : r.organization ? <span className="muted">{r.organization}</span> : <span className="muted">—</span>}</td>
                     <td><StatusBadge status={r.status} /></td>
                     <td className="small muted">{fmtDate(r.createdAt)}</td>
                     <td><button className="btn btn-secondary btn-sm" onClick={() => setOpen(r)} aria-label={`View details of the request from ${r.name}`}>View details</button></td>
@@ -75,19 +76,29 @@ export function AccessRequests() {
   );
 }
 
-/** The whole request; a new one is approved or rejected here (each after one confirmation). */
+/** The whole request; a new one is approved (for the customer chosen here) or rejected (each after one confirmation). */
 function RequestDetails({ req, onClose, onDone }: { req: AccessRequest; onClose: () => void; onDone: () => void }) {
   const toast = useToast();
   const confirm = useConfirm();
   const [busy, setBusy] = useState(false);
   const pending = req.status === "PENDING";
+  const [customers, setCustomers] = useState<{ id: string; name: string }[] | null>(null);
+  const [orgId, setOrgId] = useState("");
+  useEffect(() => {
+    if (!pending) return;
+    api<{ items: { id: string; name: string }[] }>("/admin/customers")
+      .then((d) => { setCustomers(d.items); if (d.items.length === 1) setOrgId(d.items[0].id); })
+      .catch((e) => toast(errorText(e), true));
+  }, [pending, toast]);
+  const chosen = customers?.find((c) => c.id === orgId);
 
   const approve = async () => {
-    const ok = await confirm({ title: `Approve the request of ${req.name}?`, message: <>An account is made for <strong>{req.organization}</strong> with access to all its branches, and {req.email} is e-mailed how to sign in.</>, confirmLabel: "Approve", tone: "success" });
+    if (!chosen) return;
+    const ok = await confirm({ title: `Approve the request of ${req.name}?`, message: <>{req.name} gets an account at <strong>{chosen.name}</strong> with access to all its branches, and {req.email} is e-mailed how to sign in.</>, confirmLabel: "Approve", tone: "success" });
     if (!ok) return;
     setBusy(true);
     try {
-      await api(`/admin/customer-access-requests/${req.id}/approve`, { method: "POST" });
+      await api(`/admin/customer-access-requests/${req.id}/approve`, { method: "POST", body: JSON.stringify({ organizationId: chosen.id }) });
       toast(`Request approved; ${req.name} has been e-mailed`); onDone();
     } catch (e) { toast(errorText(e), true); } finally { setBusy(false); }
   };
@@ -102,14 +113,15 @@ function RequestDetails({ req, onClose, onDone }: { req: AccessRequest; onClose:
   };
 
   const facts: [string, React.ReactNode][] = [
-    ["Organisation", req.organization],
-    ["Branch", req.branch || <span className="muted">— (all branches)</span>],
     ["Name", req.name],
     ["E-mail", <a key="e" href={`mailto:${req.email}`}>{req.email}</a>],
     ["Phone", req.phone ? <a key="p" href={`tel:${req.phone.replace(/\s/g, "")}`}>{req.phone}</a> : <span className="muted">—</span>],
     ["Received", fmtDate(req.createdAt)],
     ["Status", <StatusBadge key="s" status={req.status} />],
   ];
+  // Older requests still carry the organisation and branch the person typed in.
+  if (req.organization) facts.splice(0, 0, ["Organisation (as typed)", req.organization]);
+  if (req.branch) facts.splice(1, 0, ["Branch (as typed)", req.branch]);
   if (!pending) {
     facts.push([req.status === "APPROVED" ? "Approved" : "Rejected", <>{fmtDate(req.handledAt)}{req.handledBy ? ` by ${req.handledBy}` : ""}</>]);
     if (req.customer) facts.push(["Customer", <a key="c" href={`/admin/customers/${req.customer.id}#accounts`}>{req.customer.name}</a>]);
@@ -117,7 +129,7 @@ function RequestDetails({ req, onClose, onDone }: { req: AccessRequest; onClose:
 
   const footer = !pending ? <button className="btn btn-secondary" onClick={onClose}>Close</button> : <>
     <button className="btn btn-secondary" disabled={busy} onClick={reject}>Reject</button>
-    <button className="btn btn-primary" disabled={busy || req.emailInUse} onClick={approve}>{busy ? "Saving…" : "Approve"}</button>
+    <button className="btn btn-primary" disabled={busy || req.emailInUse || !chosen} onClick={approve}>{busy ? "Saving…" : "Approve"}</button>
   </>;
 
   return (
@@ -128,6 +140,17 @@ function RequestDetails({ req, onClose, onDone }: { req: AccessRequest; onClose:
       </dl>
       <h3 style={{ fontSize: "1rem", margin: "16px 0 6px" }}>Comments</h3>
       {req.message ? <p style={{ whiteSpace: "pre-wrap", margin: 0, overflowWrap: "anywhere" }}>{req.message}</p> : <p className="muted" style={{ margin: 0 }}>No comments.</p>}
+      {pending && !req.emailInUse ? (
+        <div style={{ marginTop: 16 }}>
+          {customers && customers.length === 0 ? (
+            <Alert tone="warning">There are no customers yet. Add the customer under <a href="/admin/customers">Customer portal</a> first, then approve this request.</Alert>
+          ) : (
+            <SelectField label="Customer *" keepOrder value={orgId} onChange={setOrgId} disabled={!customers || busy}
+              options={[{ value: "", label: customers ? "Choose the customer…" : "Loading…" }, ...(customers ?? []).map((c) => ({ value: c.id, label: c.name }))]}
+              hint="The person gets access to all branches of this customer." />
+          )}
+        </div>
+      ) : null}
     </Dialog>
   );
 }

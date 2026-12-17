@@ -24,8 +24,6 @@ class CustomerAccessController extends Controller
     public function store(Request $request): JsonResponse
     {
         $b = $request->validate([
-            'organization' => ['required', 'string', 'min:2', 'max:200'],
-            'branch' => ['sometimes', 'nullable', 'string', 'max:200'],
             'name' => ['required', 'string', 'min:2', 'max:200'],
             'email' => ['required', 'email', 'max:200'],
             'phone' => ['sometimes', 'nullable', 'string', 'max:40', FormGuard::PHONE],
@@ -34,7 +32,7 @@ class CustomerAccessController extends Controller
             'website' => ['sometimes', 'nullable', 'string', 'max:500'],
             'startedAt' => ['required', 'integer'],
         ], [
-            'organization.*' => 'Enter the name of your organisation', 'name.*' => 'Enter your name', 'email.*' => 'Enter a valid e-mail address',
+            'name.*' => 'Enter your name', 'email.*' => 'Enter a valid e-mail address',
             'phone.regex' => 'Enter a valid phone number',
         ]);
         if (FormGuard::isSpam($b)) {
@@ -51,7 +49,7 @@ class CustomerAccessController extends Controller
         }
         $r = new CustomerAccessRequest([
             'email' => $email, 'status' => 'PENDING',
-            'organization_name' => trim($b['organization']), 'branch' => $clean($b['branch'] ?? null), 'name' => trim($b['name']),
+            'name' => trim($b['name']),
             'phone' => $clean($b['phone'] ?? null), 'message' => $clean($b['message'] ?? null), 'locale' => $b['locale'],
         ]);
         try {
@@ -60,10 +58,10 @@ class CustomerAccessController extends Controller
             throw self::taken('REQUEST_EXISTS', 'A request with this e-mail address has already been sent');
         }
         $contact = (array) (Settings::get('business.contact') ?? []);
-        Mail::queue($email, 'customer.access_received', 'en', ['name' => $r->name, 'organization' => $r->organization_name,
+        Mail::queue($email, 'customer.access_received', 'en', ['name' => $r->name,
             'supportPhone' => (string) ($contact['customerServicePhone'] ?? '')], 'customer_access_request', $r->id, "customer.access_received:{$r->id}");
         if ($staff = (string) ($contact['customerServiceEmail'] ?? '')) {
-            Mail::queue($staff, 'customer.access_request', 'en', ['name' => $r->name, 'organization' => $r->organization_name, 'email' => $email,
+            Mail::queue($staff, 'customer.access_request', 'en', ['name' => $r->name, 'email' => $email,
                 'actionUrl' => config('fermeditech.web_origin').'/admin/customer-requests'], 'customer_access_request', $r->id, "customer.access_request:{$r->id}");
         }
 

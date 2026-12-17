@@ -201,7 +201,7 @@ class CustomerPortalTest extends TestCase
     private function requestAccess(array $over = []): \Illuminate\Testing\TestResponse
     {
         return $this->api('POST', '/api/public/customer-access-requests', array_merge([
-            'organization' => 'Axion Continu', 'branch' => 'Huis aan de Vecht', 'name' => 'Anne Dirkse', 'email' => 'Anne@Axion.test',
+            'name' => 'Anne Dirkse', 'email' => 'Anne@Axion.test',
             'phone' => '030 264 66 68', 'message' => 'Graag toegang', 'locale' => 'nl', 'website' => '', 'startedAt' => (int) (microtime(true) * 1000) - 10000,
         ], $over));
     }
@@ -219,6 +219,7 @@ class CustomerPortalTest extends TestCase
         $this->requestAccess(['message' => 'Nogmaals', 'email' => 'ANNE@axion.test'])->assertStatus(409)->assertJsonPath('error.code', 'REQUEST_EXISTS')->assertJsonPath('error.details.0.path', 'email');
         $this->assertSame(1, CustomerAccessRequest::count());
         $this->assertSame('Graag toegang', CustomerAccessRequest::first()->message);
+        $this->assertNull(CustomerAccessRequest::first()->organization_name); // the form no longer asks for it
         $this->assertSame(1, EmailLog::where('recipient', 'anne@axion.test')->where('template_key', 'customer.access_received')->count());
         $this->requestAccess(['email' => 'nope'])->assertStatus(400);
 
@@ -228,34 +229,40 @@ class CustomerPortalTest extends TestCase
         $c = $this->customer();
         $this->signIn($this->makeUser())->assertOk();
         $list = $this->api('GET', '/api/admin/customer-access-requests')->assertOk();
-        $list->assertJsonPath('items.0.email', 'anne@axion.test')->assertJsonPath('items.0.match', $c['o']->id)->assertJsonPath('counts.PENDING', 1);
+        $list->assertJsonPath('items.0.email', 'anne@axion.test')->assertJsonPath('items.0.organization', '')->assertJsonPath('counts.PENDING', 1);
         $id = $list->json('items.0.id');
-        // One step: the existing customer with the requested name, all branches, invitation e-mailed.
-        $this->api('POST', "/api/admin/customer-access-requests/{$id}/approve")->assertOk()->assertJsonPath('organizationId', $c['o']->id)->assertJsonPath('newOrganization', false);
-        $this->api('POST', "/api/admin/customer-access-requests/{$id}/approve")->assertStatus(409);
+        // The admin must choose an existing customer.
+        $this->api('POST', "/api/admin/customer-access-requests/{$id}/approve")->assertStatus(400)->assertJsonPath('error.details.0.path', 'organizationId');
+        $this->api('POST', "/api/admin/customer-access-requests/{$id}/approve", ['organizationId' => '01a2728c-91d7-791a-bde4-d83fa8f4d722'])->assertStatus(400);
+        $this->assertNull(User::where('email', 'anne@axion.test')->first());
+        // Approved for the chosen customer: all branches, invitation e-mailed.
+        $this->api('POST', "/api/admin/customer-access-requests/{$id}/approve", ['organizationId' => $c['o']->id])->assertOk()->assertJsonPath('organizationId', $c['o']->id);
+        $this->api('POST', "/api/admin/customer-access-requests/{$id}/approve", ['organizationId' => $c['o']->id])->assertStatus(409);
+        $this->assertSame($c['o']->id, CustomerUser::where('user_id', User::where('email', 'anne@axion.test')->value('id'))->value('organization_id'));
         $u = User::where('email', 'anne@axion.test')->firstOrFail();
         $this->assertSame('CUSTOMER', $u->type);
         $this->assertNull(CustomerUser::find($u->id)->location_id);
         $this->assertSame(1, EmailLog::where('recipient', 'anne@axion.test')->where('template_key', 'customer.invite')->count());
         // An address with an account cannot register again.
         $this->signOut();
-        $this->requestAccess(['organization' => 'Ander BV'])->assertStatus(409)->assertJsonPath('error.code', 'EMAIL_REGISTERED');
+        $this->requestAccess()->assertStatus(409)->assertJsonPath('error.code', 'EMAIL_REGISTERED');
         $this->signIn($this->makeUser())->assertOk();
 
-        // A request for a new organisation; another one is rejected.
+        // Another request is approved for the same customer (no new customer is made); a third one is rejected.
         $this->signOut();
-        $this->requestAccess(['organization' => 'Zorg Nieuw', 'email' => 'jan@nieuw.test'])->assertCreated();
-        $this->requestAccess(['organization' => 'Spam BV', 'email' => 'x@spam.test'])->assertCreated();
+        $this->requestAccess(['email' => 'jan@nieuw.test'])->assertCreated();
+        $this->requestAccess(['email' => 'x@spam.test'])->assertCreated();
         $this->signIn($this->makeUser())->assertOk();
         $pending = collect($this->api('GET', '/api/admin/customer-access-requests?status=PENDING')->json('items'))->keyBy('email');
-        $this->api('POST', "/api/admin/customer-access-requests/{$pending['jan@nieuw.test']['id']}/approve")->assertOk()->assertJsonPath('newOrganization', true);
-        $this->assertTrue(CustomerOrganization::where('name', 'Zorg Nieuw')->exists());
+        $orgs = CustomerOrganization::count();
+        $this->api('POST', "/api/admin/customer-access-requests/{$pending['jan@nieuw.test']['id']}/approve", ['organizationId' => $c['o']->id])->assertOk();
+        $this->assertSame($orgs, CustomerOrganization::count());
         $this->assertSame(1, EmailLog::where('recipient', 'jan@nieuw.test')->where('template_key', 'customer.invite')->count());
         $this->api('POST', "/api/admin/customer-access-requests/{$pending['x@spam.test']['id']}/reject")->assertOk();
         $this->assertNull(User::where('email', 'x@spam.test')->first());
         $this->assertSame(1, EmailLog::where('recipient', 'x@spam.test')->where('template_key', 'customer.access_rejected')->count());
         $this->signOut();
-        $this->requestAccess(['organization' => 'Spam BV', 'email' => 'x@spam.test'])->assertStatus(409)->assertJsonPath('error.code', 'REQUEST_EXISTS');
+        $this->requestAccess(['email' => 'x@spam.test'])->assertStatus(409)->assertJsonPath('error.code', 'REQUEST_EXISTS');
         $this->signIn($this->makeUser())->assertOk();
         $this->api('GET', '/api/admin/customer-access-requests?status=PENDING')->assertJsonPath('items', [])->assertJsonPath('total', 0);
         $this->api('GET', '/api/admin/customer-access-requests')->assertJsonPath('total', 3)->assertJsonPath('counts.APPROVED', 2)->assertJsonPath('counts.REJECTED', 1);
