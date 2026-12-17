@@ -116,7 +116,7 @@ function RequestDetails({ req, onClose, onDone }: { req: AccessRequest; onClose:
     if (!ok) return;
     setBusy(true);
     try {
-      await api(`/admin/customer-access-requests/${req.id}/approve`, { method: "POST", body: JSON.stringify({ organizationId: chosen.id }) });
+      await api(`/admin/customer-access-requests/${req.id}/approve`, { method: "POST", body: { organizationId: chosen.id } });
       toast(`Request approved; ${req.name} has been e-mailed`); onDone();
     } catch (e) { toast(errorText(e), true); } finally { setBusy(false); }
   };
@@ -124,7 +124,7 @@ function RequestDetails({ req, onClose, onDone }: { req: AccessRequest; onClose:
     if (reason.trim().length < 3) { setReasonError("Write why the request is rejected."); return; }
     setReasonError(""); setBusy(true);
     try {
-      await api(`/admin/customer-access-requests/${req.id}/reject`, { method: "POST", body: JSON.stringify({ reason: reason.trim() }) });
+      await api(`/admin/customer-access-requests/${req.id}/reject`, { method: "POST", body: { reason: reason.trim() } });
       toast(`Request rejected; ${req.name} has been e-mailed`); onDone();
     } catch (e) { toast(errorText(e), true); } finally { setBusy(false); }
   };
