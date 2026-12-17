@@ -104,6 +104,22 @@ input[type="text"], input[type="email"], input[type="password"], input[type="url
   width: 100%; min-height: 42px; padding: 9px 12px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-sm); background: #fff; font: inherit; color: var(--color-text);
 }
 textarea { min-height: 96px; resize: vertical; }
+/* One height for every one-line field (text, date and drop-down alike), and one drop-down arrow in every browser. */
+input[type="text"], input[type="email"], input[type="password"], input[type="url"], input[type="search"], input[type="datetime-local"], input[type="date"], input[type="number"], input[type="tel"], select { height: 44px; min-height: 44px; line-height: 1.4; }
+select { appearance: none; -webkit-appearance: none; padding-right: 36px; cursor: pointer;
+  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%2364748b' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 12px center; }
+select:disabled { background-color: var(--color-surface-2, #f1f5f9); cursor: not-allowed; }
+input[type="date"]::-webkit-calendar-picker-indicator { cursor: pointer; opacity: .6; }
+/* A form in groups: a small heading above each row of fields. */
+.form-group + .form-group { margin-top: var(--space-5); padding-top: var(--space-4); border-top: 1px solid var(--color-border); }
+.form-group > .grid + .field, .form-group > .field + .grid { margin-top: var(--space-4); }
+.form-group > h3 { margin: 0 0 var(--space-3); font-size: .8125rem; letter-spacing: .04em; text-transform: uppercase; color: var(--color-text-muted); }
+.order-badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px; background: color-mix(in srgb, var(--color-primary) 10%, #fff); color: var(--color-primary); font-weight: 700; font-size: .9375rem; }
+.order-badge.pending { background: var(--color-surface-2, #f1f5f9); color: var(--color-text-muted); font-weight: 600; }
+.device-card { border: 1px solid var(--color-border); border-radius: var(--radius-md, 10px); padding: var(--space-4); margin-bottom: var(--space-3); background: #fff; }
+.device-card > header { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); margin-bottom: var(--space-3); }
+.device-card > header strong { color: var(--color-navy); }
+.device-card .grid + .grid, .device-card .grid + .field, .device-card .field + .grid { margin-top: var(--space-3); }
 input:focus, select:focus, textarea:focus { outline: none; border-color: var(--color-primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 18%, transparent); }
 input[aria-invalid="true"], textarea[aria-invalid="true"] { border-color: var(--color-danger); }
 .check { display: flex; align-items: center; gap: var(--space-2); min-height: 36px; cursor: pointer; font-weight: 500; }
@@ -124,7 +140,7 @@ table.data tbody tr:hover { background: #fafcfe; }
 .toolbar input[type="search"] { max-width: 320px; }
 .toolbar select { width: auto; }
 .multiselect { position: relative; }
-.multiselect-btn { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 42px; padding: 9px 12px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-sm); background: #fff; font: inherit; color: var(--color-text); cursor: pointer; white-space: nowrap; }
+.multiselect-btn { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 44px; padding: 9px 12px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-sm); background: #fff; font: inherit; color: var(--color-text); cursor: pointer; white-space: nowrap; }
 .multiselect-btn svg { width: 16px; height: 16px; color: var(--color-text-muted); }
 .multiselect-btn[data-active] { border-color: var(--color-primary); color: var(--color-primary); font-weight: 600; }
 .multiselect-btn:focus-visible { outline: none; border-color: var(--color-primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 18%, transparent); }

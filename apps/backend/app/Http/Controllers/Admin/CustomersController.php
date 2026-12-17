@@ -426,7 +426,6 @@ class CustomersController extends Controller
         $date = ['sometimes', 'nullable', 'date_format:Y-m-d'];
         $b = $request->validate([
             'locationId' => $orgId ? ['required', 'uuid'] : ['sometimes', 'nullable'],
-            'orderNumber' => ['sometimes', 'nullable', 'string', 'max:60'],
             'status' => ['sometimes', Rule::in(self::STATUSES)],
             'pickupDate' => $date, 'deliveryDate' => $date,
             'contactName' => ['sometimes', 'nullable', 'string', 'max:200'], 'contactPhone' => ['sometimes', 'nullable', 'string', 'max:60'],
@@ -461,7 +460,7 @@ class CustomersController extends Controller
 
         return [
             'job' => [
-                'location_id' => $orgId ? $b['locationId'] : null, 'order_number' => self::nullable($b['orderNumber'] ?? null), 'status' => $b['status'] ?? 'PLANNED',
+                'location_id' => $orgId ? $b['locationId'] : null, 'status' => $b['status'] ?? 'PLANNED',
                 'pickup_date' => $b['pickupDate'] ?? null, 'delivery_date' => $b['deliveryDate'] ?? null,
                 'contact_name' => self::nullable($b['contactName'] ?? null), 'contact_phone' => self::nullable($b['contactPhone'] ?? null),
                 'invoice_status' => $b['invoiceStatus'] ?? 'NONE',
@@ -511,12 +510,28 @@ class CustomersController extends Controller
         return $members->count();
     }
 
+    /**
+     * Runs $create with the next order number: one higher than the highest numeric order number so far (at least
+     * 1001). A database lock makes two jobs saved at the same moment get different numbers.
+     */
+    private static function withNextOrderNumber(callable $create): CustomerRepairJob
+    {
+        DB::select("SELECT GET_LOCK('customer_job_order_number', 10)");
+        try {
+            $max = (int) DB::table('customer_repair_jobs')->whereRaw("`order_number` REGEXP '^[0-9]{1,18}$'")->max(DB::raw('CAST(`order_number` AS UNSIGNED)'));
+
+            return DB::transaction(fn () => $create((string) (max($max, 1000) + 1)));
+        } finally {
+            DB::select("SELECT RELEASE_LOCK('customer_job_order_number')");
+        }
+    }
+
     public function storeJob(Request $request, string $id): JsonResponse
     {
         $o = self::org($id);
         $i = self::jobInput($request, $o->id);
-        $j = DB::transaction(function () use ($o, $i) {
-            $j = CustomerRepairJob::create($i['job'] + ['organization_id' => $o->id]);
+        $j = self::withNextOrderNumber(function (string $number) use ($o, $i) {
+            $j = CustomerRepairJob::create($i['job'] + ['organization_id' => $o->id, 'order_number' => $number]);
             self::saveChildren($j, $i);
 
             return $j;
@@ -524,7 +539,7 @@ class CustomersController extends Controller
         $notified = $i['notify'] ? self::notify($j) : 0;
         Audit::log($request, 'customer.job_create', 'customer_repair_job', $j->id, ['orderNumber' => $j->order_number, 'devices' => count($i['items']), 'notified' => $notified]);
 
-        return response()->json(['id' => $j->id, 'notified' => $notified], 201);
+        return response()->json(['id' => $j->id, 'orderNumber' => $j->order_number, 'notified' => $notified], 201);
     }
 
     private static function job(string $jobId): CustomerRepairJob
@@ -646,8 +661,8 @@ class CustomersController extends Controller
     {
         $u = self::personal($userId);
         $i = self::jobInput($request, null, $u->id);
-        $j = DB::transaction(function () use ($u, $i) {
-            $j = CustomerRepairJob::create($i['job'] + ['organization_id' => null, 'owner_user_id' => $u->id]);
+        $j = self::withNextOrderNumber(function (string $number) use ($u, $i) {
+            $j = CustomerRepairJob::create($i['job'] + ['organization_id' => null, 'owner_user_id' => $u->id, 'order_number' => $number]);
             self::saveChildren($j, $i);
 
             return $j;
@@ -655,6 +670,6 @@ class CustomersController extends Controller
         $notified = $i['notify'] ? self::notify($j) : 0;
         Audit::log($request, 'customer.job_create', 'customer_repair_job', $j->id, ['orderNumber' => $j->order_number, 'owner' => $u->email, 'devices' => count($i['items']), 'notified' => $notified]);
 
-        return response()->json(['id' => $j->id, 'notified' => $notified], 201);
+        return response()->json(['id' => $j->id, 'orderNumber' => $j->order_number, 'notified' => $notified], 201);
     }
 }

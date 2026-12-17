@@ -131,11 +131,11 @@ class CustomerPortalTest extends TestCase
             'workOrderFileId' => $file['id'],
             'items' => [['brand' => 'Visionaire', 'model' => '5', 'serialNumber' => '1226589', 'runningHours' => '30058', 'workPerformed' => 'Sieve beds vervangen']],
             'loans' => [['brand' => 'Inogen', 'model' => 'G5', 'deliveredOn' => '2026-05-20']],
-        ])->assertCreated()->json('id');
+        ])->assertCreated()->assertJsonPath('orderNumber', '1001')->json('id'); // numbered automatically; a sent number is ignored
         $this->api('POST', "/api/admin/customers/{$id}/jobs", ['locationId' => $loc, 'pickupDate' => '2026-06-20', 'deliveryDate' => '2026-05-20'])
             ->assertStatus(400)->assertJsonPath('error.details.0.path', 'deliveryDate');
         $this->api('GET', "/api/admin/customer-jobs/{$job}")->assertOk()->assertJsonPath('items.0.serialNumber', '1226589')->assertJsonPath('loans.0.brand', 'Inogen')
-            ->assertJsonPath('workOrder.name', 'werkbon.pdf');
+            ->assertJsonPath('workOrder.name', 'werkbon.pdf')->assertJsonPath('orderNumber', '1001');
 
         $userId = $this->api('POST', "/api/admin/customers/{$id}/users", ['name' => 'Anne', 'email' => 'Anne@Axion.test', 'sendInvite' => true])->assertCreated()->json('id');
         $this->assertSame('customer.invite', EmailLog::where('recipient', 'anne@axion.test')->value('template_key'));
@@ -206,10 +206,13 @@ class CustomerPortalTest extends TestCase
         // Files of a customer or of another person cannot be used.
         $this->api('POST', "/api/admin/customer-accounts/{$anne->id}/jobs", $job + ['workOrderFileId' => $orgPdf])->assertStatus(400)->assertJsonPath('error.details.0.path', 'workOrderFileId');
         $this->api('POST', "/api/admin/customer-accounts/{$anne->id}/jobs", $job + ['workOrderFileId' => $bobPdf])->assertStatus(400);
-        $jobId = $this->api('POST', "/api/admin/customer-accounts/{$anne->id}/jobs", $job + ['workOrderFileId' => $pdf, 'notify' => true])->assertCreated()->assertJsonPath('notified', 1)->json('id');
+        $jobId = $this->api('POST', "/api/admin/customer-accounts/{$anne->id}/jobs", $job + ['workOrderFileId' => $pdf, 'notify' => true])->assertCreated()->assertJsonPath('notified', 1)->assertJsonPath('orderNumber', '1001')->json('id');
+        // The next job gets the next number; editing keeps the number.
+        $this->api('POST', "/api/admin/customer-accounts/{$bob->id}/jobs", ['items' => []])->assertCreated()->assertJsonPath('orderNumber', '1002');
         $this->assertSame(1, EmailLog::where('recipient', 'anne@personal.test')->where('template_key', 'customer.job_update_personal')->count());
-        $this->api('GET', "/api/admin/customer-jobs/{$jobId}")->assertOk()->assertJsonPath('organization', null)->assertJsonPath('owner.email', 'anne@personal.test')->assertJsonPath('location', null);
+        $this->api('GET', "/api/admin/customer-jobs/{$jobId}")->assertOk()->assertJsonPath('organization', null)->assertJsonPath('owner.email', 'anne@personal.test')->assertJsonPath('location', null)->assertJsonPath('orderNumber', '1001');
         $this->api('PUT', "/api/admin/customer-jobs/{$jobId}", array_merge($job, ['status' => 'DELIVERED', 'workOrderFileId' => $pdf]))->assertOk();
+        $this->assertSame('1001', CustomerRepairJob::find($jobId)->order_number);
         $this->api('GET', "/api/admin/customer-accounts/{$anne->id}")->assertJsonPath('jobs', 1)->assertJsonPath('repairs.0.status', 'DELIVERED');
         // Name, phone, sign-in; the password e-mail again.
         $this->api('PUT', "/api/admin/customer-accounts/{$anne->id}", ['name' => 'Anne de Vries', 'phone' => '0612345678', 'canSignIn' => true])->assertOk();
@@ -220,7 +223,7 @@ class CustomerPortalTest extends TestCase
         // Anne signs in and sees only her own job and file; no branches, nothing of the customer or of Bob.
         $this->signIn($anne, area: 'customer')->assertOk();
         $this->api('GET', '/api/customer/me')->assertOk()->assertJsonPath('personal', true)->assertJsonPath('organization', null);
-        $this->api('GET', '/api/customer/dashboard')->assertOk()->assertJsonCount(1, 'jobs')->assertJsonPath('jobs.0.orderNumber', 'P-1')->assertJsonPath('totals.devices', 1);
+        $this->api('GET', '/api/customer/dashboard')->assertOk()->assertJsonCount(1, 'jobs')->assertJsonPath('jobs.0.orderNumber', '1001')->assertJsonPath('totals.devices', 1);
         $this->api('GET', "/api/customer/jobs/{$jobId}")->assertOk()->assertJsonPath('location', null)->assertJsonPath('workOrder.id', $pdf);
         $this->api('GET', "/api/customer/files/{$pdf}")->assertOk();
         $this->api('GET', "/api/customer/files/{$bobPdf}")->assertNotFound();
@@ -233,7 +236,7 @@ class CustomerPortalTest extends TestCase
 
         // Bob sees nothing of Anne.
         $this->signIn($bob, area: 'customer')->assertOk();
-        $this->api('GET', '/api/customer/dashboard')->assertOk()->assertJsonCount(0, 'jobs');
+        $this->api('GET', '/api/customer/dashboard')->assertOk()->assertJsonCount(1, 'jobs')->assertJsonPath('jobs.0.orderNumber', '1002');
         $this->api('GET', "/api/customer/jobs/{$jobId}")->assertNotFound();
         $this->api('GET', "/api/customer/files/{$pdf}")->assertNotFound();
         $this->signOut();
