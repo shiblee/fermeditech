@@ -49,6 +49,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
       { href: "/admin/breakdowns", label: "Breakdowns", icon: "alert", perm: "breakdowns.view" },
       { href: "/admin/advice", label: "Tailored advice", icon: "lightbulb", perm: "inquiries.view" },
       { href: "/admin/customers", label: "Customer portal", icon: "users", perm: "service_requests.view" },
+      { href: "/admin/customer-accounts", label: "Personal accounts", icon: "user", perm: "service_requests.view" },
       { href: "/admin/customer-requests", label: "Customer requests", icon: "mail", perm: "service_requests.view" },
     ],
   },

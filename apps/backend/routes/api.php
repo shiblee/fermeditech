@@ -219,6 +219,12 @@ Route::prefix('admin')->middleware('admin')->group(function () {
         Route::delete('/customer-users/{userId}', 'destroyUser');
         Route::get('/customer-jobs/{jobId}', 'showJob');
         Route::put('/customer-jobs/{jobId}', 'updateJob');
+        Route::get('/customer-accounts', 'accounts');
+        Route::get('/customer-accounts/{userId}', 'account');
+        Route::put('/customer-accounts/{userId}', 'updateAccount');
+        Route::post('/customer-accounts/{userId}/invite', 'resendAccount');
+        Route::post('/customer-accounts/{userId}/files', 'uploadAccountFile');
+        Route::post('/customer-accounts/{userId}/jobs', 'storeAccountJob');
     });
     Route::controller(\App\Http\Controllers\Admin\HolidayController::class)->group(function () {
         Route::get('/holiday', 'index')->middleware('permission:holiday.view');

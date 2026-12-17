@@ -18,7 +18,8 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * The customer portal (/api/customer): the organisation's repair jobs, devices, branches and documents. An account
- * limited to one branch sees only that branch. Anything of another organisation (or branch) is a 404.
+ * limited to one branch sees only that branch. A personal account (no organisation) sees only the jobs and files
+ * added to that person, and has no branches. Anything else is a 404.
  */
 class CustomerAreaController extends Controller
 {
@@ -35,7 +36,8 @@ class CustomerAreaController extends Controller
         $user = AuthContext::of($request)->user;
 
         return response()->json([
-            'organization' => CustomerPortal::organization($m->organization, self::FILES),
+            'personal' => CustomerPortal::isPersonal($m),
+            'organization' => CustomerPortal::isPersonal($m) ? null : CustomerPortal::organization($m->organization, self::FILES),
             'location' => $m->location_id ? ['id' => $m->location_id, 'name' => CustomerLocation::find($m->location_id)?->name ?? ''] : null,
             'user' => ['name' => $user->name, 'email' => $user->email, 'locale' => $user->locale],
         ]);
@@ -68,6 +70,9 @@ class CustomerAreaController extends Controller
     public function locations(Request $request): JsonResponse
     {
         $m = self::m($request);
+        if (CustomerPortal::isPersonal($m)) {
+            return response()->json(['items' => []]);
+        }
         $rows = CustomerPortal::locationsQuery($m)->withCount('jobs')->orderBy('name')->get();
         $devices = CustomerRepairItem::join('customer_repair_jobs as j', 'j.id', '=', 'customer_repair_items.job_id')
             ->where('j.organization_id', $m->organization_id)->selectRaw('j.location_id, COUNT(*) AS n')->groupBy('j.location_id')->pluck('n', 'location_id');
@@ -113,9 +118,11 @@ class CustomerAreaController extends Controller
     {
         Http::uuid($id);
         $m = self::m($request);
-        $f = CustomerFile::where('organization_id', $m->organization_id)->find($id) ?? throw ApiError::notFound('File');
-        $org = $m->organization;
-        $visible = in_array($f->id, [$org->logo_file_id, $org->loan_terms_file_id], true)
+        $personal = CustomerPortal::isPersonal($m);
+        $f = ($personal ? CustomerFile::whereNull('organization_id')->where('owner_user_id', $m->user_id) : CustomerFile::where('organization_id', $m->organization_id))
+            ->find($id) ?? throw ApiError::notFound('File');
+        $org = $personal ? null : $m->organization;
+        $visible = ($org && in_array($f->id, [$org->logo_file_id, $org->loan_terms_file_id], true))
             || CustomerPortal::jobsQuery($m)->where(fn ($q) => $q->where('work_order_file_id', $f->id)->orWhere('invoice_file_id', $f->id)
                 ->orWhereHas('items', fn ($i) => $i->where('photo_file_id', $f->id)))->exists();
         if (! $visible) {

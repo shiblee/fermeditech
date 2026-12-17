@@ -4,7 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Relations;
 
-/** A repair round at one branch: picked up, repaired and delivered back, with work order and invoice. */
+/** A repair round at one branch (or for one personal account): picked up, repaired and delivered back, with work order and invoice. */
 class CustomerRepairJob extends Model
 {
     protected $table = 'customer_repair_jobs';
@@ -22,6 +22,12 @@ class CustomerRepairJob extends Model
     public function location(): Relations\BelongsTo
     {
         return $this->belongsTo(CustomerLocation::class, 'location_id', 'id');
+    }
+
+    /** The personal account the job belongs to (jobs without organisation). */
+    public function owner(): Relations\BelongsTo
+    {
+        return $this->belongsTo(User::class, 'owner_user_id', 'id');
     }
 
     public function items(): Relations\HasMany

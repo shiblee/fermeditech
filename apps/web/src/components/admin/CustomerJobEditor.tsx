@@ -1,6 +1,7 @@
 "use client";
 // Customer portal (admin) → a repair job: branch, dates, contact, status, invoice, work order and invoice files,
-// the repaired devices (with photo and work performed) and loan equipment. Used for new and existing jobs.
+// the repaired devices (with photo and work performed) and loan equipment. Used for new and existing jobs, of a
+// customer (customerId, with a branch) or of a personal account (accountId, without branch).
 import { useEffect, useState } from "react";
 import { api, errorText } from "@/lib/admin-api";
 import { Alert, Checkbox, SelectField, SkeletonRows, TextField, useToast } from "./ui";
@@ -18,19 +19,25 @@ const BRANDS = ["Inogen", "Invacare", "Kröber", "Visionaire", "Philips", "DeVil
 const EMPTY_ITEM: Item = { brand: "", model: "", serialNumber: "", runningHours: "", workPerformed: "", photo: null };
 const EMPTY_LOAN: Loan = { brand: "", model: "", serialNumber: "", deliveredOn: "", returnedOn: "", notes: "" };
 
-export function CustomerJobEditor({ customerId, jobId }: { customerId: string; jobId?: string }) {
+export function CustomerJobEditor({ customerId = "", accountId, jobId }: { customerId?: string; accountId?: string; jobId?: string }) {
   const toast = useToast();
   const [customer, setCustomer] = useState<{ name: string; locations: Loc[] } | null>(null);
   const [f, setF] = useState<Form | null>(null);
   const [errs, setErrs] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const back = `/admin/customers/${customerId}#jobs`;
+  const personal = Boolean(accountId);
+  const back = personal ? `/admin/customer-accounts/${accountId}` : `/admin/customers/${customerId}#jobs`;
 
   useEffect(() => {
     (async () => {
-      const c = await api<{ organization: { name: string }; locations: Loc[] }>(`/admin/customers/${customerId}`);
-      setCustomer({ name: c.organization.name, locations: c.locations });
+      if (personal) {
+        const a = await api<{ name: string; email: string }>(`/admin/customer-accounts/${accountId}`);
+        setCustomer({ name: a.name, locations: [] });
+      } else {
+        const c = await api<{ organization: { name: string }; locations: Loc[] }>(`/admin/customers/${customerId}`);
+        setCustomer({ name: c.organization.name, locations: c.locations });
+      }
       if (!jobId) {
         setF({ locationId: "", orderNumber: "", status: "PLANNED", pickupDate: "", deliveryDate: "", contactName: "", contactPhone: "", invoiceStatus: "NONE",
           workOrder: null, invoice: null, notes: "", items: [{ ...EMPTY_ITEM }], loans: [], notify: false });
@@ -38,14 +45,14 @@ export function CustomerJobEditor({ customerId, jobId }: { customerId: string; j
       }
       const j = await api<any>(`/admin/customer-jobs/${jobId}`);
       setF({
-        locationId: j.location.id, orderNumber: j.orderNumber, status: j.status, pickupDate: j.pickupDate ?? "", deliveryDate: j.deliveryDate ?? "",
+        locationId: j.location?.id ?? "", orderNumber: j.orderNumber, status: j.status, pickupDate: j.pickupDate ?? "", deliveryDate: j.deliveryDate ?? "",
         contactName: j.contactName, contactPhone: j.contactPhone, invoiceStatus: j.invoiceStatus, workOrder: j.workOrder, invoice: j.invoice, notes: j.notes,
         items: j.items.map((i: any) => ({ brand: i.brand, model: i.model, serialNumber: i.serialNumber, runningHours: i.runningHours, workPerformed: i.workPerformed, photo: i.photo })),
         loans: j.loans.map((l: any) => ({ brand: l.brand, model: l.model, serialNumber: l.serialNumber, deliveredOn: l.deliveredOn ?? "", returnedOn: l.returnedOn ?? "", notes: l.notes })),
         notify: false,
       });
     })().catch((e) => setError(errorText(e)));
-  }, [customerId, jobId]);
+  }, [customerId, accountId, personal, jobId]);
 
   if (error) return <><p><a href={back}>← Back</a></p><Alert tone="danger">{error}</Alert></>;
   if (!f || !customer) return <SkeletonRows rows={10} />;
@@ -68,8 +75,9 @@ export function CustomerJobEditor({ customerId, jobId }: { customerId: string; j
       loans: f.loans.filter((l) => l.brand.trim() || l.model.trim() || l.serialNumber.trim()).map((l) => ({ ...l, deliveredOn: l.deliveredOn || null, returnedOn: l.returnedOn || null })),
     };
     try {
-      const r = jobId ? await api<{ notified: number }>(`/admin/customer-jobs/${jobId}`, { method: "PUT", body }) : await api<{ notified: number }>(`/admin/customers/${customerId}/jobs`, { body });
-      toast(r.notified ? `Repair job saved; ${r.notified} account(s) e-mailed` : "Repair job saved");
+      const r = jobId ? await api<{ notified: number }>(`/admin/customer-jobs/${jobId}`, { method: "PUT", body })
+        : await api<{ notified: number }>(personal ? `/admin/customer-accounts/${accountId}/jobs` : `/admin/customers/${customerId}/jobs`, { body });
+      toast(r.notified ? (personal ? `Repair job saved; ${customer?.name ?? "the customer"} has been e-mailed` : `Repair job saved; ${r.notified} account(s) e-mailed`) : "Repair job saved");
       location.href = back;
     } catch (e) {
       const fe = fieldErrorsOf(e);
@@ -84,7 +92,7 @@ export function CustomerJobEditor({ customerId, jobId }: { customerId: string; j
       <div className="page-header">
         <div><h1>{jobId ? "Edit repair job" : "New repair job"}</h1><p className="muted" style={{ margin: 0 }}>{customer.name}</p></div>
         <div className="btn-row">
-          <button className="btn btn-primary" disabled={busy || !f.locationId} onClick={save}>{busy ? "Saving…" : "Save"}</button>
+          <button className="btn btn-primary" disabled={busy || (!personal && !f.locationId)} onClick={save}>{busy ? "Saving…" : "Save"}</button>
         </div>
       </div>
       <datalist id="cust-brands">{BRANDS.map((b) => <option key={b} value={b} />)}</datalist>
@@ -93,8 +101,8 @@ export function CustomerJobEditor({ customerId, jobId }: { customerId: string; j
         <section className="card">
           <h2 style={{ marginTop: 0 }}>Repair job</h2>
           <div className="grid grid-2">
-            <SelectField label="Branch *" keepOrder value={f.locationId} onChange={pickLocation}
-              options={[{ value: "", label: "Choose a branch…" }, ...customer.locations.map((l) => ({ value: l.id, label: l.name }))]} />
+            {personal ? null : <SelectField label="Branch *" keepOrder value={f.locationId} onChange={pickLocation}
+              options={[{ value: "", label: "Choose a branch…" }, ...customer.locations.map((l) => ({ value: l.id, label: l.name }))]} />}
             <TextField label="Order number" value={f.orderNumber} onChange={(orderNumber) => set({ orderNumber })} error={errs.orderNumber} />
             <TextField label="Pickup date" type="date" value={f.pickupDate} onChange={(pickupDate) => set({ pickupDate })} error={errs.pickupDate} />
             <TextField label="Delivery date" type="date" value={f.deliveryDate} onChange={(deliveryDate) => set({ deliveryDate })} error={errs.deliveryDate} />
@@ -108,10 +116,10 @@ export function CustomerJobEditor({ customerId, jobId }: { customerId: string; j
         </section>
         <aside className="card">
           <h2 style={{ marginTop: 0 }}>Documents</h2>
-          <FilePicker customerId={customerId} label="Work order (werkbon, PDF)" value={f.workOrder} onChange={(workOrder) => set({ workOrder })} />
-          <FilePicker customerId={customerId} label="Invoice (factuur, PDF)" value={f.invoice} onChange={(invoice) => set({ invoice })} />
+          <FilePicker customerId={customerId} accountId={accountId} label="Work order (werkbon, PDF)" value={f.workOrder} onChange={(workOrder) => set({ workOrder })} />
+          <FilePicker customerId={customerId} accountId={accountId} label="Invoice (factuur, PDF)" value={f.invoice} onChange={(invoice) => set({ invoice })} />
           <Checkbox label="E-mail the customer about this repair when saving" checked={f.notify} onChange={(notify) => set({ notify })}
-            hint="Sent to the customer's accounts that see this branch, with the status and a link to the portal." />
+            hint={personal ? "Sent to this person, with the status and a link to the portal." : "Sent to the customer's accounts that see this branch, with the status and a link to the portal."} />
         </aside>
       </div>
 
@@ -135,7 +143,7 @@ export function CustomerJobEditor({ customerId, jobId }: { customerId: string; j
             </div>
             <TextField label="Work performed" multiline rows={2} value={it.workPerformed} onChange={(workPerformed) => setItem(i, { workPerformed })} />
             <div style={{ display: "flex", gap: 12, alignItems: "end", flexWrap: "wrap", justifyContent: "space-between" }}>
-              <FilePicker customerId={customerId} label="Photo" image accept="image/jpeg,image/png,image/webp" value={it.photo} onChange={(photo) => setItem(i, { photo })} />
+              <FilePicker customerId={customerId} accountId={accountId} label="Photo" image accept="image/jpeg,image/png,image/webp" value={it.photo} onChange={(photo) => setItem(i, { photo })} />
               <div className="btn-row">
                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => set({ items: [...f.items.slice(0, i + 1), { ...it, serialNumber: "", runningHours: "" }, ...f.items.slice(i + 1)] })}>Duplicate</button>
                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => set({ items: f.items.filter((_, n) => n !== i) })}>Remove</button>
@@ -172,7 +180,7 @@ export function CustomerJobEditor({ customerId, jobId }: { customerId: string; j
 
       <div className="btn-row" style={{ marginTop: 16, justifyContent: "flex-end" }}>
         <a className="btn btn-secondary" href={back}>Cancel</a>
-        <button className="btn btn-primary" disabled={busy || !f.locationId} onClick={save}>{busy ? "Saving…" : "Save"}</button>
+        <button className="btn btn-primary" disabled={busy || (!personal && !f.locationId)} onClick={save}>{busy ? "Saving…" : "Save"}</button>
       </div>
     </>
   );

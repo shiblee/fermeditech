@@ -31,7 +31,8 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Admin side of the customer portal (/api/admin/customers…): organisations, their branches, sign-in accounts,
- * repair jobs with devices and loan equipment, and their private files.
+ * repair jobs with devices and loan equipment, and their private files; and personal accounts
+ * (/api/admin/customer-accounts…): people approved from an access request, with their own repair jobs and files.
  */
 class CustomersController extends Controller
 {
@@ -263,10 +264,10 @@ class CustomersController extends Controller
     }
 
     /** After an approved access request: the request was approved, and the button opens the set-password page for this address. */
-    private static function inviteApproved(User $u, string $orgName): void
+    private static function inviteApproved(User $u): void
     {
         $origin = config('fermeditech.web_origin');
-        Mail::queue($u->email, 'customer.access_approved', 'en', ['name' => $u->name, 'organization' => $orgName, 'email' => $u->email,
+        Mail::queue($u->email, 'customer.access_approved', 'en', ['name' => $u->name, 'email' => $u->email,
             'loginUrl' => $origin.CustomerAuthController::path('en', 'login'),
             'actionUrl' => $origin.CustomerAuthController::path('en', 'forgot').'?email='.rawurlencode($u->email)], 'user', $u->id, immediate: true);
     }
@@ -353,10 +354,12 @@ class CustomersController extends Controller
         $rows = $query->orderByRaw("status = 'PENDING' DESC")->orderByDesc('created_at')->forPage($p['page'], $p['pageSize'])->get();
         $orgs = CustomerOrganization::whereIn('id', $rows->pluck('organization_id')->filter())->pluck('name', 'id');
         $names = Actor::names($rows->pluck('handled_by')->filter());
+        $accounts = User::whereIn('id', $rows->pluck('user_id')->filter())->where('type', 'CUSTOMER')->pluck('id', 'id');
         $items = $rows->map(fn (CustomerAccessRequest $r) => [
             'id' => $r->id, 'organization' => $r->organization_name ?? '', 'branch' => $r->branch ?? '', 'name' => $r->name, 'email' => $r->email, 'phone' => $r->phone ?? '',
             'message' => $r->message ?? '', 'locale' => $r->locale, 'status' => $r->status, 'createdAt' => Model::iso($r->created_at), 'handledAt' => Model::iso($r->handled_at),
             'handledBy' => $r->handled_by ? ($names[$r->handled_by] ?? null) : null, 'customer' => $r->organization_id ? ['id' => $r->organization_id, 'name' => $orgs[$r->organization_id] ?? ''] : null,
+            'accountId' => $r->status === 'APPROVED' && ! $r->organization_id && $r->user_id && isset($accounts[$r->user_id]) ? $r->user_id : null,
             'emailInUse' => $r->status === 'PENDING' && User::where('email', $r->email)->exists(),
             'rejectionReason' => $r->rejection_reason ?? '',
         ])->values()->all();
@@ -372,33 +375,28 @@ class CustomersController extends Controller
         return CustomerAccessRequest::find($id) ?? throw ApiError::notFound('Request');
     }
 
-    /**
-     * Approves a request: the person gets an account at the customer the admin chose (organizationId), sees all its
-     * branches, and is e-mailed the invitation to set a password.
-     */
+    /** Approves a request: the person gets a personal customer-portal account and is e-mailed how to create a password. */
     public function approveAccess(Request $request, string $requestId): JsonResponse
     {
         $r = self::accessRequest($requestId);
         if ($r->status !== 'PENDING') {
             throw ApiError::conflict('This request has already been handled');
         }
-        $orgId = $request->validate(['organizationId' => ['required', 'uuid']], ['organizationId.*' => 'Choose the customer this person belongs to'])['organizationId'];
-        $org = CustomerOrganization::find($orgId) ?? throw self::field('organizationId', 'Choose the customer this person belongs to');
         if (User::where('email', $r->email)->exists()) {
             throw ApiError::conflict('This e-mail address already has an account');
         }
-        $user = DB::transaction(function () use ($r, $org, $request) {
+        $user = DB::transaction(function () use ($r, $request) {
+            // A personal account: no organisation, no branch. Repair jobs are added to this person directly.
             $user = User::create(['email' => $r->email, 'name' => $r->name, 'phone' => $r->phone, 'type' => 'CUSTOMER', 'locale' => 'en',
                 'is_active' => true, 'password_hash' => Password::hash(Crypto::randomToken(32))]);
-            CustomerUser::create(['user_id' => $user->id, 'organization_id' => $org->id, 'location_id' => null]);
-            $r->forceFill(['status' => 'APPROVED', 'organization_id' => $org->id, 'user_id' => $user->id, 'handled_by' => Actor::id($request), 'handled_at' => now()])->save();
+            $r->forceFill(['status' => 'APPROVED', 'organization_id' => null, 'user_id' => $user->id, 'handled_by' => Actor::id($request), 'handled_at' => now()])->save();
 
             return $user;
         });
-        self::inviteApproved($user, $org->name);
-        Audit::log($request, 'customer.access_approve', 'customer_access_request', $r->id, ['email' => $r->email, 'organization' => $org->name]);
+        self::inviteApproved($user);
+        Audit::log($request, 'customer.access_approve', 'customer_access_request', $r->id, ['email' => $r->email]);
 
-        return response()->json(['ok' => true, 'organizationId' => $org->id, 'userId' => $user->id]);
+        return response()->json(['ok' => true, 'userId' => $user->id]);
     }
 
     /** Rejects a request with the admin's reason; the person is e-mailed that it was rejected, with that reason. */
@@ -422,11 +420,12 @@ class CustomersController extends Controller
 
     /* ───── repair jobs ───── */
 
-    private static function jobInput(Request $request, string $orgId): array
+    /** The job fields: for an organisation's job ($orgId) a branch is required; a personal job ($ownerUserId) has none. */
+    private static function jobInput(Request $request, ?string $orgId, ?string $ownerUserId = null): array
     {
         $date = ['sometimes', 'nullable', 'date_format:Y-m-d'];
         $b = $request->validate([
-            'locationId' => ['required', 'uuid'],
+            'locationId' => $orgId ? ['required', 'uuid'] : ['sometimes', 'nullable'],
             'orderNumber' => ['sometimes', 'nullable', 'string', 'max:60'],
             'status' => ['sometimes', Rule::in(self::STATUSES)],
             'pickupDate' => $date, 'deliveryDate' => $date,
@@ -444,7 +443,7 @@ class CustomersController extends Controller
             'loans.*.returnedOn' => ['sometimes', 'nullable', 'date_format:Y-m-d'], 'loans.*.notes' => ['sometimes', 'nullable', 'string', 'max:2000'],
             'notify' => ['sometimes', 'boolean'],
         ], ['items.*.brand.required' => 'Enter the brand of every device', 'loans.*.brand.required' => 'Enter the brand of every loan device']);
-        if (! CustomerLocation::whereKey($b['locationId'])->where('organization_id', $orgId)->exists()) {
+        if ($orgId && ! CustomerLocation::whereKey($b['locationId'])->where('organization_id', $orgId)->exists()) {
             throw self::field('locationId', 'Choose a branch of this customer');
         }
         if (! empty($b['pickupDate']) && ! empty($b['deliveryDate']) && $b['deliveryDate'] < $b['pickupDate']) {
@@ -453,7 +452,7 @@ class CustomersController extends Controller
         $items = array_values(array_map(fn ($it, $n) => [
             'brand' => trim($it['brand']), 'model' => self::nullable($it['model'] ?? null), 'serial_number' => self::nullable($it['serialNumber'] ?? null),
             'running_hours' => self::nullable($it['runningHours'] ?? null), 'work_performed' => self::nullable($it['workPerformed'] ?? null),
-            'photo_file_id' => CustomerPortal::assertFile($it['photoFileId'] ?? null, $orgId, "items.{$n}.photoFileId"), 'position' => $n,
+            'photo_file_id' => CustomerPortal::assertFile($it['photoFileId'] ?? null, $orgId, "items.{$n}.photoFileId", $ownerUserId), 'position' => $n,
         ], $b['items'] ?? [], array_keys($b['items'] ?? [])));
         $loans = array_values(array_map(fn ($l, $n) => [
             'brand' => trim($l['brand']), 'model' => self::nullable($l['model'] ?? null), 'serial_number' => self::nullable($l['serialNumber'] ?? null),
@@ -462,12 +461,12 @@ class CustomersController extends Controller
 
         return [
             'job' => [
-                'location_id' => $b['locationId'], 'order_number' => self::nullable($b['orderNumber'] ?? null), 'status' => $b['status'] ?? 'PLANNED',
+                'location_id' => $orgId ? $b['locationId'] : null, 'order_number' => self::nullable($b['orderNumber'] ?? null), 'status' => $b['status'] ?? 'PLANNED',
                 'pickup_date' => $b['pickupDate'] ?? null, 'delivery_date' => $b['deliveryDate'] ?? null,
                 'contact_name' => self::nullable($b['contactName'] ?? null), 'contact_phone' => self::nullable($b['contactPhone'] ?? null),
                 'invoice_status' => $b['invoiceStatus'] ?? 'NONE',
-                'work_order_file_id' => CustomerPortal::assertFile($b['workOrderFileId'] ?? null, $orgId, 'workOrderFileId'),
-                'invoice_file_id' => CustomerPortal::assertFile($b['invoiceFileId'] ?? null, $orgId, 'invoiceFileId'),
+                'work_order_file_id' => CustomerPortal::assertFile($b['workOrderFileId'] ?? null, $orgId, 'workOrderFileId', $ownerUserId),
+                'invoice_file_id' => CustomerPortal::assertFile($b['invoiceFileId'] ?? null, $orgId, 'invoiceFileId', $ownerUserId),
                 'notes' => self::nullable($b['notes'] ?? null),
             ],
             'items' => $items, 'loans' => $loans, 'notify' => (bool) ($b['notify'] ?? false),
@@ -486,13 +485,22 @@ class CustomersController extends Controller
         }
     }
 
-    /** E-mails the job's status to the customer's accounts that see this branch. */
+    /** E-mails the job's status to the customer's accounts that see this branch, or to the person of a personal job. */
     private static function notify(CustomerRepairJob $j): int
     {
+        $labels = ['PLANNED' => ['Gepland', 'Planned'], 'PICKED_UP' => ['Opgehaald', 'Picked up'], 'IN_REPAIR' => ['In reparatie', 'In repair'], 'DELIVERED' => ['Geleverd', 'Delivered']];
+        if (! $j->organization_id) {
+            $owner = User::where('type', 'CUSTOMER')->where('is_active', true)->find($j->owner_user_id);
+            if ($owner) {
+                Mail::queue($owner->email, 'customer.job_update_personal', 'en', ['name' => $owner->name, 'orderNumber' => $j->order_number ?? '-', 'status' => $labels[$j->status][1],
+                    'actionUrl' => config('fermeditech.web_origin')."/customer/jobs/{$j->id}"], 'customer_repair_job', $j->id);
+            }
+
+            return $owner ? 1 : 0;
+        }
         $j->load(['location', 'organization']);
         $members = CustomerUser::where('organization_id', $j->organization_id)->where(fn ($q) => $q->whereNull('location_id')->orWhere('location_id', $j->location_id))
             ->with('user')->get()->filter(fn ($m) => $m->user && $m->user->is_active);
-        $labels = ['PLANNED' => ['Gepland', 'Planned'], 'PICKED_UP' => ['Opgehaald', 'Picked up'], 'IN_REPAIR' => ['In reparatie', 'In repair'], 'DELIVERED' => ['Geleverd', 'Delivered']];
         foreach ($members as $m) {
             Mail::queue($m->user->email, 'customer.job_update', 'en', [
                 'name' => $m->user->name, 'location' => $j->location->name, 'orderNumber' => $j->order_number ?? '-', 'status' => $labels[$j->status][1],
@@ -523,20 +531,23 @@ class CustomersController extends Controller
     {
         Http::uuid($jobId);
 
-        return CustomerRepairJob::with(['location', 'items', 'loans', 'organization'])->find($jobId) ?? throw ApiError::notFound('Repair job');
+        return CustomerRepairJob::with(['location', 'items', 'loans', 'organization', 'owner'])->find($jobId) ?? throw ApiError::notFound('Repair job');
     }
 
     public function showJob(string $jobId): JsonResponse
     {
         $j = self::job($jobId);
 
-        return response()->json(CustomerPortal::jobDetail($j, self::FILES) + ['organization' => ['id' => $j->organization->id, 'name' => $j->organization->name]]);
+        return response()->json(CustomerPortal::jobDetail($j, self::FILES) + [
+            'organization' => $j->organization ? ['id' => $j->organization->id, 'name' => $j->organization->name] : null,
+            'owner' => $j->owner ? ['id' => $j->owner->id, 'name' => $j->owner->name, 'email' => $j->owner->email] : null,
+        ]);
     }
 
     public function updateJob(Request $request, string $jobId): JsonResponse
     {
         $j = self::job($jobId);
-        $i = self::jobInput($request, $j->organization_id);
+        $i = self::jobInput($request, $j->organization_id, $j->owner_user_id);
         DB::transaction(function () use ($j, $i) {
             $j->forceFill($i['job'])->save();
             self::saveChildren($j, $i);
@@ -545,5 +556,105 @@ class CustomersController extends Controller
         Audit::log($request, 'customer.job_update', 'customer_repair_job', $j->id, ['orderNumber' => $j->order_number, 'status' => $j->status, 'devices' => count($i['items']), 'notified' => $notified]);
 
         return response()->json(['ok' => true, 'notified' => $notified]);
+    }
+
+    /* ───── personal accounts (approved access requests) ───── */
+
+    /** A CUSTOMER account that is not linked to any organisation. */
+    private static function personal(string $userId): User
+    {
+        Http::uuid($userId);
+        $u = User::where('type', 'CUSTOMER')->whereNull('deleted_at')->find($userId);
+        if (! $u || CustomerUser::whereKey($u->id)->exists()) {
+            throw ApiError::notFound('Account');
+        }
+
+        return $u;
+    }
+
+    private static function personalRow(User $u, int $jobs): array
+    {
+        return ['id' => $u->id, 'name' => $u->name, 'email' => $u->email, 'phone' => $u->phone ?? '', 'canSignIn' => (bool) $u->is_active,
+            'jobs' => $jobs, 'createdAt' => Model::iso($u->created_at)];
+    }
+
+    /** Personal accounts, newest first: ?q (name, e-mail, phone). */
+    public function accounts(Request $request): JsonResponse
+    {
+        $q = trim((string) $request->query('q', ''));
+        $rows = User::where('type', 'CUSTOMER')->whereNull('deleted_at')->whereNotIn('id', CustomerUser::select('user_id'))
+            ->when($q !== '', fn ($w) => $w->where(fn ($x) => $x->where('name', 'like', "%{$q}%")->orWhere('email', 'like', "%{$q}%")->orWhere('phone', 'like', "%{$q}%")))
+            ->orderByDesc('created_at')->limit(500)->get();
+        $jobs = CustomerRepairJob::whereNull('organization_id')->whereIn('owner_user_id', $rows->pluck('id'))->selectRaw('owner_user_id, COUNT(*) AS n')->groupBy('owner_user_id')->pluck('n', 'owner_user_id');
+
+        return response()->json(['items' => $rows->map(fn (User $u) => self::personalRow($u, (int) ($jobs[$u->id] ?? 0)))->values()->all()]);
+    }
+
+    /** One person with their repair jobs (newest pickup first). */
+    public function account(string $userId): JsonResponse
+    {
+        $u = self::personal($userId);
+        $jobs = CustomerRepairJob::whereNull('organization_id')->where('owner_user_id', $u->id)->with(['location', 'items'])
+            ->orderByDesc('pickup_date')->orderByDesc('created_at')->get();
+
+        return response()->json(self::personalRow($u, $jobs->count()) + ['repairs' => $jobs->map(fn ($j) => CustomerPortal::jobSummary($j))->values()->all()]);
+    }
+
+    /** Name, phone and whether the person can sign in (blocking signs them out). */
+    public function updateAccount(Request $request, string $userId): JsonResponse
+    {
+        $u = self::personal($userId);
+        $b = $request->validate([
+            'name' => ['required', 'string', 'min:2', 'max:200'],
+            'phone' => ['sometimes', 'nullable', 'string', 'max:60'],
+            'canSignIn' => ['required', 'boolean'],
+        ], ['name.*' => 'Enter the name (at least 2 characters)']);
+        $blocked = $u->is_active && ! $b['canSignIn'];
+        $u->forceFill(['name' => trim($b['name']), 'phone' => self::nullable($b['phone'] ?? null), 'is_active' => (bool) $b['canSignIn']])->save();
+        if ($blocked) {
+            Session::where('user_id', $u->id)->delete();
+        }
+        Audit::log($request, 'customer.account_update', 'user', $u->id, ['email' => $u->email, 'canSignIn' => (bool) $b['canSignIn']]);
+
+        return response()->json(['ok' => true]);
+    }
+
+    /** Sends the "create your password" e-mail again. */
+    public function resendAccount(Request $request, string $userId): JsonResponse
+    {
+        $u = self::personal($userId);
+        if (! $u->is_active) {
+            throw ApiError::conflict('This account cannot sign in. Allow sign-in first.');
+        }
+        self::inviteApproved($u);
+        Audit::log($request, 'customer.account_invite', 'user', $u->id, ['email' => $u->email]);
+
+        return response()->json(['ok' => true]);
+    }
+
+    public function uploadAccountFile(Request $request, string $userId): JsonResponse
+    {
+        $u = self::personal($userId);
+        $file = $request->file('file') ?? throw ApiError::badRequest('Choose a file to upload');
+        $f = CustomerPortal::storeFile($file, null, Actor::id($request), $u->id);
+        Audit::log($request, 'customer.file_upload', 'user', $u->id, ['name' => $f->original_name]);
+
+        return response()->json(CustomerPortal::fileRef($f->id, collect([$f->id => $f]), self::FILES), 201);
+    }
+
+    public function storeAccountJob(Request $request, string $userId): JsonResponse
+    {
+        $u = self::personal($userId);
+        $i = self::jobInput($request, null, $u->id);
+        $j = DB::transaction(function () use ($u, $i) {
+            $j = CustomerRepairJob::create($i['job'] + ['organization_id' => null, 'owner_user_id' => $u->id]);
+            self::saveChildren($j, $i);
+
+            return $j;
+        });
+        $notified = $i['notify'] ? self::notify($j) : 0;
+        Audit::log($request, 'customer.job_create', 'customer_repair_job', $j->id, ['orderNumber' => $j->order_number, 'owner' => $u->email, 'devices' => count($i['items']), 'notified' => $notified]);
+
+        return response()->json(['id' => $j->id, 'notified' => $notified], 201);
     }
 }

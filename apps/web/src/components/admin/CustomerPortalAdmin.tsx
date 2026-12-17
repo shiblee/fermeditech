@@ -23,10 +23,11 @@ export function fieldErrorsOf(e: unknown): Record<string, string> | null {
   return details?.length ? Object.fromEntries(details.map((d) => [d.path, d.message])) : null;
 }
 
-export function uploadCustomerFile(customerId: string, file: File) {
+/** Uploads a private file of a customer, or with accountId of a personal account. */
+export function uploadCustomerFile(customerId: string, file: File, accountId?: string) {
   const form = new FormData();
   form.append("file", file);
-  return api<FileRef>(`/admin/customers/${customerId}/files`, { form });
+  return api<FileRef>(accountId ? `/admin/customer-accounts/${accountId}/files` : `/admin/customers/${customerId}/files`, { form });
 }
 
 /** A strong random password that meets the rules (shown once so the admin can pass it on). */
@@ -40,15 +41,15 @@ export function generatePassword() {
 }
 
 /** Shows the current file (link), with upload / replace / remove. */
-export function FilePicker({ customerId, value, onChange, accept = "application/pdf,image/jpeg,image/png,image/webp", label, image }: {
-  customerId: string; value: FileRef | null; onChange: (f: FileRef | null) => void; accept?: string; label: string; image?: boolean;
+export function FilePicker({ customerId, accountId, value, onChange, accept = "application/pdf,image/jpeg,image/png,image/webp", label, image }: {
+  customerId: string; accountId?: string; value: FileRef | null; onChange: (f: FileRef | null) => void; accept?: string; label: string; image?: boolean;
 }) {
   const toast = useToast();
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const upload = async (file: File) => {
     setBusy(true);
-    try { onChange(await uploadCustomerFile(customerId, file)); } catch (e) { toast(errorText(e), true); } finally {
+    try { onChange(await uploadCustomerFile(customerId, file, accountId)); } catch (e) { toast(errorText(e), true); } finally {
       setBusy(false);
       if (input.current) input.current.value = "";
     }

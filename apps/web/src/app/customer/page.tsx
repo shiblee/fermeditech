@@ -25,7 +25,7 @@ function Home({ me, t }: Portal) {
   const branches = useMemo(() => [...new Map((data?.jobs ?? []).filter((j) => j.location).map((j) => [j.location!.id, j.location!.name])).entries()].sort((a, b) => a[1].localeCompare(b[1], "nl")), [data]);
   const rows = useMemo(() => {
     const needle = q.trim().toLowerCase();
-    const val = (j: JobRow): string | number => ({ branch: j.location?.name ?? "", pickup: j.pickupDate ?? "", delivery: j.deliveryDate ?? "", count: j.itemCount, contact: j.contactName, invoice: j.invoiceStatus })[sort.key];
+    const val = (j: JobRow): string | number => ({ branch: me.personal ? j.orderNumber : j.location?.name ?? "", pickup: j.pickupDate ?? "", delivery: j.deliveryDate ?? "", count: j.itemCount, contact: j.contactName, invoice: j.invoiceStatus })[sort.key];
     return (data?.jobs ?? [])
       .filter((j) => !branch || j.location?.id === branch)
       .filter((j) => !invoice || j.invoiceStatus === invoice)
@@ -46,7 +46,7 @@ function Home({ me, t }: Portal) {
     <>
       <div className="page-header">
         <div>
-          <h1>{t("welcome", { name: me.organization.name })}</h1>
+          <h1>{t("welcome", { name: me.organization?.name ?? me.user.name })}</h1>
           {me.location ? <p className="muted" style={{ margin: 0 }}>{t("branchOnly", { name: me.location.name })}</p> : null}
         </div>
       </div>
@@ -89,13 +89,15 @@ function Home({ me, t }: Portal) {
                   <div className="table-wrap" role="region" aria-label={t("jobs")} tabIndex={0}>
                     <table className="data">
                       <thead><tr>
-                        <Th k="branch">{t("branch")}</Th><Th k="pickup">{t("pickupDate")}</Th><Th k="delivery">{t("deliveryDate")}</Th>
+                        <Th k="branch">{me.personal ? t("orderNumber") : t("branch")}</Th><Th k="pickup">{t("pickupDate")}</Th><Th k="delivery">{t("deliveryDate")}</Th>
                         <Th k="count">{t("quantity")}</Th><Th k="contact">{t("contactPerson")}</Th><Th k="invoice">{t("invoice")}</Th><th>{t("status")}</th><th><span className="visually-hidden">{t("details")}</span></th>
                       </tr></thead>
                       <tbody>
                         {rows.map((j) => (
                           <tr key={j.id}>
-                            <td><a href={`/customer/jobs/${j.id}`}><strong>{j.location?.name ?? "—"}</strong></a>{j.orderNumber ? <div className="small muted">#{j.orderNumber}</div> : null}</td>
+                            <td>{me.personal
+                              ? <a href={`/customer/jobs/${j.id}`}><strong>{j.orderNumber ? `#${j.orderNumber}` : t("details")}</strong></a>
+                              : <><a href={`/customer/jobs/${j.id}`}><strong>{j.location?.name ?? "—"}</strong></a>{j.orderNumber ? <div className="small muted">#{j.orderNumber}</div> : null}</>}</td>
                             <td>{fmtDay(j.pickupDate)}</td>
                             <td>{fmtDay(j.deliveryDate)}</td>
                             <td>{j.itemCount}</td>

@@ -10,7 +10,7 @@ import { CustomerShell, FileButton, type FileRef, type Portal } from "@/componen
 export interface Location { id: string; name: string; address: string; postcode: string; city: string; contactName: string; phone: string; email: string; facilityManager: string }
 interface Job {
   id: string; orderNumber: string; status: string; invoiceStatus: string; pickupDate: string | null; deliveryDate: string | null;
-  contactName: string; contactPhone: string; itemCount: number; notes: string; location: Location;
+  contactName: string; contactPhone: string; itemCount: number; notes: string; location: Location | null;
   workOrder: FileRef | null; invoice: FileRef | null; loanTerms: FileRef | null;
   items: { id: string; brand: string; model: string; serialNumber: string; runningHours: string; workPerformed: string; photo: FileRef | null }[];
   loans: { id: string; brand: string; model: string; serialNumber: string; deliveredOn: string | null; returnedOn: string | null; notes: string }[];
@@ -34,8 +34,8 @@ function Detail({ id, t }: Portal & { id: string }) {
       <p style={{ margin: "0 0 8px" }}><a href="/customer">← {t("back")}</a></p>
       <div className="page-header">
         <div>
-          <h1 style={{ marginBottom: 4 }}>{l.name}</h1>
-          {job.orderNumber ? <p className="muted" style={{ margin: 0 }}>{t("orderNumber")} #{job.orderNumber}</p> : null}
+          <h1 style={{ marginBottom: 4 }}>{l ? l.name : job.orderNumber ? `${t("orderNumber")} #${job.orderNumber}` : t("details")}</h1>
+          {l && job.orderNumber ? <p className="muted" style={{ margin: 0 }}>{t("orderNumber")} #{job.orderNumber}</p> : null}
         </div>
         <div className="btn-row">
           <span className={`badge ${STATUS_TONE[job.status] ?? "badge-neutral"}`}>{t(`status.${job.status}` as "status.PLANNED")}</span>
@@ -48,11 +48,13 @@ function Detail({ id, t }: Portal & { id: string }) {
           <dl className="inquiry-facts">
             {fact(t("pickupDate"), fmtDay(job.pickupDate))}
             {fact(t("deliveryDate"), fmtDay(job.deliveryDate))}
-            {fact(t("contactPerson"), job.contactName || l.contactName)}
-            {fact(t("phone"), (job.contactPhone || l.phone) ? <a href={`tel:${(job.contactPhone || l.phone).replace(/[^\d+]/g, "")}`}>{job.contactPhone || l.phone}</a> : "")}
-            {fact(t("facilityManager"), l.facilityManager)}
-            {fact(t("email"), l.email ? <a href={`mailto:${l.email}`}>{l.email}</a> : "")}
-            {fact(t("address"), [l.address, [l.postcode, l.city].filter(Boolean).join(" ")].filter(Boolean).join(", "))}
+            {fact(t("contactPerson"), job.contactName || l?.contactName)}
+            {fact(t("phone"), (job.contactPhone || l?.phone) ? <a href={`tel:${(job.contactPhone || l?.phone || "").replace(/[^\d+]/g, "")}`}>{job.contactPhone || l?.phone}</a> : "")}
+            {l ? <>
+              {fact(t("facilityManager"), l.facilityManager)}
+              {fact(t("email"), l.email ? <a href={`mailto:${l.email}`}>{l.email}</a> : "")}
+              {fact(t("address"), [l.address, [l.postcode, l.city].filter(Boolean).join(" ")].filter(Boolean).join(", "))}
+            </> : null}
           </dl>
           {job.notes ? <><h3 style={{ fontSize: "1rem" }}>{t("notes")}</h3><p style={{ whiteSpace: "pre-line" }}>{job.notes}</p></> : null}
         </section>

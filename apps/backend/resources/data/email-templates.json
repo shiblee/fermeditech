@@ -235,6 +235,24 @@
       "action": "View the repair"
     }
   },
+  "customer.job_update_personal": {
+    "variables": [
+      "name",
+      "orderNumber",
+      "status",
+      "actionUrl"
+    ],
+    "nl": {
+      "subject": "Reparatie {{orderNumber}}: {{status}}",
+      "body": "Beste {{name}},\n\nDe status van reparatie {{orderNumber}} is nu: {{status}}.\n\nIn het klantenportaal ziet u de apparaten, het uitgevoerde werk en de documenten.",
+      "action": "Reparatie bekijken"
+    },
+    "en": {
+      "subject": "Repair {{orderNumber}}: {{status}}",
+      "body": "Dear {{name}},\n\nThe status of repair {{orderNumber}} is now: {{status}}.\n\nThe customer portal shows the devices, the work performed and the documents.",
+      "action": "View the repair"
+    }
+  },
   "customer.access_received": {
     "variables": [
       "name",
@@ -269,19 +287,18 @@
   "customer.access_approved": {
     "variables": [
       "name",
-      "organization",
       "email",
       "loginUrl",
       "actionUrl"
     ],
     "nl": {
       "subject": "Uw aanvraag voor het klantenportaal is goedgekeurd",
-      "body": "Beste {{name}},\n\nGoed nieuws: uw aanvraag voor toegang tot het klantenportaal van Fermeditech is goedgekeurd. U heeft nu een account bij {{organization}}.\n\nU logt in met dit e-mailadres: {{email}}\n\nMaak nu uw wachtwoord aan met de knop hieronder: u ontvangt een code van 6 cijfers per e-mail. Daarna logt u in via {{loginUrl}}",
+      "body": "Beste {{name}},\n\nGoed nieuws: uw aanvraag voor toegang tot het klantenportaal van Fermeditech is goedgekeurd. U heeft nu een account voor het klantenportaal.\n\nU logt in met dit e-mailadres: {{email}}\n\nMaak nu uw wachtwoord aan met de knop hieronder: u ontvangt een code van 6 cijfers per e-mail. Daarna logt u in via {{loginUrl}}",
       "action": "Wachtwoord aanmaken"
     },
     "en": {
       "subject": "Your request for the customer portal has been approved",
-      "body": "Dear {{name}},\n\nGood news: your request for access to the Fermeditech customer portal has been approved. You now have an account at {{organization}}.\n\nYou sign in with this e-mail address: {{email}}\n\nCreate your password now with the button below: you will receive a 6-digit code by e-mail. Then sign in at {{loginUrl}}",
+      "body": "Dear {{name}},\n\nGood news: your request for access to the Fermeditech customer portal has been approved. You now have a customer portal account.\n\nYou sign in with this e-mail address: {{email}}\n\nCreate your password now with the button below: you will receive a 6-digit code by e-mail. Then sign in at {{loginUrl}}",
       "action": "Create your password"
     }
   },

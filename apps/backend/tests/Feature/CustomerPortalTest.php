@@ -184,6 +184,75 @@ class CustomerPortalTest extends TestCase
         $this->signIn($u, 'New-Strong-Pass-7!', 'customer')->assertOk();
     }
 
+    public function test_personal_accounts_see_only_their_own_repairs(): void
+    {
+        $c = $this->customer();
+        $anne = $this->makeUser(['email' => 'anne@personal.test', 'type' => 'CUSTOMER', 'name' => 'Anne']);
+        $bob = $this->makeUser(['email' => 'bob@personal.test', 'type' => 'CUSTOMER', 'name' => 'Bob']);
+        $member = $this->customerUser($c['o']);
+
+        // Admin: only accounts without a customer are personal accounts.
+        $this->signIn($this->makeUser())->assertOk();
+        $list = collect($this->api('GET', '/api/admin/customer-accounts')->assertOk()->json('items'))->pluck('email')->all();
+        $this->assertEqualsCanonicalizing(['anne@personal.test', 'bob@personal.test'], $list);
+        $this->api('GET', "/api/admin/customer-accounts/{$member->id}")->assertNotFound();
+        $this->api('GET', '/api/admin/customer-accounts?q=bob')->assertJsonPath('items.0.email', 'bob@personal.test')->assertJsonCount(1, 'items');
+
+        // A job for Anne: no branch needed; files are Anne's own.
+        $pdf = $this->api('POST', "/api/admin/customer-accounts/{$anne->id}/files", ['file' => UploadedFile::fake()->createWithContent('werkbon.pdf', "%PDF-1.4\n%test\n")])->assertCreated()->json('id');
+        $orgPdf = $this->api('POST', "/api/admin/customers/{$c['o']->id}/files", ['file' => UploadedFile::fake()->createWithContent('org.pdf', "%PDF-1.4\n%org\n")])->assertCreated()->json('id');
+        $bobPdf = $this->api('POST', "/api/admin/customer-accounts/{$bob->id}/files", ['file' => UploadedFile::fake()->createWithContent('bob.pdf', "%PDF-1.4\n%bob\n")])->assertCreated()->json('id');
+        $job = ['orderNumber' => 'P-1', 'status' => 'IN_REPAIR', 'pickupDate' => '2026-12-01', 'items' => [['brand' => 'Inogen', 'serialNumber' => 'P1']]];
+        // Files of a customer or of another person cannot be used.
+        $this->api('POST', "/api/admin/customer-accounts/{$anne->id}/jobs", $job + ['workOrderFileId' => $orgPdf])->assertStatus(400)->assertJsonPath('error.details.0.path', 'workOrderFileId');
+        $this->api('POST', "/api/admin/customer-accounts/{$anne->id}/jobs", $job + ['workOrderFileId' => $bobPdf])->assertStatus(400);
+        $jobId = $this->api('POST', "/api/admin/customer-accounts/{$anne->id}/jobs", $job + ['workOrderFileId' => $pdf, 'notify' => true])->assertCreated()->assertJsonPath('notified', 1)->json('id');
+        $this->assertSame(1, EmailLog::where('recipient', 'anne@personal.test')->where('template_key', 'customer.job_update_personal')->count());
+        $this->api('GET', "/api/admin/customer-jobs/{$jobId}")->assertOk()->assertJsonPath('organization', null)->assertJsonPath('owner.email', 'anne@personal.test')->assertJsonPath('location', null);
+        $this->api('PUT', "/api/admin/customer-jobs/{$jobId}", array_merge($job, ['status' => 'DELIVERED', 'workOrderFileId' => $pdf]))->assertOk();
+        $this->api('GET', "/api/admin/customer-accounts/{$anne->id}")->assertJsonPath('jobs', 1)->assertJsonPath('repairs.0.status', 'DELIVERED');
+        // Name, phone, sign-in; the password e-mail again.
+        $this->api('PUT', "/api/admin/customer-accounts/{$anne->id}", ['name' => 'Anne de Vries', 'phone' => '0612345678', 'canSignIn' => true])->assertOk();
+        $this->api('POST', "/api/admin/customer-accounts/{$anne->id}/invite")->assertOk();
+        $this->assertSame(1, EmailLog::where('recipient', 'anne@personal.test')->where('template_key', 'customer.access_approved')->count());
+        $this->signOut();
+
+        // Anne signs in and sees only her own job and file; no branches, nothing of the customer or of Bob.
+        $this->signIn($anne, area: 'customer')->assertOk();
+        $this->api('GET', '/api/customer/me')->assertOk()->assertJsonPath('personal', true)->assertJsonPath('organization', null);
+        $this->api('GET', '/api/customer/dashboard')->assertOk()->assertJsonCount(1, 'jobs')->assertJsonPath('jobs.0.orderNumber', 'P-1')->assertJsonPath('totals.devices', 1);
+        $this->api('GET', "/api/customer/jobs/{$jobId}")->assertOk()->assertJsonPath('location', null)->assertJsonPath('workOrder.id', $pdf);
+        $this->api('GET', "/api/customer/files/{$pdf}")->assertOk();
+        $this->api('GET', "/api/customer/files/{$bobPdf}")->assertNotFound();
+        $this->api('GET', "/api/customer/files/{$orgPdf}")->assertNotFound();
+        $this->api('GET', "/api/customer/jobs/{$c['ja']->id}")->assertNotFound();
+        $this->api('GET', '/api/customer/locations')->assertOk()->assertJsonPath('items', []);
+        $this->api('GET', "/api/customer/locations/{$c['a']->id}")->assertNotFound();
+        $this->api('GET', '/api/admin/customer-accounts')->assertStatus(403);
+        $this->signOut();
+
+        // Bob sees nothing of Anne.
+        $this->signIn($bob, area: 'customer')->assertOk();
+        $this->api('GET', '/api/customer/dashboard')->assertOk()->assertJsonCount(0, 'jobs');
+        $this->api('GET', "/api/customer/jobs/{$jobId}")->assertNotFound();
+        $this->api('GET', "/api/customer/files/{$pdf}")->assertNotFound();
+        $this->signOut();
+
+        // The customer's own account still sees the customer's jobs, not Anne's.
+        $this->signIn($member, area: 'customer')->assertOk();
+        $this->api('GET', '/api/customer/me')->assertJsonPath('personal', false)->assertJsonPath('organization.name', 'Axion Continu');
+        $this->api('GET', '/api/customer/dashboard')->assertJsonCount(2, 'jobs');
+        $this->api('GET', "/api/customer/jobs/{$jobId}")->assertNotFound();
+        $this->signOut();
+
+        // Blocking Anne signs her out and stops sign-in.
+        $this->signIn($this->makeUser())->assertOk();
+        $this->api('PUT', "/api/admin/customer-accounts/{$anne->id}", ['name' => 'Anne de Vries', 'canSignIn' => false])->assertOk();
+        $this->api('POST', "/api/admin/customer-accounts/{$anne->id}/invite")->assertStatus(409);
+        $this->signOut();
+        $this->signIn($anne, area: 'customer')->assertStatus(401);
+    }
+
     public function test_pages_and_import(): void
     {
         $this->get('/customer')->assertOk()->assertSee('build/app.js', false);
@@ -231,17 +300,13 @@ class CustomerPortalTest extends TestCase
         $list = $this->api('GET', '/api/admin/customer-access-requests')->assertOk();
         $list->assertJsonPath('items.0.email', 'anne@axion.test')->assertJsonPath('items.0.organization', '')->assertJsonPath('counts.PENDING', 1);
         $id = $list->json('items.0.id');
-        // The admin must choose an existing customer.
-        $this->api('POST', "/api/admin/customer-access-requests/{$id}/approve")->assertStatus(400)->assertJsonPath('error.details.0.path', 'organizationId');
-        $this->api('POST', "/api/admin/customer-access-requests/{$id}/approve", ['organizationId' => '01a2728c-91d7-791a-bde4-d83fa8f4d722'])->assertStatus(400);
-        $this->assertNull(User::where('email', 'anne@axion.test')->first());
-        // Approved for the chosen customer: all branches, invitation e-mailed.
-        $this->api('POST', "/api/admin/customer-access-requests/{$id}/approve", ['organizationId' => $c['o']->id])->assertOk()->assertJsonPath('organizationId', $c['o']->id);
-        $this->api('POST', "/api/admin/customer-access-requests/{$id}/approve", ['organizationId' => $c['o']->id])->assertStatus(409);
-        $this->assertSame($c['o']->id, CustomerUser::where('user_id', User::where('email', 'anne@axion.test')->value('id'))->value('organization_id'));
+        // Approved as a personal account: no customer, no branch; the approval e-mail is sent.
+        $this->api('POST', "/api/admin/customer-access-requests/{$id}/approve")->assertOk();
+        $this->api('POST', "/api/admin/customer-access-requests/{$id}/approve")->assertStatus(409);
         $u = User::where('email', 'anne@axion.test')->firstOrFail();
         $this->assertSame('CUSTOMER', $u->type);
-        $this->assertNull(CustomerUser::find($u->id)->location_id);
+        $this->assertNull(CustomerUser::find($u->id));
+        $this->api('GET', '/api/admin/customer-access-requests')->assertJsonPath('items.0.accountId', $u->id)->assertJsonPath('items.0.customer', null);
         // The approval e-mail: its button opens the set-password page with the address filled in.
         $approved = EmailLog::where('recipient', 'anne@axion.test')->where('template_key', 'customer.access_approved')->firstOrFail();
         $this->assertStringEndsWith('/en/customer/forgot-password?email=anne%40axion.test', (string) ((array) $approved->payload)['actionUrl']);
@@ -251,14 +316,14 @@ class CustomerPortalTest extends TestCase
         $this->requestAccess()->assertStatus(409)->assertJsonPath('error.code', 'EMAIL_REGISTERED');
         $this->signIn($this->makeUser())->assertOk();
 
-        // Another request is approved for the same customer (no new customer is made); a third one is rejected.
+        // Another request is approved (no customer is made); a third one is rejected.
         $this->signOut();
         $this->requestAccess(['email' => 'jan@nieuw.test'])->assertCreated();
         $this->requestAccess(['email' => 'x@spam.test'])->assertCreated();
         $this->signIn($this->makeUser())->assertOk();
         $pending = collect($this->api('GET', '/api/admin/customer-access-requests?status=PENDING')->json('items'))->keyBy('email');
         $orgs = CustomerOrganization::count();
-        $this->api('POST', "/api/admin/customer-access-requests/{$pending['jan@nieuw.test']['id']}/approve", ['organizationId' => $c['o']->id])->assertOk();
+        $this->api('POST', "/api/admin/customer-access-requests/{$pending['jan@nieuw.test']['id']}/approve")->assertOk();
         $this->assertSame($orgs, CustomerOrganization::count());
         $this->assertSame(1, EmailLog::where('recipient', 'jan@nieuw.test')->where('template_key', 'customer.access_approved')->count());
         // Rejecting needs a reason; it is stored, shown in the list and e-mailed.

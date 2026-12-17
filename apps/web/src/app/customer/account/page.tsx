@@ -34,7 +34,7 @@ function Account({ me, t }: Portal) {
           <h2>{t("yourDetails")}</h2>
           <dl className="inquiry-facts">
             <div><dt>{t("name")}</dt><dd>{me.user.name}</dd></div>
-            <div><dt>{t("organization")}</dt><dd>{me.organization.name}</dd></div>
+            {me.organization ? <div><dt>{t("organization")}</dt><dd>{me.organization.name}</dd></div> : null}
             {me.location ? <div><dt>{t("branch")}</dt><dd>{me.location.name}</dd></div> : null}
             <div><dt>{t("signInEmail")}</dt><dd>{me.user.email}</dd></div>
           </dl>

@@ -28,8 +28,11 @@ final class CustomerPortal
 
     /* ───── files ───── */
 
-    /** Stores an upload (PDF or JPEG/PNG/WebP image) privately for the organisation. Images are re-encoded to drop EXIF/GPS data. */
-    public static function storeFile(UploadedFile $file, string $organizationId, ?string $uploadedBy): CustomerFile
+    /**
+     * Stores an upload (PDF or JPEG/PNG/WebP image) privately for the organisation, or for one personal account
+     * ($ownerUserId, with $organizationId null). Images are re-encoded to drop EXIF/GPS data.
+     */
+    public static function storeFile(UploadedFile $file, ?string $organizationId, ?string $uploadedBy, ?string $ownerUserId = null): CustomerFile
     {
         if (! $file->isValid()) {
             throw ApiError::badRequest('Choose a file to upload');
@@ -58,7 +61,7 @@ final class CustomerPortal
         Storage::put('PRIVATE', $key, $buf);
 
         return CustomerFile::create([
-            'organization_id' => $organizationId, 'storage_key' => $key, 'original_name' => mb_substr($file->getClientOriginalName() ?: "file.{$ext}", 0, 200),
+            'organization_id' => $organizationId, 'owner_user_id' => $organizationId ? null : $ownerUserId, 'storage_key' => $key, 'original_name' => mb_substr($file->getClientOriginalName() ?: "file.{$ext}", 0, 200),
             'mime_type' => $mime, 'size_bytes' => strlen($buf), 'uploaded_by' => $uploadedBy,
         ]);
     }
@@ -75,10 +78,11 @@ final class CustomerPortal
         ]);
     }
 
-    /** A file id belongs to the organisation (or is empty). */
-    public static function assertFile(?string $fileId, string $organizationId, string $path): ?string
+    /** A file id belongs to the organisation, or with $organizationId null to the personal account $ownerUserId (or is empty). */
+    public static function assertFile(?string $fileId, ?string $organizationId, string $path, ?string $ownerUserId = null): ?string
     {
-        if ($fileId && ! CustomerFile::whereKey($fileId)->where('organization_id', $organizationId)->exists()) {
+        $mine = fn ($q) => $organizationId ? $q->where('organization_id', $organizationId) : $q->whereNull('organization_id')->where('owner_user_id', $ownerUserId);
+        if ($fileId && ($organizationId === null && $ownerUserId === null || ! $mine(CustomerFile::whereKey($fileId))->exists())) {
             throw new ApiError(400, 'VALIDATION_ERROR', 'Unknown file', [['path' => $path, 'message' => 'Upload the file again']]);
         }
 
@@ -87,25 +91,46 @@ final class CustomerPortal
 
     /* ───── who sees what ───── */
 
-    /** The link of an active customer account to an active organisation, or null. */
+    /**
+     * What a CUSTOMER account may see. Linked to an organisation: that link (null when the organisation is blocked).
+     * Not linked at all: a personal account (approved access request), returned as an unsaved link without
+     * organisation, which sees only the jobs and files the admin added to this person.
+     */
     public static function membership(User $user): ?CustomerUser
     {
         if ($user->type !== 'CUSTOMER') {
             return null;
         }
         $m = CustomerUser::with('organization')->find($user->id);
+        if (! $m) {
+            return (new CustomerUser)->forceFill(['user_id' => $user->id, 'organization_id' => null, 'location_id' => null]);
+        }
 
-        return $m && $m->organization?->is_active ? $m : null;
+        return $m->organization?->is_active ? $m : null;
     }
 
-    /** Jobs the account may see: its organisation, limited to its branch when it has one. */
+    public static function isPersonal(CustomerUser $m): bool
+    {
+        return $m->organization_id === null;
+    }
+
+    /** Jobs the account may see: its organisation (limited to its branch when it has one), or for a personal account its own jobs. */
     public static function jobsQuery(CustomerUser $m)
     {
+        if (self::isPersonal($m)) {
+            return CustomerRepairJob::whereNull('organization_id')->where('owner_user_id', $m->user_id);
+        }
+
         return CustomerRepairJob::where('organization_id', $m->organization_id)->when($m->location_id, fn ($q) => $q->where('location_id', $m->location_id));
     }
 
+    /** Branches the account may see (none for a personal account). */
     public static function locationsQuery(CustomerUser $m)
     {
+        if (self::isPersonal($m)) {
+            return CustomerLocation::whereRaw('1 = 0');
+        }
+
         return CustomerLocation::where('organization_id', $m->organization_id)->when($m->location_id, fn ($q) => $q->whereKey($m->location_id));
     }
 
@@ -159,7 +184,7 @@ final class CustomerPortal
         $files = self::files(array_merge([$j->work_order_file_id, $j->invoice_file_id, $org?->loan_terms_file_id], $j->items->pluck('photo_file_id')->all()));
 
         return array_merge(self::jobSummary($j), [
-            'location' => self::location($j->location),
+            'location' => $j->location ? self::location($j->location) : null,
             'notes' => $j->notes ?? '',
             'workOrder' => self::fileRef($j->work_order_file_id, $files, $fileBase),
             'invoice' => self::fileRef($j->invoice_file_id, $files, $fileBase),

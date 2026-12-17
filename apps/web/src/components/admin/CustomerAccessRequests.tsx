@@ -1,14 +1,14 @@
 "use client";
 // Customer requests: care organisations that asked for customer-portal access on the website form. The list works like the
-// other admin queues (search, status filter, pages); "View details" opens the full request, where the admin picks the customer
-// the person belongs to and approves, or rejects it.
+// other admin queues (search, status filter, pages); "View details" opens the full request, where it is approved (a
+// personal account, see Personal accounts) or rejected with a reason.
 import { useCallback, useEffect, useState } from "react";
 import { api, errorText } from "@/lib/admin-api";
-import { Alert, Dialog, Empty, fmtDate, Pagination, Select, SelectField, SkeletonRows, TextField, useConfirm, useToast } from "@/components/admin/ui";
+import { Alert, Dialog, Empty, fmtDate, Pagination, Select, SkeletonRows, TextField, useConfirm, useToast } from "@/components/admin/ui";
 
 interface AccessRequest {
   id: string; organization: string; branch: string; name: string; email: string; phone: string; message: string; locale: string; status: string;
-  createdAt: string; handledAt: string | null; handledBy: string | null; customer: { id: string; name: string } | null; emailInUse: boolean; rejectionReason: string;
+  createdAt: string; handledAt: string | null; handledBy: string | null; customer: { id: string; name: string } | null; accountId: string | null; emailInUse: boolean; rejectionReason: string;
 }
 interface Page { items: AccessRequest[]; total: number; pageCount: number; counts: Record<string, number> }
 
@@ -97,26 +97,16 @@ function RequestDetails({ req, onClose, onDone }: { req: AccessRequest; onClose:
   const confirm = useConfirm();
   const [busy, setBusy] = useState(false);
   const pending = req.status === "PENDING";
-  const [customers, setCustomers] = useState<{ id: string; name: string }[] | null>(null);
-  const [orgId, setOrgId] = useState("");
-  useEffect(() => {
-    if (!pending) return;
-    api<{ items: { id: string; name: string }[] }>("/admin/customers")
-      .then((d) => { setCustomers(d.items); if (d.items.length === 1) setOrgId(d.items[0].id); })
-      .catch((e) => toast(errorText(e), true));
-  }, [pending, toast]);
-  const chosen = customers?.find((c) => c.id === orgId);
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState("");
   const [reasonError, setReasonError] = useState("");
 
   const approve = async () => {
-    if (!chosen) return;
-    const ok = await confirm({ title: `Approve the request of ${req.name}?`, message: <>{req.name} gets an account at <strong>{chosen.name}</strong> with access to all its branches, and {req.email} is e-mailed how to sign in.</>, confirmLabel: "Approve", tone: "success" });
+    const ok = await confirm({ title: `Approve the request of ${req.name}?`, message: <>{req.name} gets a customer portal account, and {req.email} is e-mailed how to create a password.</>, confirmLabel: "Approve", tone: "success" });
     if (!ok) return;
     setBusy(true);
     try {
-      await api(`/admin/customer-access-requests/${req.id}/approve`, { method: "POST", body: { organizationId: chosen.id } });
+      await api(`/admin/customer-access-requests/${req.id}/approve`, { method: "POST" });
       toast(`Request approved; ${req.name} has been e-mailed`); onDone();
     } catch (e) { toast(errorText(e), true); } finally { setBusy(false); }
   };
@@ -142,6 +132,7 @@ function RequestDetails({ req, onClose, onDone }: { req: AccessRequest; onClose:
   if (!pending) {
     facts.push([req.status === "APPROVED" ? "Approved" : "Rejected", <>{fmtDate(req.handledAt)}{req.handledBy ? ` by ${req.handledBy}` : ""}</>]);
     if (req.customer) facts.push(["Customer", <a key="c" href={`/admin/customers/${req.customer.id}#accounts`}>{req.customer.name}</a>]);
+    if (req.accountId) facts.push(["Account", <a key="a" href={`/admin/customer-accounts/${req.accountId}`}>Open the account and add repair jobs</a>]);
     if (req.status === "REJECTED" && req.rejectionReason) facts.push(["Reason", <span key="r" style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{req.rejectionReason}</span>]);
   }
 
@@ -150,7 +141,7 @@ function RequestDetails({ req, onClose, onDone }: { req: AccessRequest; onClose:
     <button className="btn btn-danger" disabled={busy} onClick={reject}>{busy ? "Rejecting…" : "Reject and send e-mail"}</button>
   </> : <>
     <button className="btn btn-secondary" disabled={busy} onClick={() => setRejecting(true)}>Reject</button>
-    <button className="btn btn-primary" disabled={busy || req.emailInUse || !chosen} onClick={approve}>{busy ? "Saving…" : "Approve"}</button>
+    <button className="btn btn-primary" disabled={busy || req.emailInUse} onClick={approve}>{busy ? "Saving…" : "Approve"}</button>
   </>;
 
   return (
@@ -165,17 +156,6 @@ function RequestDetails({ req, onClose, onDone }: { req: AccessRequest; onClose:
         <div style={{ marginTop: 16 }}>
           <TextField label="Reason for rejection" required multiline rows={4} max={2000} value={reason} onChange={(v) => { setReason(v); if (reasonError) setReasonError(""); }}
             error={reasonError} hint={`Sent to ${req.email} in the rejection e-mail.`} />
-        </div>
-      ) : pending && !req.emailInUse ? (
-        <div style={{ marginTop: 16 }}>
-          {customers && customers.length === 0 ? (
-            <Alert tone="warning">There are no customers yet. Add the customer under <a href="/admin/customers">Customer portal</a> first, then approve this request.</Alert>
-          ) : customers && customers.length > 1 ? (
-            // Only asked when there is more than one customer; a single customer is chosen automatically.
-            <SelectField label="Customer *" keepOrder value={orgId} onChange={setOrgId} disabled={!customers || busy}
-              options={[{ value: "", label: customers ? "Choose the customer…" : "Loading…" }, ...(customers ?? []).map((c) => ({ value: c.id, label: c.name }))]}
-              hint="The person gets access to all branches of this customer." />
-          ) : null}
         </div>
       ) : null}
     </Dialog>
