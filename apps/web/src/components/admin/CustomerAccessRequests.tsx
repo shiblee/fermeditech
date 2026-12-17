@@ -54,7 +54,7 @@ export function AccessRequests() {
         <>
           <div className="table-wrap">
             <table className="data">
-              <thead><tr><th>Name</th><th>E-mail</th><th>Phone</th><th>Comments</th><th>Status</th><th>Received</th><th><span className="visually-hidden">Actions</span></th></tr></thead>
+              <thead><tr><th>Name</th><th>E-mail</th><th>Phone</th><th>Status</th><th>Received</th><th><span className="visually-hidden">Actions</span></th></tr></thead>
               <tbody>
                 {data.items.map((r) => (
                   <tr key={r.id} style={r.status === "PENDING" ? { boxShadow: "inset 3px 0 0 var(--color-warning)" } : undefined}>
@@ -63,13 +63,10 @@ export function AccessRequests() {
                       {r.organization ? <div className="small muted">{r.organization}{r.branch ? ` · ${r.branch}` : ""}</div> : null}
                     </td>
                     <td className="small">
-                      <a href={`mailto:${r.email}`} style={{ whiteSpace: "nowrap" }}>{r.email}</a>
+                      <span style={{ whiteSpace: "nowrap" }}>{r.email}</span>
                       {r.emailInUse ? <div className="small" style={{ color: "var(--color-warning-text)" }}>Already has an account</div> : null}
                     </td>
-                    <td className="small" style={{ whiteSpace: "nowrap" }}>{r.phone ? <a href={`tel:${r.phone.replace(/\s/g, "")}`}>{r.phone}</a> : <span className="muted">—</span>}</td>
-                    <td className="small" style={{ maxWidth: 260 }}>
-                      {r.message ? <span title={r.message} style={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", overflowWrap: "anywhere" }}>{r.message}</span> : <span className="muted">—</span>}
-                    </td>
+                    <td className="small" style={{ whiteSpace: "nowrap" }}>{r.phone || <span className="muted">—</span>}</td>
                     <td>
                       <StatusBadge status={r.status} />
                       {r.status !== "PENDING" ? (
@@ -132,8 +129,8 @@ function RequestDetails({ req, onClose, onDone }: { req: AccessRequest; onClose:
 
   const facts: [string, React.ReactNode][] = [
     ["Name", req.name],
-    ["E-mail", <a key="e" href={`mailto:${req.email}`}>{req.email}</a>],
-    ["Phone", req.phone ? <a key="p" href={`tel:${req.phone.replace(/\s/g, "")}`}>{req.phone}</a> : <span className="muted">—</span>],
+    ["E-mail", req.email],
+    ["Phone", req.phone || <span className="muted">—</span>],
     ["Received", fmtDate(req.createdAt)],
     ["Status", <StatusBadge key="s" status={req.status} />],
   ];
