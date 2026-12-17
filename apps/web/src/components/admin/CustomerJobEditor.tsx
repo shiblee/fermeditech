@@ -40,7 +40,7 @@ function BrandField({ value, onChange, error }: { value: string; onChange: (v: s
 const EMPTY_ITEM: Item = { brand: "", model: "", serialNumber: "", runningHours: "", workPerformed: "", photo: null };
 const EMPTY_LOAN: Loan = { brand: "", model: "", serialNumber: "", deliveredOn: "", returnedOn: "", notes: "" };
 
-export function CustomerJobEditor({ customerId = "", accountId, jobId }: { customerId?: string; accountId?: string; jobId?: string }) {
+export function CustomerJobEditor({ customerId = "", accountId, jobId, onChangeCustomer }: { customerId?: string; accountId?: string; jobId?: string; onChangeCustomer?: () => void }) {
   const toast = useToast();
   const [customer, setCustomer] = useState<{ name: string; locations: Loc[] } | null>(null);
   const [f, setF] = useState<Form | null>(null);
@@ -48,7 +48,8 @@ export function CustomerJobEditor({ customerId = "", accountId, jobId }: { custo
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const personal = Boolean(accountId);
-  const back = personal ? `/admin/customer-accounts/${accountId}` : `/admin/customers/${customerId}#jobs`;
+  const back = "/admin/jobs";
+  const customerHref = personal ? `/admin/customer-accounts/${accountId}` : `/admin/customers/${customerId}`;
 
   useEffect(() => {
     (async () => {
@@ -109,7 +110,7 @@ export function CustomerJobEditor({ customerId = "", accountId, jobId }: { custo
 
   return (
     <>
-      <p style={{ margin: "0 0 8px" }}><a href={back}>← {customer.name}</a></p>
+      <p style={{ margin: "0 0 8px" }}><a href={back}>← Jobs</a></p>
       <div className="page-header">
         <div>
           <h1 style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
@@ -117,7 +118,10 @@ export function CustomerJobEditor({ customerId = "", accountId, jobId }: { custo
             {f.orderNumber ? <span className="order-badge">Order #{f.orderNumber}</span>
               : <span className="order-badge pending" title="Order numbers go up by one for every new repair job">{jobId ? "No order number" : "Order number given when saved"}</span>}
           </h1>
-          <p className="muted" style={{ margin: 0 }}>{customer.name}</p>
+          <p className="muted" style={{ margin: 0 }}>
+            {personal ? "Customer" : "Organisation"}: <a href={customerHref}>{customer.name}</a>
+            {onChangeCustomer ? <> · <button type="button" onClick={onChangeCustomer} style={{ background: "none", border: 0, padding: 0, font: "inherit", color: "var(--color-primary)", textDecoration: "underline", cursor: "pointer" }}>Change customer</button></> : null}
+          </p>
         </div>
         <div className="btn-row">
           <a className="btn btn-secondary" href={back}>Cancel</a>

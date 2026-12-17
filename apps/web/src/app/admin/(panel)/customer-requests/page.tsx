@@ -1,7 +1,9 @@
 "use client";
-// Customer requests: who asked for customer-portal access on the website (/en/customer/request-access).
-import { AccessRequests } from "@/components/admin/CustomerAccessRequests";
+// Old address of the request list: requests are now part of Customers.
+import { useEffect } from "react";
+import { SkeletonRows } from "@/components/admin/ui";
 
 export default function CustomerRequestsPage() {
-  return <AccessRequests />;
+  useEffect(() => { location.replace("/admin/customers?status=PENDING"); }, []);
+  return <SkeletonRows />;
 }

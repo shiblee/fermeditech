@@ -1,16 +1,14 @@
 "use client";
-// Customer requests: care organisations that asked for customer-portal access on the website form. The list works like the
-// other admin queues (search, status filter, pages); "View details" opens the full request, where it is approved (a
-// personal account, see Personal accounts) or rejected with a reason.
-import { useCallback, useEffect, useState } from "react";
+// A request for customer-portal access from the website form, as opened from Customers: approved (the person gets
+// an account) or rejected with a reason that is e-mailed.
+import { useState } from "react";
 import { api, errorText } from "@/lib/admin-api";
-import { Alert, Dialog, Empty, fmtDate, Pagination, Select, SkeletonRows, TextField, useConfirm, useToast } from "@/components/admin/ui";
+import { Alert, Dialog, fmtDate, TextField, useConfirm, useToast } from "@/components/admin/ui";
 
-interface AccessRequest {
+export interface AccessRequest {
   id: string; organization: string; branch: string; name: string; email: string; phone: string; message: string; locale: string; status: string;
   createdAt: string; handledAt: string | null; handledBy: string | null; customer: { id: string; name: string } | null; accountId: string | null; emailInUse: boolean; rejectionReason: string;
 }
-interface Page { items: AccessRequest[]; total: number; pageCount: number; counts: Record<string, number> }
 
 const STATUS: Record<string, { label: string; tone: string }> = {
   PENDING: { label: "New", tone: "warning" },
@@ -19,80 +17,8 @@ const STATUS: Record<string, { label: string; tone: string }> = {
 };
 const StatusBadge = ({ status }: { status: string }) => <span className={`badge badge-${STATUS[status]?.tone ?? "neutral"}`}>{STATUS[status]?.label ?? status}</span>;
 
-export function AccessRequests() {
-  const [f, setF] = useState({ q: "", status: "" });
-  const [page, setPage] = useState(1);
-  const [data, setData] = useState<Page | null>(null);
-  const [error, setError] = useState("");
-  const [open, setOpen] = useState<AccessRequest | null>(null);
-  const load = useCallback(() => {
-    const qs = new URLSearchParams({ page: String(page) });
-    if (f.q) qs.set("q", f.q);
-    if (f.status) qs.set("status", f.status);
-    api<Page>(`/admin/customer-access-requests?${qs}`).then((d) => { setData(d); setError(""); }).catch((e) => setError(errorText(e)));
-  }, [f, page]);
-  useEffect(() => { const h = setTimeout(load, 200); return () => clearTimeout(h); }, [load]);
-  const setFilter = (p: Partial<typeof f>) => { setF({ ...f, ...p }); setPage(1); };
-  const all = data ? Object.values(data.counts).reduce((a, n) => a + n, 0) : 0;
-
-  return (
-    <>
-      <div className="page-header">
-        <div><h1>Customer requests</h1></div>
-      </div>
-      {error ? <Alert tone="danger">{error}</Alert> : null}
-      <div className="inquiry-toolbar toolbar-search-first">
-        <input type="search" aria-label="Search requests" placeholder="Name, e-mail or phone…" value={f.q} onChange={(e) => setFilter({ q: e.target.value })} />
-        <Select keepOrder aria-label="Filter by status" value={f.status} onChange={(e) => setFilter({ status: e.target.value })}>
-          <option value="">All statuses{data ? ` (${all})` : ""}</option>
-          {Object.entries(STATUS).map(([k, s]) => <option key={k} value={k}>{s.label}{data ? ` (${data.counts[k] ?? 0})` : ""}</option>)}
-        </Select>
-      </div>
-      {!data ? <SkeletonRows /> : data.items.length === 0 ? (
-        <div className="card"><Empty icon="mail" title="Nothing here">{f.status || f.q ? "No requests match these filters." : "No requests yet. Customers ask for access on the website at /en/customer/request-access."}</Empty></div>
-      ) : (
-        <>
-          <div className="table-wrap">
-            <table className="data">
-              <thead><tr><th>Name</th><th>E-mail</th><th>Phone</th><th>Status</th><th>Received</th><th><span className="visually-hidden">Actions</span></th></tr></thead>
-              <tbody>
-                {data.items.map((r) => (
-                  <tr key={r.id} style={r.status === "PENDING" ? { boxShadow: "inset 3px 0 0 var(--color-warning)" } : undefined}>
-                    <td>
-                      <strong>{r.name}</strong>
-                      {r.organization ? <div className="small muted">{r.organization}{r.branch ? ` · ${r.branch}` : ""}</div> : null}
-                    </td>
-                    <td className="small">
-                      <span style={{ whiteSpace: "nowrap" }}>{r.email}</span>
-                      {r.emailInUse ? <div className="small" style={{ color: "var(--color-warning-text)" }}>Already has an account</div> : null}
-                    </td>
-                    <td className="small" style={{ whiteSpace: "nowrap" }}>{r.phone || <span className="muted">—</span>}</td>
-                    <td>
-                      <StatusBadge status={r.status} />
-                      {r.status !== "PENDING" ? (
-                        <div className="small muted" style={{ marginTop: 4 }}>
-                          {r.customer && r.status === "APPROVED" ? <>{r.customer.name}<br /></> : null}
-                          {fmtDate(r.handledAt)}{r.handledBy ? ` · ${r.handledBy}` : ""}
-                        </div>
-                      ) : null}
-                    </td>
-                    <td className="small muted" style={{ whiteSpace: "nowrap" }}>{fmtDate(r.createdAt)}</td>
-                    <td><button className="btn btn-secondary btn-sm" onClick={() => setOpen(r)} aria-label={`View details of the request from ${r.name}`}>View details</button></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <Pagination page={page} pageCount={data.pageCount} total={data.total} onPage={setPage} />
-        </>
-      )}
-      {open ? <RequestDetails req={open} onClose={() => setOpen(null)} onDone={() => { setOpen(null); load(); }} /> : null}
-    </>
-  );
-}
-
 /** The whole request; a new one is approved (after one confirmation) or rejected with a reason that is e-mailed to the person. */
-function RequestDetails({ req, onClose, onDone }: { req: AccessRequest; onClose: () => void; onDone: () => void }) {
+export function RequestDetails({ req, onClose, onDone }: { req: AccessRequest; onClose: () => void; onDone: () => void }) {
   const toast = useToast();
   const confirm = useConfirm();
   const [busy, setBusy] = useState(false);
@@ -132,7 +58,7 @@ function RequestDetails({ req, onClose, onDone }: { req: AccessRequest; onClose:
   if (!pending) {
     facts.push([req.status === "APPROVED" ? "Approved" : "Rejected", <>{fmtDate(req.handledAt)}{req.handledBy ? ` by ${req.handledBy}` : ""}</>]);
     if (req.customer) facts.push(["Customer", <a key="c" href={`/admin/customers/${req.customer.id}#accounts`}>{req.customer.name}</a>]);
-    if (req.accountId) facts.push(["Account", <a key="a" href={`/admin/customer-accounts/${req.accountId}`}>Open the account and add repair jobs</a>]);
+    if (req.accountId) facts.push(["Account", <a key="a" href={`/admin/customer-accounts/${req.accountId}`}>Open the customer and add repair jobs</a>]);
     if (req.status === "REJECTED" && req.rejectionReason) facts.push(["Reason", <span key="r" style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{req.rejectionReason}</span>]);
   }
 

@@ -1,5 +1,5 @@
 "use client";
-// Personal accounts → one person: details, whether they can sign in, the "create your password" e-mail again,
+// Customers → one person: details, whether they can sign in, the "create your password" e-mail again,
 // and their repair jobs (no customer, no branch).
 import { use, useEffect, useState } from "react";
 import { api, errorText } from "@/lib/admin-api";
@@ -23,7 +23,7 @@ export default function PersonalAccountPage({ params }: { params: Promise<{ id: 
     .catch((e) => setError(errorText(e)));
   useEffect(() => { load(); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (error) return <><p><a href="/admin/customer-accounts">← Personal accounts</a></p><Alert tone="danger">{error}</Alert></>;
+  if (error) return <><p><a href="/admin/customers">← Customers</a></p><Alert tone="danger">{error}</Alert></>;
   if (!a) return <SkeletonRows rows={8} />;
 
   const save = async () => {
@@ -45,13 +45,13 @@ export default function PersonalAccountPage({ params }: { params: Promise<{ id: 
 
   return (
     <>
-      <p style={{ margin: "0 0 8px" }}><a href="/admin/customer-accounts">← Personal accounts</a></p>
+      <p style={{ margin: "0 0 8px" }}><a href="/admin/customers">← Customers</a></p>
       <div className="page-header">
         <div>
           <h1>{a.name}</h1>
           <p className="muted" style={{ margin: 0 }}>{a.email}{a.phone ? ` · ${a.phone}` : ""} · since {fmtDate(a.createdAt)}</p>
         </div>
-        <a className="btn btn-primary" href={`/admin/customer-accounts/${id}/jobs/new`}>New repair job</a>
+        <a className="btn btn-primary" href={`/admin/jobs/new?customer=person:${id}`}>New repair job</a>
       </div>
 
       <div className="split">
@@ -64,14 +64,14 @@ export default function PersonalAccountPage({ params }: { params: Promise<{ id: 
                 <tbody>
                   {a.repairs.map((j) => (
                     <tr key={j.id}>
-                      <td><a href={`/admin/customer-accounts/${id}/jobs/${j.id}`}><strong>{j.orderNumber || "—"}</strong></a></td>
+                      <td><a href={`/admin/jobs/${j.id}`}><strong>{j.orderNumber || "—"}</strong></a></td>
                       <td>{fmtDay(j.pickupDate)}</td>
                       <td>{fmtDay(j.deliveryDate)}</td>
                       <td>{j.itemCount}</td>
                       <td><span className={`badge ${STATUS_TONE[j.status]}`}>{label(JOB_STATUSES, j.status)}</span></td>
                       <td><span className={`badge ${INVOICE_TONE[j.invoiceStatus]}`}>{label(INVOICE_STATUSES, j.invoiceStatus)}</span></td>
                       <td className="small">{[j.hasWorkOrder && "Work order", j.hasInvoice && "Invoice"].filter(Boolean).join(", ") || <span className="muted">—</span>}</td>
-                      <td><a className="btn btn-secondary btn-sm" href={`/admin/customer-accounts/${id}/jobs/${j.id}`}>Edit</a></td>
+                      <td><a className="btn btn-secondary btn-sm" href={`/admin/jobs/${j.id}`}>Edit</a></td>
                     </tr>
                   ))}
                 </tbody>

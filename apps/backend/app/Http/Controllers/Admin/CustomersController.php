@@ -355,17 +355,104 @@ class CustomersController extends Controller
         $orgs = CustomerOrganization::whereIn('id', $rows->pluck('organization_id')->filter())->pluck('name', 'id');
         $names = Actor::names($rows->pluck('handled_by')->filter());
         $accounts = User::whereIn('id', $rows->pluck('user_id')->filter())->where('type', 'CUSTOMER')->pluck('id', 'id');
-        $items = $rows->map(fn (CustomerAccessRequest $r) => [
+        $items = $rows->map(fn (CustomerAccessRequest $r) => self::requestItem($r, $orgs, $names, $accounts))->values()->all();
+        $counts = CustomerAccessRequest::query()->selectRaw('status, COUNT(*) AS n')->groupBy('status')->pluck('n', 'status')->map(fn ($n) => (int) $n);
+
+        return response()->json(array_merge(Http::paged($items, $total, $p['page'], $p['pageSize']), ['counts' => $counts]));
+    }
+
+    private static function requestItem(CustomerAccessRequest $r, $orgs, $names, $accounts): array
+    {
+        return [
             'id' => $r->id, 'organization' => $r->organization_name ?? '', 'branch' => $r->branch ?? '', 'name' => $r->name, 'email' => $r->email, 'phone' => $r->phone ?? '',
             'message' => $r->message ?? '', 'locale' => $r->locale, 'status' => $r->status, 'createdAt' => Model::iso($r->created_at), 'handledAt' => Model::iso($r->handled_at),
             'handledBy' => $r->handled_by ? ($names[$r->handled_by] ?? null) : null, 'customer' => $r->organization_id ? ['id' => $r->organization_id, 'name' => $orgs[$r->organization_id] ?? ''] : null,
             'accountId' => $r->status === 'APPROVED' && ! $r->organization_id && $r->user_id && isset($accounts[$r->user_id]) ? $r->user_id : null,
             'emailInUse' => $r->status === 'PENDING' && User::where('email', $r->email)->exists(),
             'rejectionReason' => $r->rejection_reason ?? '',
-        ])->values()->all();
-        $counts = CustomerAccessRequest::query()->selectRaw('status, COUNT(*) AS n')->groupBy('status')->pluck('n', 'status')->map(fn ($n) => (int) $n);
+        ];
+    }
 
-        return response()->json(array_merge(Http::paged($items, $total, $p['page'], $p['pageSize']), ['counts' => $counts]));
+    /**
+     * Customers: one list of everyone the portal knows. A request that is new or rejected is listed as such; an
+     * approved request is the person's account (with the request date); organisations (imported from the old
+     * portal) are listed as well. ?q (name, e-mail, phone), ?status (PENDING, ACTIVE, BLOCKED, REJECTED), ?page.
+     */
+    public function customerDirectory(Request $request): JsonResponse
+    {
+        $p = Http::pagination($request);
+        $status = $request->validate(['status' => ['sometimes', 'nullable', Rule::in(['PENDING', 'ACTIVE', 'BLOCKED', 'REJECTED'])]])['status'] ?? null;
+        $people = User::where('type', 'CUSTOMER')->whereNull('deleted_at')->whereNotIn('id', CustomerUser::select('user_id'))->get();
+        $jobsByOwner = CustomerRepairJob::whereNull('organization_id')->whereNotNull('owner_user_id')->selectRaw('owner_user_id, COUNT(*) AS n')->groupBy('owner_user_id')->pluck('n', 'owner_user_id');
+        $requests = CustomerAccessRequest::all();
+        $requestedAt = $requests->where('status', 'APPROVED')->whereNotNull('user_id')->pluck('created_at', 'user_id');
+        $emails = $people->pluck('email')->map(fn ($e) => mb_strtolower($e))->flip();
+        $names = Actor::names($requests->pluck('handled_by')->filter());
+        $accounts = $people->pluck('id', 'id');
+        $orgNames = CustomerOrganization::pluck('name', 'id');
+
+        $rows = collect();
+        foreach ($requests as $r) {
+            // An approved request is shown as the account it created; only an orphan (account deleted) stays a request.
+            if ($r->status === 'APPROVED' && ($r->user_id && isset($accounts[$r->user_id]) || isset($emails[mb_strtolower($r->email)]))) {
+                continue;
+            }
+            $rows->push(['kind' => 'request', 'id' => $r->id, 'name' => $r->name, 'email' => $r->email, 'phone' => $r->phone ?? '', 'status' => $r->status === 'APPROVED' ? 'ACTIVE' : $r->status,
+                'jobs' => 0, 'since' => Model::iso($r->created_at), 'request' => self::requestItem($r, $orgNames, $names, $accounts)]);
+        }
+        foreach ($people as $u) {
+            $rows->push(['kind' => 'person', 'id' => $u->id, 'name' => $u->name, 'email' => $u->email, 'phone' => $u->phone ?? '', 'status' => $u->is_active ? 'ACTIVE' : 'BLOCKED',
+                'jobs' => (int) ($jobsByOwner[$u->id] ?? 0), 'since' => Model::iso($requestedAt[$u->id] ?? $u->created_at), 'request' => null]);
+        }
+        foreach (CustomerOrganization::withCount('jobs')->get() as $o) {
+            $rows->push(['kind' => 'organization', 'id' => $o->id, 'name' => $o->name, 'email' => $o->email ?? '', 'phone' => $o->phone ?? '', 'status' => $o->is_active ? 'ACTIVE' : 'BLOCKED',
+                'jobs' => (int) $o->jobs_count, 'since' => Model::iso($o->created_at), 'request' => null]);
+        }
+        $counts = $rows->countBy('status');
+        $needle = mb_strtolower($p['q'] ?? '');
+        $rows = $rows->filter(fn ($r) => (! $status || $r['status'] === $status)
+            && ($needle === '' || str_contains(mb_strtolower($r['name'].' '.$r['email'].' '.$r['phone']), $needle)))
+            ->sortBy([fn ($a, $b) => ($b['status'] === 'PENDING') <=> ($a['status'] === 'PENDING'), fn ($a, $b) => strcmp((string) $b['since'], (string) $a['since'])])->values();
+
+        return response()->json(array_merge(Http::paged($rows->forPage($p['page'], $p['pageSize'])->values()->all(), $rows->count(), $p['page'], $p['pageSize']), ['counts' => $counts]));
+    }
+
+    /** Customers a repair job can be added to: every personal account and every organisation, by name. */
+    public function jobCustomers(): JsonResponse
+    {
+        $people = User::where('type', 'CUSTOMER')->whereNull('deleted_at')->whereNotIn('id', CustomerUser::select('user_id'))->orderBy('name')->get()
+            ->map(fn (User $u) => ['kind' => 'person', 'id' => $u->id, 'name' => $u->name, 'email' => $u->email, 'active' => (bool) $u->is_active]);
+        $orgs = CustomerOrganization::orderBy('name')->get()->map(fn ($o) => ['kind' => 'organization', 'id' => $o->id, 'name' => $o->name, 'email' => $o->email ?? '', 'active' => (bool) $o->is_active]);
+
+        return response()->json(['items' => $people->concat($orgs)->sortBy(fn ($c) => mb_strtolower($c['name']))->values()->all()]);
+    }
+
+    /** Jobs: every repair job of every customer, newest first. ?q (order number, customer, contact), ?status, ?invoice, ?page. */
+    public function allJobs(Request $request): JsonResponse
+    {
+        $p = Http::pagination($request);
+        $f = $request->validate(['status' => ['sometimes', 'nullable', Rule::in(self::STATUSES)], 'invoice' => ['sometimes', 'nullable', Rule::in(['NONE', 'OPEN', 'PAID'])]]);
+        $query = CustomerRepairJob::query()->with(['organization', 'owner', 'location'])->withCount('items')
+            ->when($f['status'] ?? null, fn ($q, $s) => $q->where('status', $s))
+            ->when($f['invoice'] ?? null, fn ($q, $s) => $q->where('invoice_status', $s))
+            ->when($p['q'], fn ($q) => $q->where(function ($w) use ($p) {
+                $s = "%{$p['q']}%";
+                $w->where('order_number', 'like', $s)->orWhere('contact_name', 'like', $s)
+                    ->orWhereHas('owner', fn ($o) => $o->where('name', 'like', $s)->orWhere('email', 'like', $s))
+                    ->orWhereHas('organization', fn ($o) => $o->where('name', 'like', $s))
+                    ->orWhereHas('location', fn ($o) => $o->where('name', 'like', $s));
+            }));
+        $total = (clone $query)->count();
+        $counts = CustomerRepairJob::query()->selectRaw('status, COUNT(*) AS n')->groupBy('status')->pluck('n', 'status')->map(fn ($n) => (int) $n);
+        $rows = $query->orderByDesc('created_at')->forPage($p['page'], $p['pageSize'])->get();
+
+        return response()->json(array_merge(Http::paged($rows->map(fn (CustomerRepairJob $j) => [
+            'id' => $j->id, 'orderNumber' => $j->order_number ?? '', 'status' => $j->status, 'invoiceStatus' => $j->invoice_status,
+            'pickupDate' => $j->pickup_date?->format('Y-m-d'), 'deliveryDate' => $j->delivery_date?->format('Y-m-d'), 'devices' => $j->items_count,
+            'customer' => $j->owner ? ['kind' => 'person', 'id' => $j->owner->id, 'name' => $j->owner->name]
+                : ($j->organization ? ['kind' => 'organization', 'id' => $j->organization->id, 'name' => $j->organization->name] : null),
+            'location' => $j->location?->name, 'createdAt' => Model::iso($j->created_at),
+        ])->values()->all(), $total, $p['page'], $p['pageSize']), ['counts' => $counts]));
     }
 
     private static function accessRequest(string $id): CustomerAccessRequest

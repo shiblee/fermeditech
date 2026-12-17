@@ -14,8 +14,10 @@ use App\Models\Setting;
 use App\Models\User;
 use App\Support\Password;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 class CustomerPortalTest extends TestCase
@@ -276,6 +278,38 @@ class CustomerPortalTest extends TestCase
         $this->signIn($anne, area: 'customer')->assertStatus(401);
     }
 
+    public function test_customers_list_merges_requests_accounts_and_organisations_and_jobs_list_all_repairs(): void
+    {
+        $c = $this->customer();
+        $anne = User::create(['type' => 'CUSTOMER', 'email' => 'anne@personal.test', 'name' => 'Anne', 'password_hash' => Password::hash('Correct-Horse-9!'), 'is_active' => true]);
+        CustomerAccessRequest::create(['name' => 'Anne', 'email' => 'anne@personal.test', 'status' => 'APPROVED', 'user_id' => $anne->id, 'locale' => 'en']);
+        CustomerAccessRequest::create(['name' => 'Piet', 'email' => 'piet@new.test', 'status' => 'PENDING', 'locale' => 'en']);
+        CustomerAccessRequest::create(['name' => 'Rik', 'email' => 'rik@no.test', 'status' => 'REJECTED', 'locale' => 'en', 'rejection_reason' => 'Unknown']);
+        CustomerRepairJob::create(['owner_user_id' => $anne->id, 'order_number' => '1001', 'status' => 'IN_REPAIR']);
+        $this->signIn($this->makeUser())->assertOk();
+
+        $d = $this->api('GET', '/api/admin/customer-directory')->assertOk();
+        $byName = collect($d->json('items'))->keyBy('name');
+        $this->assertEqualsCanonicalizing(['Piet', 'Rik', 'Anne', 'Axion Continu'], $byName->keys()->all());
+        $this->assertSame('PENDING', $byName['Piet']['status']);
+        $this->assertSame('PENDING', $d->json('items.0.status')); // new requests first
+        $this->assertSame(['request', 'REJECTED'], [$byName['Rik']['kind'], $byName['Rik']['status']]);
+        $this->assertSame(['person', 'ACTIVE', 1], [$byName['Anne']['kind'], $byName['Anne']['status'], $byName['Anne']['jobs']]); // the approved request is the account
+        $this->assertSame(1, collect($d->json('items'))->where('email', 'anne@personal.test')->count());
+        $this->assertSame(['organization', 2], [$byName['Axion Continu']['kind'], $byName['Axion Continu']['jobs']]);
+        $this->assertSame(1, $d->json('counts.PENDING'));
+        $this->api('GET', '/api/admin/customer-directory?status=PENDING')->assertJsonCount(1, 'items')->assertJsonPath('items.0.request.email', 'piet@new.test');
+        $this->api('GET', '/api/admin/customer-directory?q=axion')->assertJsonCount(1, 'items');
+
+        $j = $this->api('GET', '/api/admin/repair-jobs')->assertOk();
+        $this->assertSame(3, $j->json('total'));
+        $this->api('GET', '/api/admin/repair-jobs?q=anne')->assertJsonCount(1, 'items')->assertJsonPath('items.0.customer.kind', 'person')->assertJsonPath('items.0.orderNumber', '1001');
+        $this->api('GET', '/api/admin/repair-jobs?status=IN_REPAIR')->assertJsonCount(1, 'items');
+        $names = collect($this->api('GET', '/api/admin/repair-job-customers')->assertOk()->json('items'))->pluck('name')->all();
+        $this->assertSame(['Anne', 'Axion Continu'], array_values(array_intersect($names, ['Anne', 'Axion Continu'])));
+        $this->assertNotContains('Piet', $names);
+    }
+
     public function test_pages_and_import(): void
     {
         $this->get('/customer')->assertOk()->assertSee('build/app.js', false);
@@ -290,7 +324,7 @@ class CustomerPortalTest extends TestCase
         $this->assertSame(['1226589', '8096222', '666580'], $hadv->items->pluck('serial_number')->all());
     }
 
-    private function requestAccess(array $over = []): \Illuminate\Testing\TestResponse
+    private function requestAccess(array $over = []): TestResponse
     {
         return $this->api('POST', '/api/public/customer-access-requests', array_merge([
             'name' => 'Anne Dirkse', 'email' => 'Anne@Axion.test',
@@ -300,7 +334,7 @@ class CustomerPortalTest extends TestCase
 
     public function test_access_requests_from_the_website(): void
     {
-        $this->withoutMiddleware(\Illuminate\Routing\Middleware\ThrottleRequests::class); // more than 5 requests in this test
+        $this->withoutMiddleware(ThrottleRequests::class); // more than 5 requests in this test
         // Spam (honeypot or too fast) is answered like a success but not stored.
         $this->requestAccess(['website' => 'http://spam'])->assertCreated();
         $this->requestAccess(['startedAt' => (int) (microtime(true) * 1000)])->assertCreated();

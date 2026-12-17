@@ -90,7 +90,7 @@ class CustomerAreaController extends Controller
             if ($staff !== '') {
                 $labels = ['PLANNED' => 'Planned', 'PICKED_UP' => 'Picked up', 'IN_REPAIR' => 'In repair', 'DELIVERED' => 'Delivered'];
                 $user = AuthContext::of($request)->user;
-                $back = $j->owner_user_id ? "/admin/customer-accounts/{$j->owner_user_id}/jobs/{$j->id}" : "/admin/customers/{$j->organization_id}/jobs/{$j->id}";
+                $back = "/admin/jobs/{$j->id}";
                 Mail::queue($staff, 'customer.job_status_by_customer', 'en', [
                     'name' => $user->name, 'email' => $user->email, 'orderNumber' => $j->order_number ?: '-', 'location' => $j->location?->name ?? '-',
                     'from' => $labels[$from] ?? $from, 'to' => $labels[$status], 'actionUrl' => config('fermeditech.web_origin').$back,

@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers\Api;
 
-use App\Http\Controllers\Controller;
 use App\Exceptions\ApiError;
+use App\Http\Controllers\Controller;
 use App\Models\CustomerAccessRequest;
 use App\Models\User;
 use App\Services\Mail;
@@ -62,7 +62,7 @@ class CustomerAccessController extends Controller
             'supportPhone' => (string) ($contact['customerServicePhone'] ?? '')], 'customer_access_request', $r->id, "customer.access_received:{$r->id}");
         if ($staff = (string) ($contact['customerServiceEmail'] ?? '')) {
             Mail::queue($staff, 'customer.access_request', 'en', ['name' => $r->name, 'email' => $email,
-                'actionUrl' => config('fermeditech.web_origin').'/admin/customer-requests'], 'customer_access_request', $r->id, "customer.access_request:{$r->id}");
+                'actionUrl' => config('fermeditech.web_origin').'/admin/customers?status=PENDING'], 'customer_access_request', $r->id, "customer.access_request:{$r->id}");
         }
 
         return response()->json(['ok' => true], 201);

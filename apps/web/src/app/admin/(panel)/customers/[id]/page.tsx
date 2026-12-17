@@ -76,14 +76,14 @@ export default function CustomerAdminPage({ params }: { params: Promise<{ id: st
 
   return (
     <>
-      <p style={{ margin: "0 0 8px" }}><a href="/admin/customers">← Customer portal</a></p>
+      <p style={{ margin: "0 0 8px" }}><a href="/admin/customers">← Customers</a></p>
       <div className="page-header">
         <div>
           <h1>{o.name} {o.isActive ? null : <span className="badge badge-neutral">Blocked</span>}</h1>
           <p className="muted" style={{ margin: 0 }}>{data.locations.length} branches · {data.users.length} accounts · {data.jobs.length} repair jobs</p>
         </div>
         <button className="btn btn-primary" disabled={!data.locations.length} title={data.locations.length ? undefined : "Add a branch first"}
-          onClick={() => { location.href = `/admin/customers/${id}/jobs/new`; }}>New repair job</button>
+          onClick={() => { location.href = `/admin/jobs/new?customer=organization:${id}`; }}>New repair job</button>
       </div>
 
       <Tabs label="Customer" active={tab} onChange={switchTab} tabs={[
@@ -101,7 +101,7 @@ export default function CustomerAdminPage({ params }: { params: Promise<{ id: st
                 <tbody>
                   {jobs.map((j) => (
                     <tr key={j.id}>
-                      <td><a href={`/admin/customers/${id}/jobs/${j.id}`}><strong>{j.location?.name ?? "—"}</strong></a></td>
+                      <td><a href={`/admin/jobs/${j.id}`}><strong>{j.location?.name ?? "—"}</strong></a></td>
                       <td>{j.orderNumber || "—"}</td>
                       <td>{fmtDay(j.pickupDate)}</td>
                       <td>{fmtDay(j.deliveryDate)}</td>
@@ -110,7 +110,7 @@ export default function CustomerAdminPage({ params }: { params: Promise<{ id: st
                       <td><span className={`badge ${STATUS_TONE[j.status]}`}>{label(JOB_STATUSES, j.status)}</span></td>
                       <td><span className={`badge ${INVOICE_TONE[j.invoiceStatus]}`}>{label(INVOICE_STATUSES, j.invoiceStatus)}</span></td>
                       <td className="small">{[j.hasWorkOrder && "Work order", j.hasInvoice && "Invoice"].filter(Boolean).join(", ") || <span className="muted">—</span>}</td>
-                      <td><a className="btn btn-secondary btn-sm" href={`/admin/customers/${id}/jobs/${j.id}`}>Edit</a></td>
+                      <td><a className="btn btn-secondary btn-sm" href={`/admin/jobs/${j.id}`}>Edit</a></td>
                     </tr>
                   ))}
                 </tbody>

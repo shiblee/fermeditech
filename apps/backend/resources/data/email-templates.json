@@ -720,7 +720,7 @@
       "subject": "Nieuwe aanvraag klantenportaal: {{name}}",
       "preheader": "{{name}} vraagt toegang tot het klantenportaal.",
       "heading": "Nieuwe aanvraag voor het klantenportaal",
-      "body": "Er is een nieuwe aanvraag voor toegang tot het klantenportaal binnengekomen. Keur de aanvraag goed of wijs hem af in het beheer onder Klantaanvragen.",
+      "body": "Er is een nieuwe aanvraag voor toegang tot het klantenportaal binnengekomen. Keur de aanvraag goed of wijs hem af in het beheer onder Klanten.",
       "details": [
         [
           "Naam",
@@ -737,7 +737,7 @@
       "subject": "New customer portal request: {{name}}",
       "preheader": "{{name}} requests access to the customer portal.",
       "heading": "New customer portal request",
-      "body": "A new request for access to the customer portal has come in. Approve or reject it in the admin panel under Customer requests.",
+      "body": "A new request for access to the customer portal has come in. Approve or reject it in the admin panel under Customers.",
       "details": [
         [
           "Name",

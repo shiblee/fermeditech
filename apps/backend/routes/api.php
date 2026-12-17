@@ -1,9 +1,25 @@
 <?php
 
+use App\Http\Controllers\Admin\CustomersController;
+use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\DocumentsController;
+use App\Http\Controllers\Admin\EmailController;
+use App\Http\Controllers\Admin\HolidayController;
+use App\Http\Controllers\Admin\InquiriesController;
+use App\Http\Controllers\Admin\InventoryController;
+use App\Http\Controllers\Admin\MediaController;
+use App\Http\Controllers\Admin\PagesController;
+use App\Http\Controllers\Admin\ProductsController;
+use App\Http\Controllers\Admin\ServiceRequestsController;
+use App\Http\Controllers\Admin\SiteController;
+use App\Http\Controllers\Admin\TaxonomyController;
+use App\Http\Controllers\Admin\UnitsController;
 use App\Http\Controllers\Api\AccountsController;
 use App\Http\Controllers\Api\AuthController;
-use App\Http\Controllers\Api\ManufacturerAreaController;
+use App\Http\Controllers\Api\CustomerAccessController;
+use App\Http\Controllers\Api\CustomerAreaController;
 use App\Http\Controllers\Api\FileController;
+use App\Http\Controllers\Api\ManufacturerAreaController;
 use App\Http\Controllers\Api\PublicCatalogueController;
 use App\Http\Controllers\Api\PublicController;
 use App\Http\Controllers\Api\PublicFormsController;
@@ -48,7 +64,7 @@ Route::prefix('manufacturer')->middleware('manufacturer')->controller(Manufactur
 });
 
 // The customer portal: signed-in accounts of a customer organisation only.
-Route::prefix('customer')->middleware('customer')->controller(\App\Http\Controllers\Api\CustomerAreaController::class)->group(function () {
+Route::prefix('customer')->middleware('customer')->controller(CustomerAreaController::class)->group(function () {
     Route::get('/me', 'me');
     Route::get('/dashboard', 'dashboard');
     Route::get('/jobs/{id}', 'job');
@@ -70,7 +86,7 @@ Route::prefix('public')->group(function () {
     Route::post('/service-requests', [PublicFormsController::class, 'serviceRequest'])->middleware('throttle:requests');
     Route::get('/holiday/destinations', [PublicFormsController::class, 'destinations']);
     Route::post('/holiday', [PublicFormsController::class, 'holiday'])->middleware('throttle:requests');
-    Route::post('/customer-access-requests', [\App\Http\Controllers\Api\CustomerAccessController::class, 'store'])->middleware('throttle:requests');
+    Route::post('/customer-access-requests', [CustomerAccessController::class, 'store'])->middleware('throttle:requests');
 
     Route::prefix('catalogue')->controller(PublicCatalogueController::class)->group(function () {
         Route::get('/categories', 'categories');
@@ -92,7 +108,7 @@ Route::get('/files/{key}', [FileController::class, 'private']);
  * needs; every admin holds all of them, the keys label the endpoints for the audit trail and tests.
  */
 Route::prefix('admin')->middleware('admin')->group(function () {
-    Route::controller(\App\Http\Controllers\Admin\DashboardController::class)->group(function () {
+    Route::controller(DashboardController::class)->group(function () {
         Route::get('/dashboard', 'dashboard')->middleware('permission:dashboard.view');
         Route::get('/audit-logs', 'audit')->middleware('permission:audit_logs.view');
         Route::get('/reports/monthly', 'monthly')->middleware('permission:reports.view');
@@ -100,7 +116,7 @@ Route::prefix('admin')->middleware('admin')->group(function () {
         Route::put('/retention/{entity}', 'updateRetention')->middleware('permission:privacy.manage');
         Route::post('/retention/run', 'runRetention')->middleware('permission:privacy.manage');
     });
-    Route::controller(\App\Http\Controllers\Admin\SiteController::class)->group(function () {
+    Route::controller(SiteController::class)->group(function () {
         Route::get('/menus', 'menus')->middleware('permission:menus.view');
         Route::put('/menus/{key}', 'updateMenu')->middleware('permission:menus.edit');
         Route::get('/settings', 'settings')->middleware('permission:settings.view');
@@ -111,7 +127,7 @@ Route::prefix('admin')->middleware('admin')->group(function () {
         Route::get('/translations/strings', 'strings')->middleware('permission:translations.view');
         Route::put('/translations/strings', 'updateString')->middleware('permission:translations.edit');
     });
-    Route::controller(\App\Http\Controllers\Admin\EmailController::class)->group(function () {
+    Route::controller(EmailController::class)->group(function () {
         Route::get('/email-logs', 'logs')->middleware('permission:email_logs.view');
         Route::post('/email-logs/{id}/retry', 'retry')->middleware('permission:email_logs.manage');
         Route::get('/email-templates', 'templates')->middleware('permission:email_templates.view');
@@ -120,7 +136,7 @@ Route::prefix('admin')->middleware('admin')->group(function () {
         Route::delete('/email-templates/{key}/{locale}', 'resetTemplate')->middleware('permission:email_templates.edit');
         Route::post('/email-templates/{key}/{locale}/preview', 'preview')->middleware('permission:email_templates.view');
     });
-    Route::controller(\App\Http\Controllers\Admin\PagesController::class)->prefix('pages')->group(function () {
+    Route::controller(PagesController::class)->prefix('pages')->group(function () {
         Route::get('/', 'index')->middleware('permission:pages.view');
         Route::post('/', 'store')->middleware('permission:pages.create');
         Route::get('/{id}', 'show')->middleware('permission:pages.view');
@@ -135,13 +151,13 @@ Route::prefix('admin')->middleware('admin')->group(function () {
         Route::post('/{id}/translations/{locale}/versions/{version}/restore', 'restore')->middleware('permission:pages.edit');
         Route::post('/{id}/translations/{locale}/ai-translate', 'aiTranslate')->middleware('permission:pages.edit');
     });
-    Route::controller(\App\Http\Controllers\Admin\MediaController::class)->prefix('media')->group(function () {
+    Route::controller(MediaController::class)->prefix('media')->group(function () {
         Route::get('/', 'index')->middleware('permission:media.view');
         Route::post('/', 'store')->middleware('permission:media.create');
         Route::put('/{id}', 'update')->middleware('permission:media.edit');
         Route::delete('/{id}', 'destroy')->middleware('permission:media.delete');
     });
-    Route::controller(\App\Http\Controllers\Admin\ProductsController::class)->prefix('products')->group(function () {
+    Route::controller(ProductsController::class)->prefix('products')->group(function () {
         Route::get('/', 'index')->middleware('permission:products.view');
         Route::post('/', 'store')->middleware('permission:products.create');
         Route::post('/bulk', 'bulk')->middleware('permission:products.edit');
@@ -154,7 +170,7 @@ Route::prefix('admin')->middleware('admin')->group(function () {
         Route::put('/{id}/specs', 'specs')->middleware('permission:products.manage');
         Route::put('/{id}/related', 'related')->middleware('permission:products.manage');
     });
-    Route::controller(\App\Http\Controllers\Admin\TaxonomyController::class)->group(function () {
+    Route::controller(TaxonomyController::class)->group(function () {
         Route::get('/categories', 'categories')->middleware('permission:categories.view');
         Route::post('/categories', 'storeCategory')->middleware('permission:categories.create');
         Route::put('/categories/{id}', 'updateCategory')->middleware('permission:categories.edit');
@@ -165,20 +181,20 @@ Route::prefix('admin')->middleware('admin')->group(function () {
         Route::post('/attributes', 'storeAttribute')->middleware('permission:attributes.create');
         Route::put('/attributes/{id}', 'updateAttribute')->middleware('permission:attributes.edit');
     });
-    Route::controller(\App\Http\Controllers\Admin\DocumentsController::class)->prefix('documents')->group(function () {
+    Route::controller(DocumentsController::class)->prefix('documents')->group(function () {
         Route::get('/', 'index')->middleware('permission:documents.view');
         Route::post('/', 'store')->middleware('permission:documents.create');
         Route::put('/{id}', 'update')->middleware('permission:documents.edit');
         Route::post('/{id}/versions', 'version')->middleware('permission:documents.edit');
         Route::delete('/{id}', 'destroy')->middleware('permission:documents.delete');
     });
-    Route::controller(\App\Http\Controllers\Admin\InventoryController::class)->prefix('inventory')->group(function () {
+    Route::controller(InventoryController::class)->prefix('inventory')->group(function () {
         Route::get('/units', 'index')->middleware('permission:inventory.view');
         Route::post('/units', 'store')->middleware('permission:inventory.create');
         Route::put('/units/{id}', 'update')->middleware('permission:inventory.edit');
         Route::get('/units/{id}/movements', 'movements')->middleware('permission:inventory.view');
     });
-    Route::controller(\App\Http\Controllers\Admin\UnitsController::class)->prefix('assignments')->group(function () {
+    Route::controller(UnitsController::class)->prefix('assignments')->group(function () {
         Route::get('/units/{id}', 'unit')->middleware('permission:inventory.view');
         Route::post('/units/{id}/assign', 'assign')->middleware('permission:inventory.assign');
         Route::post('/units/{id}/return', 'return')->middleware('permission:inventory.assign');
@@ -188,19 +204,19 @@ Route::prefix('admin')->middleware('admin')->group(function () {
         Route::post('/insights', 'insights')->middleware(['permission:inventory.view', 'throttle:ai']);
         Route::post('/ask', 'ask')->middleware(['permission:inventory.view', 'throttle:ai']);
     });
-    Route::controller(\App\Http\Controllers\Admin\InquiriesController::class)->prefix('inquiries')->group(function () {
+    Route::controller(InquiriesController::class)->prefix('inquiries')->group(function () {
         Route::get('/', 'index')->middleware('permission:inquiries.view');
         Route::get('/{id}', 'show')->middleware('permission:inquiries.view');
         Route::put('/{id}/status', 'status')->middleware('permission:inquiries.edit');
     });
-    Route::controller(\App\Http\Controllers\Admin\ServiceRequestsController::class)->prefix('service-requests')->group(function () {
+    Route::controller(ServiceRequestsController::class)->prefix('service-requests')->group(function () {
         Route::get('/', 'index');
         Route::post('/', 'store');
         Route::get('/{id}', 'show');
         Route::post('/{id}/transition', 'transition');
         Route::put('/{id}', 'update');
     });
-    Route::controller(\App\Http\Controllers\Admin\CustomersController::class)->group(function () {
+    Route::controller(CustomersController::class)->group(function () {
         Route::get('/customers', 'index');
         Route::post('/customers', 'store');
         Route::get('/customers/{id}', 'show');
@@ -221,13 +237,16 @@ Route::prefix('admin')->middleware('admin')->group(function () {
         Route::get('/customer-jobs/{jobId}', 'showJob');
         Route::put('/customer-jobs/{jobId}', 'updateJob');
         Route::get('/customer-accounts', 'accounts');
+        Route::get('/customer-directory', 'customerDirectory');
+        Route::get('/repair-jobs', 'allJobs');
+        Route::get('/repair-job-customers', 'jobCustomers');
         Route::get('/customer-accounts/{userId}', 'account');
         Route::put('/customer-accounts/{userId}', 'updateAccount');
         Route::post('/customer-accounts/{userId}/invite', 'resendAccount');
         Route::post('/customer-accounts/{userId}/files', 'uploadAccountFile');
         Route::post('/customer-accounts/{userId}/jobs', 'storeAccountJob');
     });
-    Route::controller(\App\Http\Controllers\Admin\HolidayController::class)->group(function () {
+    Route::controller(HolidayController::class)->group(function () {
         Route::get('/holiday', 'index')->middleware('permission:holiday.view');
         Route::get('/holiday/{id}', 'show')->middleware('permission:holiday.view');
         Route::post('/holiday/{id}/transition', 'transition')->middleware('permission:holiday.transition');

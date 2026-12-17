@@ -1,0 +1,80 @@
+"use client";
+// Jobs: every repair job of every customer, newest first. "New repair job" starts by choosing the customer.
+import { useCallback, useEffect, useState } from "react";
+import { api, errorText } from "@/lib/admin-api";
+import { Alert, Empty, Pagination, Select, SkeletonRows } from "@/components/admin/ui";
+import { fmtDay, INVOICE_STATUSES, INVOICE_TONE, JOB_STATUSES, label, STATUS_TONE } from "@/components/admin/CustomerPortalAdmin";
+
+interface Row {
+  id: string; orderNumber: string; status: string; invoiceStatus: string; pickupDate: string | null; deliveryDate: string | null; devices: number;
+  customer: { kind: "person" | "organization"; id: string; name: string } | null; location: string | null;
+}
+interface Page { items: Row[]; total: number; pageCount: number; counts: Record<string, number> }
+
+export default function JobsPage() {
+  const [f, setF] = useState({ q: "", status: "", invoice: "" });
+  const [page, setPage] = useState(1);
+  const [data, setData] = useState<Page | null>(null);
+  const [error, setError] = useState("");
+  const load = useCallback(() => {
+    const qs = new URLSearchParams({ page: String(page) });
+    Object.entries(f).forEach(([k, v]) => { if (v) qs.set(k, v); });
+    api<Page>(`/admin/repair-jobs?${qs}`).then((d) => { setData(d); setError(""); }).catch((e) => setError(errorText(e)));
+  }, [f, page]);
+  useEffect(() => { const h = setTimeout(load, 200); return () => clearTimeout(h); }, [load]);
+  const setFilter = (p: Partial<typeof f>) => { setF({ ...f, ...p }); setPage(1); };
+  const all = data ? Object.values(data.counts).reduce((a, n) => a + n, 0) : 0;
+
+  return (
+    <>
+      <div className="page-header">
+        <div>
+          <h1>Jobs</h1>
+          <p className="muted" style={{ margin: 0 }}>Repair jobs of all <a href="/admin/customers">customers</a>. The customer sees each job in the customer portal.</p>
+        </div>
+        <a className="btn btn-primary" href="/admin/jobs/new">New repair job</a>
+      </div>
+      {error ? <Alert tone="danger">{error}</Alert> : null}
+      <div className="inquiry-toolbar toolbar-search-first">
+        <input type="search" aria-label="Search jobs" placeholder="Order number, customer or contact…" value={f.q} onChange={(e) => setFilter({ q: e.target.value })} />
+        <Select keepOrder aria-label="Filter by status" value={f.status} onChange={(e) => setFilter({ status: e.target.value })}>
+          <option value="">All statuses{data ? ` (${all})` : ""}</option>
+          {JOB_STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}{data ? ` (${data.counts[s.value] ?? 0})` : ""}</option>)}
+        </Select>
+        <Select keepOrder aria-label="Filter by invoice" value={f.invoice} onChange={(e) => setFilter({ invoice: e.target.value })}>
+          <option value="">All invoices</option>
+          {INVOICE_STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+        </Select>
+      </div>
+      {!data ? <SkeletonRows /> : data.items.length === 0 ? (
+        <div className="card"><Empty icon="wrench" title="No repair jobs">{f.q || f.status || f.invoice ? "No jobs match these filters." : "Add the first one with “New repair job”."}</Empty></div>
+      ) : (
+        <>
+          <div className="table-wrap">
+            <table className="data">
+              <thead><tr><th>Order number</th><th>Customer</th><th>Pickup</th><th>Delivery</th><th>Devices</th><th>Status</th><th>Invoice</th><th><span className="visually-hidden">Actions</span></th></tr></thead>
+              <tbody>
+                {data.items.map((j) => (
+                  <tr key={j.id}>
+                    <td><a href={`/admin/jobs/${j.id}`}><strong>{j.orderNumber ? `#${j.orderNumber}` : "—"}</strong></a></td>
+                    <td>
+                      {j.customer ? <a href={j.customer.kind === "person" ? `/admin/customer-accounts/${j.customer.id}` : `/admin/customers/${j.customer.id}`}>{j.customer.name}</a> : <span className="muted">—</span>}
+                      {j.location ? <div className="small muted">{j.location}</div> : null}
+                    </td>
+                    <td style={{ whiteSpace: "nowrap" }}>{fmtDay(j.pickupDate)}</td>
+                    <td style={{ whiteSpace: "nowrap" }}>{fmtDay(j.deliveryDate)}</td>
+                    <td>{j.devices}</td>
+                    <td><span className={`badge ${STATUS_TONE[j.status]}`}>{label(JOB_STATUSES, j.status)}</span></td>
+                    <td><span className={`badge ${INVOICE_TONE[j.invoiceStatus]}`}>{label(INVOICE_STATUSES, j.invoiceStatus)}</span></td>
+                    <td><a className="btn btn-secondary btn-sm" href={`/admin/jobs/${j.id}`}>Edit</a></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <Pagination page={page} pageCount={data.pageCount} total={data.total} onPage={setPage} />
+        </>
+      )}
+    </>
+  );
+}

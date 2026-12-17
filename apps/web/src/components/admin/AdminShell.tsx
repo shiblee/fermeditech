@@ -14,7 +14,7 @@ export const useCan = () => {
   return (permission: string) => me.permissions.includes(permission);
 };
 
-type NavItem = { href: string; label: string; icon: string; perm: string };
+type NavItem = { href: string; label: string; icon: string; perm: string; also?: string[] };
 
 // Administration pages open from the account menu in the top bar, not from the sidebar.
 const ADMIN_MENU: NavItem[] = [
@@ -48,9 +48,8 @@ const NAV: { group: string; items: NavItem[] }[] = [
       { href: "/admin/holiday", label: "Holiday oxygen", icon: "plane", perm: "holiday.view" },
       { href: "/admin/breakdowns", label: "Breakdowns", icon: "alert", perm: "breakdowns.view" },
       { href: "/admin/advice", label: "Tailored advice", icon: "lightbulb", perm: "inquiries.view" },
-      { href: "/admin/customers", label: "Customer portal", icon: "users", perm: "service_requests.view" },
-      { href: "/admin/customer-accounts", label: "Personal accounts", icon: "user", perm: "service_requests.view" },
-      { href: "/admin/customer-requests", label: "Customer requests", icon: "mail", perm: "service_requests.view" },
+      { href: "/admin/customers", label: "Customers", icon: "users", perm: "service_requests.view", also: ["/admin/customer-accounts", "/admin/customer-requests"] },
+      { href: "/admin/jobs", label: "Jobs", icon: "clipboard", perm: "service_requests.view" },
     ],
   },
   {
@@ -136,7 +135,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
 
   if (!me) return <div className="content"><SkeletonRows rows={6} /></div>;
 
-  const isActive = (href: string) => (href === "/admin" ? pathname === "/admin" : pathname.startsWith(href));
+  const isActive = (href: string, also: string[] = []) => (href === "/admin" ? pathname === "/admin" : [href, ...also].some((h) => pathname === h || pathname.startsWith(`${h}/`) || pathname.startsWith(`${h}?`)));
   const logout = async () => {
     await api("/auth/logout", { method: "POST" });
     router.replace("/admin/login");
@@ -164,7 +163,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
                     <ul>
                       {items.map((i) => (
                         <li key={i.href}>
-                          <a className="nav" href={i.href} aria-current={isActive(i.href) ? "page" : undefined} title={collapsed ? i.label : undefined}>
+                          <a className="nav" href={i.href} aria-current={isActive(i.href, i.also) ? "page" : undefined} title={collapsed ? i.label : undefined}>
                             <Icon name={i.icon} />
                             <span className="label">{i.label}</span>
                           </a>
