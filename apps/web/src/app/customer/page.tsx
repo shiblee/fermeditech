@@ -52,19 +52,16 @@ function Home({ me, t }: Portal) {
       </div>
       {error ? <Alert tone="danger">{error}</Alert> : !data ? <SkeletonRows rows={8} /> : (
         <>
-          {data.brands.length ? (
-            <section aria-label={t("repairsPerBrand")} style={{ marginBottom: 16 }}>
-              <h2 style={{ fontSize: "1.125rem", margin: "0 0 8px" }}>{t("repairsPerBrand")}</h2>
-              <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))" }}>
-                {data.brands.map((b) => (
-                  <div key={b.brand} className="card kpi"><span className="value">{b.count}</span><span className="label">{b.brand} · {t("devices")}</span></div>
-                ))}
-              </div>
-            </section>
-          ) : null}
-          <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", marginBottom: 16 }}>
+          {/* All figures in one row: the totals, then the repaired devices per brand (scrolls sideways when there are many). */}
+          <div className="grid" role="list" aria-label={t("repairsPerBrand")}
+            style={{ gridAutoFlow: "column", gridAutoColumns: "minmax(150px, 1fr)", overflowX: "auto", paddingBottom: 4, marginBottom: 16 }}>
             {([["totalJobs", data.totals.jobs], ["totalDevices", data.totals.devices], ["inProgress", data.totals.inProgress], ["openInvoices", data.totals.openInvoices]] as const).map(([k, v]) => (
-              <div key={k} className="card kpi" style={{ background: "var(--color-surface-alt, #f6f8fb)" }}><span className="value" style={{ fontSize: "1.5rem" }}>{v}</span><span className="label">{t(k)}</span></div>
+              <div key={k} role="listitem" className="card kpi"><span className="value">{v}</span><span className="label">{t(k)}</span></div>
+            ))}
+            {data.brands.map((b) => (
+              <div key={b.brand} role="listitem" className="card kpi" style={{ background: "var(--color-surface-alt, #f6f8fb)" }}>
+                <span className="value">{b.count}</span><span className="label">{b.brand} · {t("devices")}</span>
+              </div>
             ))}
           </div>
 
