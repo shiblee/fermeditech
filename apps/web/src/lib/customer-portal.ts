@@ -32,6 +32,7 @@ const T = {
   jobs: ["Reparaties", "Repairs"],
   search: ["Zoeken", "Search"],
   searchPlaceholder: ["Vestiging, ordernummer, contactpersoon…", "Branch, order number, contact…"],
+  searchPlaceholderPersonal: ["Ordernummer, contactpersoon, merk…", "Order number, contact, brand…"],
   allBranches: ["Alle vestigingen", "All branches"],
   allInvoices: ["Alle facturen", "All invoices"],
   branch: ["Vestiging", "Branch"],

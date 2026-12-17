@@ -70,7 +70,7 @@ function Home({ me, t }: Portal) {
             {!data.jobs.length ? <Empty icon="wrench" title={t("noJobs")}>{t("noJobsText")}</Empty> : (
               <>
                 <div className="btn-row" style={{ flexWrap: "wrap", alignItems: "stretch", gap: 8, marginBottom: 12 }}>
-                  <input type="search" aria-label={t("search")} placeholder={t("searchPlaceholder")} value={q} onChange={(e) => setQ(e.target.value)} style={{ flex: "1 1 260px", width: "auto", minWidth: 0 }} />
+                  <input type="search" aria-label={t("search")} placeholder={t(me.personal ? "searchPlaceholderPersonal" : "searchPlaceholder")} value={q} onChange={(e) => setQ(e.target.value)} style={{ flex: "1 1 260px", width: "auto", minWidth: 0 }} />
                   {branches.length > 1 ? (
                     <Select keepOrder style={{ flex: "0 1 220px", width: "auto", minWidth: 160 }} aria-label={t("branch")} value={branch} onChange={(e) => setBranch(e.target.value)}>
                       <option value="">{t("allBranches")}</option>
