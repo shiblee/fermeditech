@@ -6,6 +6,7 @@ use App\Models\EmailLog;
 use App\Models\EmailTemplateTranslation;
 use App\Support\Crypto;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Symfony\Component\Mailer\Transport;
 use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\Email;
@@ -31,21 +32,53 @@ final class Mail
     }
 
     /** @param array<string,string> $vars */
-    public static function queue(string $to, string $templateKey, string $locale, array $vars, ?string $relatedType = null, ?string $relatedId = null, ?string $idempotencyKey = null): void
+    /**
+     * @param  bool  $immediate  Send during this request (one-time codes the person is waiting for). On failure the
+     *                           e-mail stays queued for the scheduler, without counting as a failed attempt.
+     */
+    public static function queue(string $to, string $templateKey, string $locale, array $vars, ?string $relatedType = null, ?string $relatedId = null, ?string $idempotencyKey = null, bool $immediate = false): void
     {
         if (! isset(self::templates()[$templateKey])) {
             throw new \RuntimeException("Unknown e-mail template {$templateKey}");
         }
         $key = $idempotencyKey ?? "{$templateKey}:".Crypto::randomToken(12);
+        $row = null;
         if (! EmailLog::where('idempotency_key', $key)->exists()) {
-            EmailLog::create([
+            $row = EmailLog::create([
                 'idempotency_key' => $key, 'recipient' => mb_strtolower($to), 'template_key' => $templateKey, 'locale' => $locale === 'en' ? 'en' : 'nl',
                 'related_type' => $relatedType, 'related_id' => $relatedId, 'payload' => (object) $vars, 'next_attempt_at' => now(),
                 'status' => 'QUEUED', 'retry_count' => 0,
             ]);
         }
-        if (config('fermeditech.mail_send_after_response')) {
-            app()->terminating(fn () => self::processQueue());
+        if (! config('fermeditech.mail_send_after_response')) {
+            return;
+        }
+        if ($immediate && $row) {
+            self::sendNow($row);
+        }
+        app()->terminating(function () {
+            try {
+                self::processQueue();
+            } catch (Throwable $e) {
+                Log::warning('Sending queued e-mail after the response failed: '.$e->getMessage());
+            }
+        });
+    }
+
+    /** Delivers one queued e-mail now. A failure leaves it queued for the scheduler and is logged. */
+    private static function sendNow(EmailLog $row): void
+    {
+        if (! EmailLog::whereKey($row->id)->where('status', 'QUEUED')->update(['status' => 'SENDING'])) {
+            return;
+        }
+        try {
+            $vars = (array) ($row->payload ?? []);
+            $rendered = self::render($row->template_key, $row->locale, $vars);
+            $id = self::deliver($row->recipient, $row->template_key, $vars, $rendered);
+            $row->forceFill(['status' => 'SENT', 'sent_at' => now(), 'provider_message_id' => $id, 'subject' => $rendered['subject'], 'payload' => null, 'failure_reason' => null])->save();
+        } catch (Throwable $e) {
+            EmailLog::whereKey($row->id)->update(['status' => 'QUEUED', 'failure_reason' => mb_substr($e->getMessage(), 0, 500)]);
+            Log::warning("Immediate e-mail {$row->template_key} failed, left for the queue: ".$e->getMessage());
         }
     }
 

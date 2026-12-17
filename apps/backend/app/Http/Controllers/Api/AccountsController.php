@@ -120,7 +120,7 @@ class AccountsController extends Controller
                 AuthToken::where('user_id', $user->id)->where('purpose', self::CODE_PURPOSE)->whereNull('used_at')->update(['used_at' => now()]); // one valid code at a time
                 AuthToken::create(['user_id' => $user->id, 'purpose' => self::CODE_PURPOSE, 'token_hash' => Crypto::sha256("{$salt}:{$code}"), 'payload' => ['salt' => $salt, 'attempts' => 0], 'expires_at' => now()->addMinutes(self::CODE_MINUTES)]);
             });
-            Mail::queue($user->email, $template, $b['locale'] ?? 'nl', ['name' => $user->name, 'code' => $code, 'minutes' => (string) self::CODE_MINUTES], 'user', $user->id);
+            Mail::queue($user->email, $template, $b['locale'] ?? 'nl', ['name' => $user->name, 'code' => $code, 'minutes' => (string) self::CODE_MINUTES], 'user', $user->id, immediate: true);
         }
 
         return response()->json(['ok' => true]);

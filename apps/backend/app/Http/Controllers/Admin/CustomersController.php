@@ -259,7 +259,7 @@ class CustomersController extends Controller
         $lang = $u->locale === 'en' ? 'en' : 'nl';
         $origin = config('fermeditech.web_origin');
         Mail::queue($u->email, 'customer.invite', $lang, ['name' => $u->name, 'organization' => $orgName, 'email' => $u->email,
-            'loginUrl' => $origin.CustomerAuthController::path($lang, 'login'), 'actionUrl' => $origin.CustomerAuthController::path($lang, 'forgot')], 'user', $u->id);
+            'loginUrl' => $origin.CustomerAuthController::path($lang, 'login'), 'actionUrl' => $origin.CustomerAuthController::path($lang, 'forgot')], 'user', $u->id, immediate: true);
     }
 
     public function storeUser(Request $request, string $id): JsonResponse
