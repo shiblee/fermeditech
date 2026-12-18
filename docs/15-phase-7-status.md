@@ -96,6 +96,19 @@ The seed prints the first Super Administrator's one-time password. Sign in at `h
 
 ClamAV downloads its virus definitions at first start, which takes a few minutes. Until it is ready, uploads are refused.
 
+### On a server that already runs Apache
+
+When ports 80/443 already belong to Apache (other sites on the same server), leave Caddy out and let Apache forward the domain:
+
+```bash
+docker compose -f deploy/compose.yml -f deploy/compose.apache.yml --env-file deploy/.env up -d --build
+sudo cp deploy/apache/fermeditech.conf /etc/apache2/sites-available/ && sudo a2enmod proxy proxy_http headers ssl
+sudo a2ensite fermeditech && sudo systemctl reload apache2
+sudo certbot --apache -d fermeditech.com -d www.fermeditech.com --redirect
+```
+
+Use the same two `-f` files for updates and in `backup.sh` runs (set `COMPOSE_FILE=compose.yml:compose.apache.yml` in `deploy/.env`).
+
 ### Updates
 
 ```bash

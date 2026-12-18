@@ -1,0 +1,9 @@
+# For a server that already runs Apache on ports 80/443 (other sites stay as they are):
+# Caddy is left out, the website listens on 127.0.0.1:3100 only, and Apache forwards the domain to it
+# (deploy/apache/fermeditech.conf, HTTPS via certbot).
+#   docker compose -f deploy/compose.yml -f deploy/compose.apache.yml --env-file deploy/.env up -d --build
+services:
+  caddy:
+    profiles: ["disabled"]
+  web:
+    ports: ["127.0.0.1:3100:3100"]
