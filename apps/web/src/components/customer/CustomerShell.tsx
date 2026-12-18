@@ -8,7 +8,7 @@ import { api, errorText } from "@/lib/admin-api";
 import { loginPathForBrowser } from "@/lib/manufacturer-auth";
 import { portalLang, pt, setPortalLang, type PortalKey, type PortalLang } from "@/lib/customer-portal";
 import { Wordmark } from "@/components/site/Brand";
-import { Alert, SkeletonRows, ToastProvider } from "@/components/admin/ui";
+import { Alert, SignOutButton, SkeletonRows, ToastProvider } from "@/components/admin/ui";
 
 export interface FileRef { id: string; name: string; mimeType: string; url: string }
 export interface CustomerMe {
@@ -62,7 +62,7 @@ export function CustomerShell({ children }: { children: (p: Portal) => ReactNode
           ))}
         </div>
         {me ? <span className="small muted mfr-email">{me.user.email}</span> : null}
-        <button className="btn btn-secondary btn-sm" onClick={signOut}>{t("signOut")}</button>
+        <SignOutButton onSignOut={signOut} label={t("signOut")} title={t("signOutTitle")} message={t("signOutMessage")} cancelLabel={t("cancel")} />
       </header>
       <main className="content" id="main" style={{ maxWidth: 1200, margin: "0 auto" }}>
         {error ? <Alert tone="danger">{error}</Alert> : !me ? <SkeletonRows rows={6} /> : children({ me, lang, t })}

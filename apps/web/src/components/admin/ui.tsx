@@ -84,6 +84,29 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
 /** `const confirm = useConfirm(); if (await confirm({ title, message })) …` */
 export const useConfirm = () => useContext(ConfirmCtx);
 
+/** A "Sign out" button that asks first, in a pop-up. Used by the admin panel, the manufacturer area and the customer portal. */
+export function SignOutButton({ onSignOut, label = "Sign out", title = "Sign out?", message = "Are you sure you want to sign out?", cancelLabel = "Cancel" }: {
+  onSignOut: () => Promise<void> | void; label?: string; title?: string; message?: ReactNode; cancelLabel?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const go = async () => { setBusy(true); try { await onSignOut(); } finally { setBusy(false); } };
+  return (
+    <>
+      <button type="button" className="btn btn-secondary btn-sm" onClick={() => setOpen(true)}>{label}</button>
+      <Dialog open={open} onClose={() => !busy && setOpen(false)} title={title} footer={<>
+        <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => setOpen(false)}>{cancelLabel}</button>
+        <button type="button" className="btn btn-primary" disabled={busy} onClick={go} autoFocus>{label}</button>
+      </>}>
+        <div className="confirm-body">
+          <span className="confirm-icon confirm-icon-primary" aria-hidden="true"><Icon name="logout" /></span>
+          <div>{message}</div>
+        </div>
+      </Dialog>
+    </>
+  );
+}
+
 /* ───── Form fields ───── */
 export function TextField({ label, value, onChange, hint, max, multiline, type = "text", required, error, placeholder, rows, dir }: {
   label: string; value: string; onChange: (v: string) => void; hint?: string; max?: number; multiline?: boolean; type?: string; required?: boolean; error?: string; placeholder?: string; rows?: number; dir?: string;

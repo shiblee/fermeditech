@@ -5,7 +5,7 @@ import { api, type Me } from "@/lib/admin-api";
 import { nameInitials } from "@/lib/format";
 import { Icon } from "../Icon";
 import { Wordmark } from "../site/Brand";
-import { ConfirmProvider, SkeletonRows, ToastProvider } from "./ui";
+import { ConfirmProvider, SignOutButton, SkeletonRows, ToastProvider } from "./ui";
 
 const MeCtx = createContext<Me | null>(null);
 export const useMe = () => useContext(MeCtx)!;
@@ -182,7 +182,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
               </button>
               <div className="spacer" />
               <AccountMenu me={me} initials={initials} isActive={isActive} />
-              <button type="button" className="btn btn-secondary btn-sm" onClick={logout}>Sign out</button>
+              <SignOutButton onSignOut={logout} message="Are you sure you want to sign out? You will need your e-mail address and password to sign in to the admin panel again." />
             </header>
             <main className="content" id="main">{children}</main>
             <footer className="admin-copyright">© {new Date().getFullYear()} Fermeditech B.V. All rights reserved.</footer>

@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { api, errorText } from "@/lib/admin-api";
 import { loginPathForBrowser } from "@/lib/manufacturer-auth";
 import { Wordmark } from "@/components/site/Brand";
-import { Alert, SkeletonRows, ToastProvider } from "@/components/admin/ui";
+import { Alert, SignOutButton, SkeletonRows, ToastProvider } from "@/components/admin/ui";
 
 export interface ManufacturerMe { manufacturer: { id: string; name: string; productCount: number; logo: { url: string; small: string } | null }; email: string }
 
@@ -38,7 +38,7 @@ export function ManufacturerShell({ children }: { children: (me: ManufacturerMe)
         </nav>
         <div className="spacer" />
         {me ? <span className="small muted mfr-email">{me.email}</span> : null}
-        <button className="btn btn-secondary btn-sm" onClick={signOut}>Sign out</button>
+        <SignOutButton onSignOut={signOut} message="Are you sure you want to sign out? You will need your e-mail address and password to sign in to the manufacturer area again." />
       </header>
       <main className="content" id="main" style={{ maxWidth: 1100, margin: "0 auto" }}>
         {error ? <Alert tone="danger">{error}</Alert> : !me ? <SkeletonRows rows={6} /> : children(me)}
