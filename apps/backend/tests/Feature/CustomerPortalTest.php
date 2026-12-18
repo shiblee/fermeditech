@@ -206,6 +206,30 @@ class CustomerPortalTest extends TestCase
         $this->signIn($u, 'New-Strong-Pass-7!', 'customer')->assertOk();
     }
 
+    public function test_admin_adds_a_customer_directly(): void
+    {
+        $this->signIn($this->makeUser())->assertOk();
+        $this->api('POST', '/api/admin/customer-accounts', ['email' => 'x@y.test'])->assertStatus(400)->assertJsonPath('error.details.0.path', 'name');
+        $id = $this->api('POST', '/api/admin/customer-accounts', ['name' => ' Kees Bakker ', 'email' => 'Kees@Example.test', 'phone' => '06 1234 5678'])
+            ->assertCreated()->json('id');
+        $u = User::findOrFail($id);
+        $this->assertSame(['CUSTOMER', 'kees@example.test', 'Kees Bakker', '06 1234 5678', true], [$u->type, $u->email, $u->name, $u->phone, (bool) $u->is_active]);
+        $this->assertNull(CustomerUser::find($id));
+        // A personal account: it opens like one, and the welcome e-mail leads to the set-password page.
+        $this->api('GET', "/api/admin/customer-accounts/{$id}")->assertOk()->assertJsonPath('email', 'kees@example.test');
+        $mail = EmailLog::where('recipient', 'kees@example.test')->where('template_key', 'customer.account_created')->firstOrFail();
+        $this->assertStringEndsWith('/en/customer/forgot-password?email=kees%40example.test', (string) ((array) $mail->payload)['actionUrl']);
+        // The same address twice is refused; without sendInvite no e-mail goes out.
+        $this->api('POST', '/api/admin/customer-accounts', ['name' => 'Kees', 'email' => 'kees@example.test'])->assertStatus(409)->assertJsonPath('error.code', 'EMAIL_IN_USE');
+        $this->api('POST', '/api/admin/customer-accounts', ['name' => 'Stil', 'email' => 'stil@example.test', 'sendInvite' => false])->assertCreated();
+        $this->assertSame(0, EmailLog::where('recipient', 'stil@example.test')->count());
+        // An address with a request waiting for approval: approve that request instead.
+        $this->signOut();
+        $this->requestAccess(['email' => 'wacht@example.test'])->assertCreated();
+        $this->signIn($this->makeUser())->assertOk();
+        $this->api('POST', '/api/admin/customer-accounts', ['name' => 'Wacht', 'email' => 'wacht@example.test'])->assertStatus(409)->assertJsonPath('error.code', 'REQUEST_PENDING');
+    }
+
     public function test_personal_accounts_see_only_their_own_repairs(): void
     {
         $c = $this->customer();

@@ -3,8 +3,8 @@
 // (/en/customer/request-access), the people whose request was approved (their account), and organisations
 // imported from the old portal. A new request opens to approve or reject it; a customer opens to their page.
 import { useCallback, useEffect, useState } from "react";
-import { api, errorText } from "@/lib/admin-api";
-import { Alert, Empty, fmtDate, Pagination, Select, SkeletonRows } from "@/components/admin/ui";
+import { api, ApiError, errorText } from "@/lib/admin-api";
+import { Alert, Checkbox, Dialog, Empty, fmtDate, Pagination, Select, SkeletonRows, TextField, useToast } from "@/components/admin/ui";
 import { SortTh, useSort } from "@/components/admin/sort";
 import { RequestDetails, type AccessRequest } from "./CustomerAccessRequests";
 
@@ -31,6 +31,7 @@ export function CustomersDirectory() {
   const [data, setData] = useState<Page | null>(null);
   const [error, setError] = useState("");
   const [open, setOpen] = useState<AccessRequest | null>(null);
+  const [adding, setAdding] = useState(false);
   const load = useCallback(() => {
     const qs = new URLSearchParams({ page: String(page) });
     if (s.param) qs.set("sort", s.param);
@@ -49,7 +50,10 @@ export function CustomersDirectory() {
         <div>
           <h1>Customers</h1>
         </div>
-        <a className="btn btn-primary" href="/admin/jobs/new">New repair job</a>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <button type="button" className="btn btn-secondary" onClick={() => setAdding(true)}>New customer</button>
+          <a className="btn btn-primary" href="/admin/jobs/new">New repair job</a>
+        </div>
       </div>
       {error ? <Alert tone="danger">{error}</Alert> : null}
       {pending && f.status !== "PENDING" ? (
@@ -102,7 +106,48 @@ export function CustomersDirectory() {
           <Pagination page={page} pageCount={data.pageCount} total={data.total} onPage={setPage} />
         </>
       )}
+      {adding ? <NewCustomer onClose={() => setAdding(false)} /> : null}
       {open ? <RequestDetails req={open} onClose={() => setOpen(null)} onDone={() => { setOpen(null); load(); }} /> : null}
     </>
+  );
+}
+
+/** The admin adds a customer directly (a personal account, like an approved request), then opens their page. */
+function NewCustomer({ onClose }: { onClose: () => void }) {
+  const toast = useToast();
+  const [v, setV] = useState({ name: "", email: "", phone: "", sendInvite: true });
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  const set = (p: Partial<typeof v>) => { setV({ ...v, ...p }); setErrors({}); };
+  const save = async () => {
+    const e: Record<string, string> = {};
+    if (v.name.trim().length < 2) e.name = "Enter the name (at least 2 characters).";
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email.trim())) e.email = "Enter a valid e-mail address.";
+    if (Object.keys(e).length) { setErrors(e); return; }
+    setBusy(true);
+    try {
+      const r = await api<{ id: string }>("/admin/customer-accounts", { method: "POST", body: { name: v.name.trim(), email: v.email.trim(), phone: v.phone.trim(), sendInvite: v.sendInvite } });
+      window.location.href = `/admin/customer-accounts/${r.id}`;
+    } catch (err) {
+      const details = err instanceof ApiError && Array.isArray(err.details) ? (err.details as { path: string; message: string }[]) : [];
+      if (details.length) setErrors(Object.fromEntries(details.map((d) => [d.path, d.message])));
+      else toast(errorText(err), true);
+      setBusy(false);
+    }
+  };
+  return (
+    <Dialog open onClose={onClose} title="New customer" footer={<>
+      <button className="btn btn-secondary" disabled={busy} onClick={onClose}>Cancel</button>
+      <button className="btn btn-primary" disabled={busy} onClick={save}>{busy ? "Saving…" : "Add customer"}</button>
+    </>}>
+      <form onSubmit={(e) => { e.preventDefault(); save(); }} noValidate>
+        <TextField label="Name" required max={200} value={v.name} onChange={(name) => set({ name })} error={errors.name} />
+        <TextField label="E-mail" type="email" required max={200} value={v.email} onChange={(email) => set({ email })} error={errors.email} hint="The customer signs in to the customer portal with this address." />
+        <TextField label="Phone" type="tel" max={60} value={v.phone} onChange={(phone) => set({ phone })} error={errors.phone} />
+        <Checkbox label="E-mail the customer how to create a password" checked={v.sendInvite} onChange={(sendInvite) => set({ sendInvite })}
+          hint="Without it, you can send this e-mail later from the customer's page." />
+        <button type="submit" hidden />
+      </form>
+    </Dialog>
   );
 }

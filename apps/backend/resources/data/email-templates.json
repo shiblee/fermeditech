@@ -803,6 +803,58 @@
       "action": "Create your password"
     }
   },
+  "customer.account_created": {
+    "variables": [
+      "name",
+      "email",
+      "loginUrl",
+      "actionUrl"
+    ],
+    "nl": {
+      "subject": "Uw account voor het klantenportaal van Fermeditech",
+      "preheader": "Maak uw wachtwoord aan en log in op het klantenportaal.",
+      "heading": "Welkom bij het klantenportaal",
+      "body": "Beste {{name}},\n\nFermeditech heeft een account voor u aangemaakt in het klantenportaal. Daar ziet u de reparaties van uw apparatuur, met werkbonnen, facturen en bruikleenapparatuur.",
+      "details": [
+        [
+          "Inloggen met",
+          "{{email}}"
+        ],
+        [
+          "Inlogpagina",
+          "{{loginUrl}}"
+        ]
+      ],
+      "steps": [
+        "Klik op de knop hierboven.",
+        "U ontvangt een code van 6 cijfers per e-mail; vul die in.",
+        "Kies uw eigen wachtwoord en log in."
+      ],
+      "action": "Wachtwoord aanmaken"
+    },
+    "en": {
+      "subject": "Your account for the Fermeditech customer portal",
+      "preheader": "Create your password and sign in to the customer portal.",
+      "heading": "Welcome to the customer portal",
+      "body": "Dear {{name}},\n\nFermeditech has created an account for you in the customer portal. There you see the repairs of your equipment, with work orders, invoices and loan equipment.",
+      "details": [
+        [
+          "Sign in with",
+          "{{email}}"
+        ],
+        [
+          "Sign-in page",
+          "{{loginUrl}}"
+        ]
+      ],
+      "steps": [
+        "Click the button above.",
+        "You receive a 6-digit code by e-mail; enter it.",
+        "Choose your own password and sign in."
+      ],
+      "action": "Create your password"
+    }
+  },
   "customer.access_rejected": {
     "variables": [
       "name",

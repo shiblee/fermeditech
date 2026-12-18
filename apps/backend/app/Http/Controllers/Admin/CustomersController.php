@@ -724,6 +724,45 @@ class CustomersController extends Controller
         return response()->json(self::personalRow($u, $jobs->count()) + ['repairs' => $jobs->map(fn ($j) => CustomerPortal::jobSummary($j))->values()->all()]);
     }
 
+    /**
+     * The admin adds a customer directly: a personal account like an approved request makes. With sendInvite the
+     * person is e-mailed how to create a password; without it they can be invited later from their page.
+     */
+    public function storeAccount(Request $request): JsonResponse
+    {
+        $b = $request->validate([
+            'name' => ['required', 'string', 'min:2', 'max:200'],
+            'email' => ['required', 'email', 'max:200'],
+            'phone' => ['sometimes', 'nullable', 'string', 'max:60'],
+            'sendInvite' => ['sometimes', 'boolean'],
+        ], ['name.*' => 'Enter the name (at least 2 characters)', 'email.*' => 'Enter a valid e-mail address']);
+        $email = mb_strtolower(trim($b['email']));
+        if (User::where('email', $email)->exists()) {
+            throw self::field('email', 'This e-mail address already has an account', 409, 'EMAIL_IN_USE');
+        }
+        if (CustomerAccessRequest::where('email', $email)->where('status', 'PENDING')->exists()) {
+            throw self::field('email', 'There is a new request from this e-mail address: approve that request instead', 409, 'REQUEST_PENDING');
+        }
+        $invite = (bool) ($b['sendInvite'] ?? true);
+        $u = User::create(['email' => $email, 'name' => trim($b['name']), 'phone' => self::nullable($b['phone'] ?? null), 'type' => 'CUSTOMER', 'locale' => 'en',
+            'is_active' => true, 'password_hash' => Password::hash(Crypto::randomToken(32))]);
+        if ($invite) {
+            self::inviteNew($u);
+        }
+        Audit::log($request, 'customer.account_create', 'user', $u->id, ['email' => $u->email, 'invited' => $invite]);
+
+        return response()->json(['id' => $u->id], 201);
+    }
+
+    /** E-mail to a customer the admin added: their account is ready, and the button opens the set-password page. */
+    private static function inviteNew(User $u): void
+    {
+        $origin = config('fermeditech.web_origin');
+        Mail::queue($u->email, 'customer.account_created', 'en', ['name' => $u->name, 'email' => $u->email,
+            'loginUrl' => $origin.CustomerAuthController::path('en', 'login'),
+            'actionUrl' => $origin.CustomerAuthController::path('en', 'forgot').'?email='.rawurlencode($u->email)], 'user', $u->id, immediate: true);
+    }
+
     /** Name, phone and whether the person can sign in (blocking signs them out). */
     public function updateAccount(Request $request, string $userId): JsonResponse
     {

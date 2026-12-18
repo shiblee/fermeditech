@@ -237,6 +237,7 @@ Route::prefix('admin')->middleware('admin')->group(function () {
         Route::get('/customer-jobs/{jobId}', 'showJob');
         Route::put('/customer-jobs/{jobId}', 'updateJob');
         Route::get('/customer-accounts', 'accounts');
+        Route::post('/customer-accounts', 'storeAccount');
         Route::get('/customer-directory', 'customerDirectory');
         Route::get('/repair-jobs', 'allJobs');
         Route::get('/repair-job-customers', 'jobCustomers');
