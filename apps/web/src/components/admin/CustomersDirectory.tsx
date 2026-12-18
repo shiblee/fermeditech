@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, errorText } from "@/lib/admin-api";
 import { Alert, Empty, fmtDate, Pagination, Select, SkeletonRows } from "@/components/admin/ui";
+import { SortTh, useSort } from "@/components/admin/sort";
 import { RequestDetails, type AccessRequest } from "./CustomerAccessRequests";
 
 interface Row {
@@ -26,15 +27,17 @@ export function CustomersDirectory() {
   const initialStatus = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("status") ?? "" : "";
   const [f, setF] = useState({ q: "", status: initialStatus });
   const [page, setPage] = useState(1);
+  const s = useSort(null, () => setPage(1));
   const [data, setData] = useState<Page | null>(null);
   const [error, setError] = useState("");
   const [open, setOpen] = useState<AccessRequest | null>(null);
   const load = useCallback(() => {
     const qs = new URLSearchParams({ page: String(page) });
+    if (s.param) qs.set("sort", s.param);
     if (f.q) qs.set("q", f.q);
     if (f.status) qs.set("status", f.status);
     api<Page>(`/admin/customer-directory?${qs}`).then((d) => { setData(d); setError(""); }).catch((e) => setError(errorText(e)));
-  }, [f, page]);
+  }, [f, page, s.param]);
   useEffect(() => { const h = setTimeout(load, 200); return () => clearTimeout(h); }, [load]);
   const setFilter = (p: Partial<typeof f>) => { setF({ ...f, ...p }); setPage(1); };
   const all = data ? Object.values(data.counts).reduce((a, n) => a + n, 0) : 0;
@@ -69,7 +72,7 @@ export function CustomersDirectory() {
         <>
           <div className="table-wrap">
             <table className="data">
-              <thead><tr><th>Name</th><th>E-mail</th><th>Phone</th><th>Status</th><th>Since</th><th><span className="visually-hidden">Actions</span></th></tr></thead>
+              <thead><tr><SortTh s={s} k="name">Name</SortTh><SortTh s={s} k="email">E-mail</SortTh><SortTh s={s} k="phone">Phone</SortTh><SortTh s={s} k="status">Status</SortTh><SortTh s={s} k="since">Since</SortTh><th><span className="visually-hidden">Actions</span></th></tr></thead>
               <tbody>
                 {data.items.map((r) => {
                   const link = href(r);

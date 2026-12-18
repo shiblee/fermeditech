@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { api, errorText } from "@/lib/admin-api";
 import { useCan } from "@/components/admin/AdminShell";
 import { Dialog, Empty, fmtDate, Pagination, Select, SelectField, SkeletonRows, StatusBadge, TextField, useToast } from "@/components/admin/ui";
+import { SortTh, useSort } from "@/components/admin/sort";
 
 interface Row {
   id: string;
@@ -29,14 +30,16 @@ function PagesInner() {
   const [q, setQ] = useState(params.get("q") ?? "");
   const [status, setStatus] = useState(params.get("status") ?? "");
   const [page, setPage] = useState(1);
+  const s = useSort(null, () => setPage(1));
   const [data, setData] = useState<{ items: Row[]; total: number; pageCount: number; locales: string[] } | null>(null);
   const [creating, setCreating] = useState(false);
   const [form, setForm] = useState({ title: "", template: "default", locale: "nl" });
 
   const load = useCallback(() => {
     const qs = new URLSearchParams({ page: String(page), pageSize: "25", ...(q ? { q } : {}), ...(status ? { status } : {}) });
+    if (s.param) qs.set("sort", s.param);
     api(`/admin/pages?${qs}`).then(setData).catch((e) => toast(errorText(e), true));
-  }, [page, q, status, toast]);
+  }, [page, q, status, toast, s.param]);
 
   useEffect(() => {
     const t = setTimeout(load, 200);
@@ -76,10 +79,10 @@ function PagesInner() {
             <table className="data">
               <thead>
                 <tr>
-                  <th scope="col">Page</th>
-                  <th scope="col">Type</th>
-                  {data.locales.map((l) => <th key={l} scope="col">{l.toUpperCase()}</th>)}
-                  <th scope="col">Updated</th>
+                  <SortTh s={s} k="page" scope="col">Page</SortTh>
+                  <SortTh s={s} k="type" scope="col">Type</SortTh>
+                  {data.locales.map((l) => <SortTh key={l} s={s} k={`status_${l}`} scope="col">{l.toUpperCase()}</SortTh>)}
+                  <SortTh s={s} k="updated" scope="col">Updated</SortTh>
                 </tr>
               </thead>
               <tbody>

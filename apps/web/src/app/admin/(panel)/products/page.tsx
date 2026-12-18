@@ -5,6 +5,7 @@ import { api, errorText } from "@/lib/admin-api";
 import { useCan } from "@/components/admin/AdminShell";
 import { AVAIL_LABEL } from "@/components/admin/catalogue-constants";
 import { Alert, Dialog, Empty, MultiSelect, Pagination, SelectField, SkeletonRows, TextField, useToast } from "@/components/admin/ui";
+import { SortTh, sortRows, useSort } from "@/components/admin/sort";
 
 interface Row {
   id: string; manufacturer: string; category: string; modelNumber: string | null; sku: string | null; availability: string;
@@ -24,6 +25,8 @@ function ProductsInner() {
   const [q, setQ] = useState(sp.get("q") ?? "");
   const [f, setF] = useState<Record<Filter, string[]>>({ categoryId: [], manufacturerId: sp.getAll("manufacturerId"), active: sp.get("active") ? [sp.get("active")!] : [], listing: [] }); // ?manufacturerId=… from Manufacturers
   const [page, setPage] = useState(1);
+  const s = useSort(null, () => setPage(1));
+  const planSort = useSort();
   const [data, setData] = useState<{ items: Row[]; total: number; pageCount: number; locales: string[]; facets: Record<Filter, Record<string, number>> } | null>(null);
   const [cats, setCats] = useState<Opt[]>([]);
   const [makers, setMakers] = useState<Opt[]>([]);
@@ -36,10 +39,11 @@ function ProductsInner() {
 
   const load = useCallback(() => {
     const qs = new URLSearchParams({ page: String(page), pageSize: "25" });
+    if (s.param) qs.set("sort", s.param);
     if (q) qs.set("q", q);
     for (const [k, v] of Object.entries(f)) if (v.length) qs.set(k, v.join(","));
     api(`/admin/products?${qs}`).then(setData).catch((e) => setError(errorText(e)));
-  }, [q, f, page]);
+  }, [q, f, page, s.param]);
   useEffect(() => {
     const t = setTimeout(load, 200);
     return () => clearTimeout(t);
@@ -106,11 +110,11 @@ function ProductsInner() {
             <table className="data">
               <thead>
                 <tr>
-                  <th scope="col">Product</th>
-                  <th scope="col">Category</th>
-                  <th scope="col">Availability</th>
-                  <th scope="col">Offered for</th>
-                  <th scope="col">Status</th>
+                  <SortTh s={s} k="name" scope="col">Product</SortTh>
+                  <SortTh s={s} k="category" scope="col">Category</SortTh>
+                  <SortTh s={s} k="availability" scope="col">Availability</SortTh>
+                  <SortTh s={s} k="offered" scope="col">Offered for</SortTh>
+                  <SortTh s={s} k="status" scope="col">Status</SortTh>
                   <th scope="col"><span className="visually-hidden">Actions</span></th>
                 </tr>
               </thead>
@@ -171,8 +175,8 @@ function ProductsInner() {
           <>
             <Alert tone={plan.summary.errors ? "danger" : "success"}>{plan.summary.create} to create · {plan.summary.update} to update · {plan.summary.errors} with errors</Alert>
             <div className="table-wrap" style={{ maxHeight: 280 }} tabIndex={0} role="region" aria-label="CSV import plan (scrollable)">
-              <table className="data"><thead><tr><th>Row</th><th>SKU</th><th>Action</th></tr></thead>
-                <tbody>{plan.plan.map((p) => <tr key={p.row}><td>{p.row}</td><td className="mono">{p.sku}</td><td>{p.action === "error" ? <span className="badge badge-danger">{p.error}</span> : p.action}</td></tr>)}</tbody>
+              <table className="data"><thead><tr><SortTh s={planSort} k="row">Row</SortTh><SortTh s={planSort} k="sku">SKU</SortTh><SortTh s={planSort} k="action">Action</SortTh></tr></thead>
+                <tbody>{sortRows(plan.plan, planSort.sort, { row: (p) => p.row, sku: (p) => p.sku, action: (p) => (p.action === "error" ? p.error : p.action) }).map((p) => <tr key={p.row}><td>{p.row}</td><td className="mono">{p.sku}</td><td>{p.action === "error" ? <span className="badge badge-danger">{p.error}</span> : p.action}</td></tr>)}</tbody>
               </table>
             </div>
           </>

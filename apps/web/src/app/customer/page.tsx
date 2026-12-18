@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { api, errorText } from "@/lib/admin-api";
 import { fmtDay, INVOICE_TONE, STATUS_TONE } from "@/lib/customer-portal";
 import { Alert, Empty, Select, SkeletonRows } from "@/components/admin/ui";
+import { SortTh, sortRows, useSort, type SortState } from "@/components/admin/sort";
 import { CustomerShell, type Portal } from "@/components/customer/CustomerShell";
 
 export interface JobRow {
@@ -11,7 +12,7 @@ export interface JobRow {
   pickupDate: string | null; deliveryDate: string | null; contactName: string; contactPhone: string; itemCount: number; brands: string[];
 }
 interface Dashboard { brands: { brand: string; count: number }[]; totals: { jobs: number; devices: number; openInvoices: number; inProgress: number }; jobs: JobRow[] }
-type SortKey = "branch" | "pickup" | "delivery" | "count" | "contact" | "invoice";
+const DEFAULT_SORT: SortState = { key: "pickup", dir: "desc" };
 
 function Home({ me, t }: Portal) {
   const [data, setData] = useState<Dashboard | null>(null);
@@ -19,28 +20,21 @@ function Home({ me, t }: Portal) {
   const [q, setQ] = useState("");
   const [branch, setBranch] = useState("");
   const [invoice, setInvoice] = useState("");
-  const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "pickup", dir: -1 });
+  const s = useSort(DEFAULT_SORT);
   useEffect(() => { api<Dashboard>("/customer/dashboard").then(setData).catch((e) => setError(errorText(e))); }, []);
 
   const branches = useMemo(() => [...new Map((data?.jobs ?? []).filter((j) => j.location).map((j) => [j.location!.id, j.location!.name])).entries()].sort((a, b) => a[1].localeCompare(b[1], "nl")), [data]);
   const rows = useMemo(() => {
     const needle = q.trim().toLowerCase();
-    const val = (j: JobRow): string | number => ({ branch: me.personal ? j.orderNumber : j.location?.name ?? "", pickup: j.pickupDate ?? "", delivery: j.deliveryDate ?? "", count: j.itemCount, contact: j.contactName, invoice: j.invoiceStatus })[sort.key];
-    return (data?.jobs ?? [])
+    const filtered = (data?.jobs ?? [])
       .filter((j) => !branch || j.location?.id === branch)
       .filter((j) => !invoice || j.invoiceStatus === invoice)
-      .filter((j) => !needle || [j.location?.name, j.orderNumber, j.contactName, ...j.brands].some((s) => s?.toLowerCase().includes(needle)))
-      .sort((a, b) => { const x = val(a), y = val(b); return (typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), "nl", { numeric: true })) * sort.dir; });
-  }, [data, q, branch, invoice, sort]);
-
-  const Th = ({ k, children }: { k: SortKey; children: string }) => (
-    <th aria-sort={sort.key === k ? (sort.dir === 1 ? "ascending" : "descending") : "none"}>
-      <button type="button" className="link-button" style={{ font: "inherit", color: "inherit", background: "none", border: 0, padding: 0, cursor: "pointer" }} title={t("sortBy", { col: children })}
-        onClick={() => setSort((s) => ({ key: k, dir: s.key === k ? (s.dir === 1 ? -1 : 1) : 1 }))}>
-        {children}{sort.key === k ? (sort.dir === 1 ? " ▲" : " ▼") : ""}
-      </button>
-    </th>
-  );
+      .filter((j) => !needle || [j.location?.name, j.orderNumber, j.contactName, ...j.brands].some((x) => x?.toLowerCase().includes(needle)));
+    return sortRows(filtered, s.sort, {
+      branch: (j) => (me.personal ? j.orderNumber : j.location?.name), pickup: (j) => j.pickupDate, delivery: (j) => j.deliveryDate,
+      count: (j) => j.itemCount, contact: (j) => j.contactName, invoice: (j) => t(`invoice.${j.invoiceStatus}` as "invoice.OPEN"), status: (j) => t(`status.${j.status}` as "status.PLANNED"),
+    });
+  }, [data, q, branch, invoice, s.sort, me.personal, t]);
 
   return (
     <>
@@ -86,8 +80,8 @@ function Home({ me, t }: Portal) {
                   <div className="table-wrap" role="region" aria-label={t("jobs")} tabIndex={0}>
                     <table className="data">
                       <thead><tr>
-                        <Th k="branch">{me.personal ? t("orderNumber") : t("branch")}</Th><Th k="pickup">{t("pickupDate")}</Th><Th k="delivery">{t("deliveryDate")}</Th>
-                        <Th k="count">{t("quantity")}</Th><Th k="contact">{t("contactPerson")}</Th><Th k="invoice">{t("invoice")}</Th><th>{t("status")}</th><th><span className="visually-hidden">{t("details")}</span></th>
+                        <SortTh s={s} k="branch">{me.personal ? t("orderNumber") : t("branch")}</SortTh><SortTh s={s} k="pickup">{t("pickupDate")}</SortTh><SortTh s={s} k="delivery">{t("deliveryDate")}</SortTh>
+                        <SortTh s={s} k="count">{t("quantity")}</SortTh><SortTh s={s} k="contact">{t("contactPerson")}</SortTh><SortTh s={s} k="invoice">{t("invoice")}</SortTh><SortTh s={s} k="status">{t("status")}</SortTh><th><span className="visually-hidden">{t("details")}</span></th>
                       </tr></thead>
                       <tbody>
                         {rows.map((j) => (

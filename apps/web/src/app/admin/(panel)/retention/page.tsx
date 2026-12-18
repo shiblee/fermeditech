@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api, errorText } from "@/lib/admin-api";
 import { useCan } from "@/components/admin/AdminShell";
 import { Alert, Checkbox, Dialog, SkeletonRows, TextField, useConfirm, useToast } from "@/components/admin/ui";
+import { SortTh, sortRows, useSort } from "@/components/admin/sort";
 
 interface P { entity: string; label: string; description: string; legalBasis: string; action: string; retainDays: number; defaultDays: number; minDays: number; isActive: boolean; lastRunAt: string | null; lastResult: { count: number } | null; dueNow: number }
 const period = (d: number) => (d % 365 === 0 ? `${d / 365} year${d === 365 ? "" : "s"}` : d % 30 === 0 && d >= 60 ? `${d / 30} months` : `${d} days`);
@@ -13,6 +14,7 @@ export default function Retention() {
   const askConfirm = useConfirm();
   const [items, setItems] = useState<P[] | null>(null);
   const [error, setError] = useState("");
+  const s = useSort();
   const [edit, setEdit] = useState<P | null>(null);
   const [days, setDays] = useState("");
   const [active, setActive] = useState(true);
@@ -36,8 +38,8 @@ export default function Retention() {
       {error ? <Alert tone="danger">{error}</Alert> : null}
       {!items ? <SkeletonRows rows={8} /> : (
         <div className="table-wrap"><table className="data">
-          <thead><tr><th>Data</th><th>Kept for</th><th>Action</th><th>Due now</th><th>Last run</th><th><span className="visually-hidden">Actions</span></th></tr></thead>
-          <tbody>{items.map((p) => (
+          <thead><tr><SortTh s={s} k="label">Data</SortTh><SortTh s={s} k="days">Kept for</SortTh><SortTh s={s} k="action">Action</SortTh><SortTh s={s} k="due">Due now</SortTh><SortTh s={s} k="last">Last run</SortTh><th><span className="visually-hidden">Actions</span></th></tr></thead>
+          <tbody>{sortRows(items, s.sort, { label: (p) => p.label, days: (p) => p.retainDays, action: (p) => (p.action === "DELETE" ? "Delete" : "Anonymise"), due: (p) => p.dueNow, last: (p) => p.lastRunAt }).map((p) => (
             <tr key={p.entity}>
               <td><strong>{p.label}</strong>{!p.isActive ? <> <span className="badge badge-neutral">Off</span></> : null}<div className="small muted" style={{ maxWidth: 460 }}>{p.description}</div><div className="small muted">Legal basis: {p.legalBasis}</div></td>
               <td>{period(p.retainDays)}{p.retainDays !== p.defaultDays ? <div className="small muted">default {period(p.defaultDays)}</div> : null}</td>

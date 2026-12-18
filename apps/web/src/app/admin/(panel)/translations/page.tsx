@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api, errorText } from "@/lib/admin-api";
 import { useCan } from "@/components/admin/AdminShell";
 import { Alert, Empty, Select, SkeletonRows, useToast } from "@/components/admin/ui";
+import { SortTh, sortRows, useSort } from "@/components/admin/sort";
 
 interface Data {
   locales: string[];
@@ -19,6 +20,7 @@ export default function TranslationsPage() {
   const [missing, setMissing] = useState(false);
   const [edits, setEdits] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
+  const s = useSort();
   const editable = can("translations.edit");
 
   const load = useCallback(() => {
@@ -63,12 +65,12 @@ export default function TranslationsPage() {
           <table className="data">
             <thead>
               <tr>
-                <th scope="col">Key</th>
-                {data.locales.map((l) => <th key={l} scope="col">{l.toUpperCase()}</th>)}
+                <SortTh s={s} k="key" scope="col">Key</SortTh>
+                {data.locales.map((l) => <SortTh key={l} s={s} k={l} scope="col">{l.toUpperCase()}</SortTh>)}
               </tr>
             </thead>
             <tbody>
-              {data.items.map((i) => (
+              {sortRows(data.items, s.sort, { key: (i) => `${i.namespace}.${i.key}`, ...Object.fromEntries(data.locales.map((l) => [l, (i: (typeof data.items)[number]) => i.values[l]])) }).map((i) => (
                 <tr key={`${i.namespace}.${i.key}`}>
                   <td className="mono small" style={{ whiteSpace: "nowrap" }}>{i.namespace}.{i.key}</td>
                   {data.locales.map((l) => {

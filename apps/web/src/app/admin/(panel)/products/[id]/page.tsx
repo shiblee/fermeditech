@@ -8,6 +8,7 @@ import { ProductPicker } from "@/components/admin/ProductPicker";
 import { RichTextEditor } from "@/components/admin/RichTextEditor";
 import { AVAIL_LABEL, DOC_TYPE_LABEL, RELATION_LABEL } from "@/components/admin/catalogue-constants";
 import { Alert, Checkbox, Dialog, fmtDate, Select, SelectField, SkeletonRows, Tabs, TextField, useConfirm, useToast } from "@/components/admin/ui";
+import { SortTh, sortRows, useSort } from "@/components/admin/sort";
 
 interface Tr {
   name: string; slug: string; shortDescription: string | null; fullDescription: string | null; keyFeatures: string[] | null;
@@ -51,6 +52,8 @@ export default function ProductEditor({ params }: { params: Promise<{ id: string
   const [docDialog, setDocDialog] = useState<null | { mode: "new" } | { mode: "version"; documentId: string }>(null);
   const [docForm, setDocForm] = useState({ type: "MANUAL", locale: "", titleNl: "", titleEn: "", mediaId: "", mediaName: "", notes: "" });
   const [error, setError] = useState("");
+  const docSort = useSort();
+  const specSort = useSort();
 
   const load = useCallback(async () => {
     const d = await api<Product>(`/admin/products/${id}`);
@@ -245,9 +248,9 @@ export default function ProductEditor({ params }: { params: Promise<{ id: string
               {p.documents.length === 0 ? <p className="muted">No documents attached.</p> : (
                 <div className="table-wrap">
                   <table className="data">
-                    <thead><tr><th>Document</th><th>Type</th><th>Language</th><th>Version</th><th /></tr></thead>
+                    <thead><tr><SortTh s={docSort} k="title">Document</SortTh><SortTh s={docSort} k="type">Type</SortTh><SortTh s={docSort} k="locale">Language</SortTh><SortTh s={docSort} k="version">Version</SortTh><th /></tr></thead>
                     <tbody>
-                      {p.documents.map((d) => (
+                      {sortRows(p.documents, docSort.sort, { title: (d) => d.title.nl || d.title.en, type: (d) => DOC_TYPE_LABEL[d.type], locale: (d) => d.locale, version: (d) => d.versions }).map((d) => (
                         <tr key={d.documentId}>
                           <td>{d.file ? <a href={d.file.url} target="_blank" rel="noopener">{d.title.nl || d.title.en}</a> : d.title.nl}<div className="muted small">{d.file ? `${Math.round(d.file.sizeBytes / 1024)} KB` : ""} · {d.status.toLowerCase()}</div></td>
                           <td className="small">{DOC_TYPE_LABEL[d.type]}</td>
@@ -296,9 +299,9 @@ export default function ProductEditor({ params }: { params: Promise<{ id: string
               <fieldset disabled={!manage} style={{ border: 0, padding: 0, margin: 0 }}>
                 <div className="table-wrap">
                   <table className="data">
-                    <thead><tr><th>Specification</th><th>Value</th></tr></thead>
+                    <thead><tr><SortTh s={specSort} k="label">Specification</SortTh><SortTh s={specSort} k="value">Value</SortTh></tr></thead>
                     <tbody>
-                      {attrs.map((a) => {
+                      {sortRows(attrs, specSort.sort, { label: (a) => a.labels.en || a.labels.nl, value: (a) => { const v = p.attributes.find((x) => x.attributeId === a.id); return v ? (v.valueNumber ?? (v.valueBool === null || v.valueBool === undefined ? v.valueText : v.valueBool ? "Yes" : "No")) : null; } }).map((a) => {
                         const s = specs[a.id] ?? { value: "" };
                         const set = (patch: Partial<typeof s>) => setSpecs({ ...specs, [a.id]: { ...s, ...patch } });
                         return (

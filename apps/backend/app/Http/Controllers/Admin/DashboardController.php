@@ -88,7 +88,12 @@ class DashboardController extends Controller
         $where = fn ($q) => $q->when($entityType, fn ($w) => $w->where('entity_type', $entityType))
             ->when($p['q'], fn ($w) => $w->where(fn ($x) => $x->where('action', 'like', "%{$p['q']}%")->orWhere('entity_id', 'like', "%{$p['q']}%")));
         $total = $where(AuditLog::query())->count();
-        $items = $where(AuditLog::query())->orderByDesc('id')->skip(($p['page'] - 1) * $p['pageSize'])->take($p['pageSize'])->with('actor')->get();
+        $items = $where(AuditLog::query());
+        Http::sort($items, $p['sort'], [
+            'when' => 'id', 'action' => 'action', 'record' => "CONCAT(entity_type, ' ', entity_id)",
+            'who' => '(SELECT u.name FROM users u WHERE u.id = audit_logs.actor_id)',
+        ]);
+        $items = $items->orderByDesc('id')->skip(($p['page'] - 1) * $p['pageSize'])->take($p['pageSize'])->with('actor')->get();
 
         return response()->json(Http::paged($items->map(fn ($i) => array_merge($i->toApi(['actor']), [
             'id' => (int) $i->id, 'actor' => $i->actor ? ['name' => $i->actor->name, 'email' => $i->actor->email] : null,

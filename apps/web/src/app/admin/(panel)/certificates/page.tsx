@@ -6,6 +6,7 @@ import { api, errorText } from "@/lib/admin-api";
 import { useCan } from "@/components/admin/AdminShell";
 import { FileUpload } from "@/components/admin/FileUpload";
 import { Alert, Dialog, Empty, Pagination, SelectField, SkeletonRows, TextField, useToast } from "@/components/admin/ui";
+import { SortTh, useSort } from "@/components/admin/sort";
 
 interface Cert {
   id: string; title: Record<string, string>; status: string; expiresAt: string | null;
@@ -23,6 +24,7 @@ export default function CertificatesPage() {
   const toast = useToast();
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
+  const s = useSort(null, () => setPage(1));
   const [data, setData] = useState<{ items: Cert[]; total: number; pageCount: number } | null>(null);
   const [edit, setEdit] = useState<Form | null>(null);
   const [versionFor, setVersionFor] = useState<Cert | null>(null);
@@ -31,8 +33,9 @@ export default function CertificatesPage() {
 
   const load = useCallback(() => {
     const qs = new URLSearchParams({ page: String(page), type: "CERTIFICATE", ...(q ? { q } : {}) });
+    if (s.param) qs.set("sort", s.param);
     api(`/admin/documents?${qs}`).then(setData).catch((e) => setError(errorText(e)));
-  }, [page, q]);
+  }, [page, q, s.param]);
   useEffect(() => { const t = setTimeout(load, 200); return () => clearTimeout(t); }, [load]);
 
   const close = () => { setEdit(null); setVersionFor(null); setError(""); };
@@ -62,7 +65,7 @@ export default function CertificatesPage() {
         <>
           <div className="table-wrap">
             <table className="data">
-              <thead><tr><th>Certificate</th><th>Valid until</th><th>Status</th><th><span className="visually-hidden">Actions</span></th></tr></thead>
+              <thead><tr><SortTh s={s} k="titleEn">Certificate</SortTh><SortTh s={s} k="expires">Valid until</SortTh><SortTh s={s} k="status">Status</SortTh><th><span className="visually-hidden">Actions</span></th></tr></thead>
               <tbody>
                 {data.items.map((c) => (
                   <tr key={c.id}>

@@ -7,6 +7,7 @@ import { api, errorText } from "@/lib/admin-api";
 import { useCan } from "@/components/admin/AdminShell";
 import { CONDITION_LABEL, PURPOSE_LABEL } from "@/components/admin/catalogue-constants";
 import { Alert, Dialog, Empty, SelectField, SkeletonRows, TextField, useToast } from "@/components/admin/ui";
+import { SortTh, sortRows, useSort } from "@/components/admin/sort";
 import { AiSummaryPanel, AskAi, ConditionBadge, FlagBadges, fmtDay, Timeline, type Flag, type UnitEvent } from "@/components/units/UnitViews";
 
 interface Current { reference: string; assignedAt: string; expectedReturnAt: string | null; overdue: boolean; contact: { name: string; street: string; postalCode: string; city: string } }
@@ -29,6 +30,7 @@ export default function ProductUnitsPage({ params }: { params: Promise<{ id: str
   const [error, setError] = useState("");
   const [unitEdit, setUnitEdit] = useState<UnitEdit | null>(null);
   const [dlgError, setDlgError] = useState("");
+  const s = useSort();
 
   const load = useCallback(() => api<Data>(`/admin/assignments/products/${id}`).then(setD).catch((e) => setError(errorText(e))), [id]);
   useEffect(() => { void load(); }, [load]);
@@ -74,9 +76,9 @@ export default function ProductUnitsPage({ params }: { params: Promise<{ id: str
         {!d.units.length ? <Empty icon="truck" title="No units yet">Add each physical unit with its serial number, then assign it to a customer.</Empty> : (
           <div className="table-wrap" role="region" aria-label="Units" tabIndex={0}>
             <table className="data">
-              <thead><tr><th>Serial number</th><th>Status</th><th>Where now</th><th>Since</th><th>Expected back</th><th>Times assigned</th><th>Warnings</th><th /></tr></thead>
+              <thead><tr><SortTh s={s} k="serial">Serial number</SortTh><SortTh s={s} k="status">Status</SortTh><SortTh s={s} k="where">Where now</SortTh><SortTh s={s} k="since">Since</SortTh><SortTh s={s} k="expected">Expected back</SortTh><SortTh s={s} k="times">Times assigned</SortTh><SortTh s={s} k="warnings">Warnings</SortTh><th /></tr></thead>
               <tbody>
-                {d.units.map((u) => (
+                {sortRows(d.units, s.sort, { serial: (u) => u.serialNumber, status: (u) => u.condition, where: (u) => (u.current ? u.current.contact.name : "At Fermeditech"), since: (u) => u.current?.assignedAt, expected: (u) => u.current?.expectedReturnAt, times: (u) => u.assignments, warnings: (u) => u.flags.length || null }).map((u) => (
                   <tr key={u.id}>
                     <td><a className="mono" href={`/admin/products/${id}/units/${u.id}`}>{u.serialNumber}</a><div className="small muted">{PURPOSE_LABEL[u.purpose] ?? u.purpose}</div></td>
                     <td><ConditionBadge condition={u.condition} /></td>

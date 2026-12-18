@@ -95,7 +95,12 @@ class ServiceRequestsController extends Controller
         };
         $main = fn () => $rest(ServiceRequest::whereIn('type', $allowed));
         $total = $main()->count();
-        $rows = $main()->orderByDesc('created_at')->skip(($p['page'] - 1) * $p['pageSize'])->take($p['pageSize'])->get();
+        $rows = $main();
+        Http::sort($rows, $p['sort'], [
+            'reference' => 'reference', 'customer' => 'contact_name', 'status' => 'status', 'received' => 'created_at',
+            'device' => "NULLIF(TRIM(CONCAT_WS(' ', manufacturer_name, model_name)), '')",
+        ]);
+        $rows = $rows->orderByDesc('created_at')->skip(($p['page'] - 1) * $p['pageSize'])->take($p['pageSize'])->get();
         $counts = ServiceRequest::whereIn('type', $allowed)->selectRaw('status, count(*) n')->groupBy('status')->pluck('n', 'status')->map(fn ($n) => (int) $n);
         $byType = $rest(ServiceRequest::whereIn('type', $types))->selectRaw('type, count(*) n')->groupBy('type')->pluck('n', 'type')->map(fn ($n) => (int) $n);
 

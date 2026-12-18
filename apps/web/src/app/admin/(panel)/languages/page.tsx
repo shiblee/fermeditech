@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { api, errorText } from "@/lib/admin-api";
 import { useCan } from "@/components/admin/AdminShell";
 import { Alert, SkeletonRows, useToast } from "@/components/admin/ui";
+import { SortTh, sortRows, useSort } from "@/components/admin/sort";
 
 interface Lang { code: string; locale: string; name: string; isEnabled: boolean; isDefault: boolean; sortOrder: number }
 
@@ -11,6 +12,7 @@ export default function LanguagesPage() {
   const toast = useToast();
   const [items, setItems] = useState<Lang[] | null>(null);
   const [error, setError] = useState("");
+  const s = useSort();
   const editable = can("languages.manage");
 
   useEffect(() => {
@@ -41,10 +43,10 @@ export default function LanguagesPage() {
         <div className="table-wrap">
           <table className="data">
             <thead>
-              <tr><th scope="col">Code</th><th scope="col">Name</th><th scope="col">Locale</th><th scope="col">Order</th><th scope="col">Enabled</th><th scope="col">Default</th><th scope="col"><span className="visually-hidden">Actions</span></th></tr>
+              <tr><SortTh s={s} k="code" scope="col">Code</SortTh><SortTh s={s} k="name" scope="col">Name</SortTh><SortTh s={s} k="locale" scope="col">Locale</SortTh><SortTh s={s} k="order" scope="col">Order</SortTh><SortTh s={s} k="enabled" scope="col">Enabled</SortTh><SortTh s={s} k="default" scope="col">Default</SortTh><th scope="col"><span className="visually-hidden">Actions</span></th></tr>
             </thead>
             <tbody>
-              {items.map((l) => (
+              {sortRows(items, s.sort, { code: (l) => l.code, name: (l) => l.name, locale: (l) => l.locale, order: (l) => l.sortOrder, enabled: (l) => l.isEnabled, default: (l) => l.isDefault }).map((l) => (
                 <tr key={l.code}>
                   <td className="mono">{l.code}</td>
                   <td><input type="text" aria-label={`Name of ${l.code}`} value={l.name} disabled={!editable} onChange={(e) => patch(l.code, { name: e.target.value })} /></td>

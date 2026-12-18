@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api, errorText } from "@/lib/admin-api";
 import { useCan } from "@/components/admin/AdminShell";
 import { Alert, Empty, fmtDate, Pagination, Select, SkeletonRows, useToast } from "@/components/admin/ui";
+import { SortTh, useSort } from "@/components/admin/sort";
 
 interface Row { id: string; recipient: string; templateKey: string; locale: string; subject: string | null; status: string; retryCount: number; failureReason: string | null; sentAt: string | null; createdAt: string; relatedType: string | null }
 const TONE: Record<string, string> = { QUEUED: "info", SENDING: "info", SENT: "success", FAILED: "danger", SKIPPED: "neutral" };
@@ -12,13 +13,15 @@ export default function EmailLogs() {
   const toast = useToast();
   const [f, setF] = useState({ q: "", status: "" });
   const [page, setPage] = useState(1);
+  const s = useSort(null, () => setPage(1));
   const [data, setData] = useState<{ items: Row[]; total: number; pageCount: number; counts: Record<string, number>; transport: string } | null>(null);
   const [error, setError] = useState("");
   const load = useCallback(() => {
     const qs = new URLSearchParams({ page: String(page) });
+    if (s.param) qs.set("sort", s.param);
     for (const [k, v] of Object.entries(f)) if (v) qs.set(k, v);
     api(`/admin/email-logs?${qs}`).then(setData).catch((e) => setError(errorText(e)));
-  }, [f, page]);
+  }, [f, page, s.param]);
   useEffect(() => { const h = setTimeout(load, 200); return () => clearTimeout(h); }, [load]);
   return (
     <>
@@ -35,7 +38,7 @@ export default function EmailLogs() {
         <>
           <div className="table-wrap">
             <table className="data">
-              <thead><tr><th>Recipient</th><th>Subject / template</th><th>Status</th><th>Created</th><th /></tr></thead>
+              <thead><tr><SortTh s={s} k="recipient">Recipient</SortTh><SortTh s={s} k="subject">Subject / template</SortTh><SortTh s={s} k="status">Status</SortTh><SortTh s={s} k="created">Created</SortTh><th /></tr></thead>
               <tbody>{data.items.map((r) => (
                 <tr key={r.id}>
                   <td className="small">{r.recipient}<div className="muted">{r.locale.toUpperCase()}</div></td>

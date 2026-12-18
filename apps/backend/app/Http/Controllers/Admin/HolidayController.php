@@ -43,7 +43,9 @@ class HolidayController extends Controller
             return $q;
         };
         $total = $where(HolidayRequest::query())->count();
-        $rows = $where(HolidayRequest::query())->orderByDesc('created_at')->skip(($p['page'] - 1) * $p['pageSize'])->take($p['pageSize'])->get();
+        $rows = $where(HolidayRequest::query());
+        Http::sort($rows, $p['sort'], ['reference' => 'reference', 'customer' => 'contact_name', 'travel' => 'travel_from', 'status' => 'status', 'received' => 'created_at']);
+        $rows = $rows->orderByDesc('created_at')->skip(($p['page'] - 1) * $p['pageSize'])->take($p['pageSize'])->get();
         $counts = HolidayRequest::selectRaw('status, count(*) n')->groupBy('status')->pluck('n', 'status')->map(fn ($n) => (int) $n);
 
         return response()->json(array_merge(Http::paged($rows->map(fn ($h) => [

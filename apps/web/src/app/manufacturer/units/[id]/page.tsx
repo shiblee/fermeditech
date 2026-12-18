@@ -4,6 +4,7 @@
 import { use, useEffect, useState } from "react";
 import { api, errorText } from "@/lib/admin-api";
 import { Alert, SkeletonRows } from "@/components/admin/ui";
+import { SortTh, sortRows, useSort } from "@/components/admin/sort";
 import { PURPOSE_LABEL } from "@/components/admin/catalogue-constants";
 import { ConditionBadge, fmtDay, Timeline, type UnitEvent } from "@/components/units/UnitViews";
 import { ManufacturerShell } from "@/components/manufacturer/ManufacturerShell";
@@ -21,6 +22,7 @@ interface Data {
 function UnitHistory({ id }: { id: string }) {
   const [d, setD] = useState<Data | null>(null);
   const [error, setError] = useState("");
+  const s = useSort();
   useEffect(() => { api<Data>(`/manufacturer/units/${id}`).then(setD).catch((e) => setError(errorText(e))); }, [id]);
   if (error) return <Alert tone="danger">{error}</Alert>;
   if (!d) return <SkeletonRows rows={8} />;
@@ -51,9 +53,9 @@ function UnitHistory({ id }: { id: string }) {
           {!d.assignments.length ? <p className="muted">Never assigned.</p> : (
             <div className="table-wrap" role="region" aria-label="Assignments" tabIndex={0}>
               <table className="data">
-                <thead><tr><th>Assignment</th><th>Location</th><th>From</th><th>Expected back</th><th>Returned</th><th>Days</th><th>Condition on return</th></tr></thead>
+                <thead><tr><SortTh s={s} k="ref">Assignment</SortTh><SortTh s={s} k="location">Location</SortTh><SortTh s={s} k="from">From</SortTh><SortTh s={s} k="expected">Expected back</SortTh><SortTh s={s} k="returned">Returned</SortTh><SortTh s={s} k="days">Days</SortTh><SortTh s={s} k="condition">Condition on return</SortTh></tr></thead>
                 <tbody>
-                  {d.assignments.map((a) => (
+                  {sortRows(d.assignments, s.sort, { ref: (a) => a.reference, location: (a) => a.city, from: (a) => a.assignedAt, expected: (a) => a.expectedReturnAt, returned: (a) => a.returnedAt, days: (a) => a.days, condition: (a) => a.returnCondition }).map((a) => (
                     <tr key={a.reference}>
                       <td className="mono">{a.reference}</td>
                       <td>{a.city || "—"}</td>

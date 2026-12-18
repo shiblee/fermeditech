@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { api, errorText } from "@/lib/admin-api";
 import { Alert, fmtDate } from "@/components/admin/ui";
+import { SortTh, sortRows, useSort } from "@/components/admin/sort";
 import { CONDITION_LABEL } from "@/components/admin/catalogue-constants";
 import { Icon } from "@/components/Icon";
 
@@ -168,13 +169,14 @@ export function AskAi({ endpoint, extra = {}, enabled, examples }: { endpoint: s
 }
 
 export function AssignmentsTable({ items, admin }: { items: Assignment[]; admin?: boolean }) {
+  const s = useSort();
   if (!items.length) return <p className="muted">Never assigned to a customer.</p>;
   return (
     <div className="table-wrap" role="region" aria-label="Assignments" tabIndex={0}>
       <table className="data">
-        <thead><tr><th>Assignment</th><th>Customer and location</th><th>From</th><th>Expected back</th><th>Returned</th><th>Days</th><th>Condition on return</th></tr></thead>
+        <thead><tr><SortTh s={s} k="ref">Assignment</SortTh><SortTh s={s} k="customer">Customer and location</SortTh><SortTh s={s} k="from">From</SortTh><SortTh s={s} k="expected">Expected back</SortTh><SortTh s={s} k="returned">Returned</SortTh><SortTh s={s} k="days">Days</SortTh><SortTh s={s} k="condition">Condition on return</SortTh></tr></thead>
         <tbody>
-          {items.map((a) => (
+          {sortRows(items, s.sort, { ref: (a) => a.reference, customer: (a) => a.contact.name, from: (a) => a.assignedAt, expected: (a) => a.expectedReturnAt, returned: (a) => a.returnedAt, days: (a) => a.days, condition: (a) => a.returnCondition }).map((a) => (
             <tr key={a.id}>
               <td className="mono">{a.reference}</td>
               <td>

@@ -4,6 +4,7 @@ import { Suspense, useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { api, errorText } from "@/lib/admin-api";
 import { Alert, Empty, fmtDate, Pagination, Select, SkeletonRows } from "@/components/admin/ui";
+import { SortTh, useSort } from "@/components/admin/sort";
 import { PRIORITY_TONE, SERVICE_STATUS_LABEL, SERVICE_STATUS_TONE, SERVICE_TYPE_LABEL } from "@/components/admin/service-labels";
 
 interface Row { id: string; reference: string; type: string; status: string; priority: string; createdAt: string; respondedAt: string | null; device: string | null; serialNumber: string | null; city: string | null; contact: { name: string; email: string }; }
@@ -18,13 +19,15 @@ function Inner({ group }: { group: keyof typeof GROUPS }) {
   const sp = useSearchParams();
   const [f, setF] = useState({ q: "", group: group as string, status: "", type: (g.types as readonly string[]).includes(sp.get("type") ?? "") ? sp.get("type")! : "" });
   const [page, setPage] = useState(1);
+  const s = useSort(null, () => setPage(1));
   const [data, setData] = useState<{ items: Row[]; total: number; pageCount: number; counts: Record<string, number>; statuses: string[]; typeCounts: Record<string, number>; scope: string } | null>(null);
   const [error, setError] = useState("");
   const load = useCallback(() => {
     const qs = new URLSearchParams({ page: String(page), state: "all" });
+    if (s.param) qs.set("sort", s.param);
     for (const [k, v] of Object.entries(f)) if (v) qs.set(k, v);
     api(`/admin/service-requests?${qs}`).then(setData).catch((e) => setError(errorText(e)));
-  }, [f, page]);
+  }, [f, page, s.param]);
   useEffect(() => { const h = setTimeout(load, 200); return () => clearTimeout(h); }, [load]);
   // Live queue: refresh every 60 seconds.
   useEffect(() => { const t = setInterval(load, 60_000); return () => clearInterval(t); }, [load]);
@@ -53,7 +56,7 @@ function Inner({ group }: { group: keyof typeof GROUPS }) {
         <>
           <div className="table-wrap">
             <table className="data">
-              <thead><tr><th>Reference</th><th>Customer</th><th>Device</th><th>Status</th><th>Received</th><th><span className="visually-hidden">Actions</span></th></tr></thead>
+              <thead><tr><SortTh s={s} k="reference">Reference</SortTh><SortTh s={s} k="customer">Customer</SortTh><SortTh s={s} k="device">Device</SortTh><SortTh s={s} k="status">Status</SortTh><SortTh s={s} k="received">Received</SortTh><th><span className="visually-hidden">Actions</span></th></tr></thead>
               <tbody>
                 {data.items.map((r) => (
                   <tr key={r.id} style={r.type === "BREAKDOWN" && !["RESOLVED", "CLOSED", "CANCELLED"].includes(r.status) ? { boxShadow: "inset 3px 0 0 var(--color-danger)" } : undefined}>

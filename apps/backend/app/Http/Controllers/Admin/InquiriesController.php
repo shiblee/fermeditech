@@ -47,7 +47,9 @@ class InquiriesController extends Controller
             return $q;
         };
         $total = $where(Inquiry::query())->count();
-        $rows = $where(Inquiry::query())->orderByDesc('created_at')->skip(($p['page'] - 1) * $p['pageSize'])->take($p['pageSize'])->get();
+        $rows = $where(Inquiry::query());
+        Http::sort($rows, $p['sort'], ['reference' => 'reference', 'from' => 'contact_name', 'subject' => 'subject', 'status' => 'status', 'received' => 'created_at']);
+        $rows = $rows->orderByDesc('created_at')->skip(($p['page'] - 1) * $p['pageSize'])->take($p['pageSize'])->get();
         $counts = $byGroup(Inquiry::whereNull('archived_at'))->selectRaw('status, count(*) n')->groupBy('status')->pluck('n', 'status')->map(fn ($n) => (int) $n);
 
         return response()->json(array_merge(Http::paged($rows->map(fn ($r) => [

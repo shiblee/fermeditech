@@ -29,6 +29,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /** Admin: products (modules/catalogue/products.routes.ts). */
 class ProductsController extends Controller
@@ -49,7 +50,7 @@ class ProductsController extends Controller
         $vals = array_values(array_filter(explode(',', $raw), 'strlen'));
         foreach ($vals as $v) {
             if ($allowed ? ! in_array($v, $allowed, true) : ! Str::isUuid($v)) {
-                throw \Illuminate\Validation\ValidationException::withMessages([$key => 'Invalid value']);
+                throw ValidationException::withMessages([$key => 'Invalid value']);
             }
         }
 
@@ -106,7 +107,13 @@ class ProductsController extends Controller
             'listing' => (object) collect($byListing)->mapWithKeys(fn ($n, $k) => [$k ? 'catalogue' : 'service' => $n])->all(),
         ];
         $total = $without()->count();
-        $rows = $without()->orderBy('created_at')->skip(($p['page'] - 1) * $p['pageSize'])->take($p['pageSize'])
+        $rows = $without();
+        Http::sort($rows, $p['sort'], [
+            'name' => "(SELECT t.name FROM product_translations t WHERE t.product_id = products.id ORDER BY t.locale = 'nl' DESC, t.locale LIMIT 1)",
+            'category' => "(SELECT ct.name FROM category_translations ct WHERE ct.category_id = products.category_id ORDER BY ct.locale = 'nl' DESC, ct.locale LIMIT 1)",
+            'availability' => 'availability', 'offered' => '(sale_enabled * 2 + rental_enabled)', 'status' => 'is_active',
+        ]);
+        $rows = $rows->orderBy('created_at')->skip(($p['page'] - 1) * $p['pageSize'])->take($p['pageSize'])
             ->with(['manufacturer', 'category.translations', 'translations', 'images' => fn ($q) => $q->where('is_primary', true)])
             ->withCount(['documents', 'inventoryUnits'])->get();
         $locales = Languages::enabledCodes();
@@ -309,7 +316,7 @@ class ProductsController extends Controller
             $a = $attrs->get($s['attributeId']) ?? throw ApiError::badRequest('Unknown specification');
             $v = $s['value'];
             if (! is_string($v) && ! is_int($v) && ! is_float($v) && ! is_bool($v)) {
-                throw \Illuminate\Validation\ValidationException::withMessages(['specs' => 'Invalid value']);
+                throw ValidationException::withMessages(['specs' => 'Invalid value']);
             }
             $base = ['product_id' => $id, 'attribute_id' => $a->id];
             if ($a->data_type === 'NUMBER') {

@@ -470,3 +470,14 @@ dialog::backdrop { background: rgb(10 37 64 / .5); }
 .combo-text small { color: var(--color-text-muted); font-size: .8125rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .combo-check { grid-area: check; color: var(--color-primary); font-weight: 700; }
 .combo-empty { padding: 12px; color: var(--color-text-muted); }
+
+/* Sortable table columns (components/admin/sort.tsx) */
+table.data th[aria-sort] { padding: 0; }
+.th-sort { display: inline-flex; align-items: center; gap: 6px; width: 100%; padding: var(--space-3) var(--space-4); background: none; border: 0; font: inherit; color: inherit; text-transform: inherit; letter-spacing: inherit; text-align: inherit; cursor: pointer; white-space: nowrap; }
+th[style*="right"] .th-sort, th.num .th-sort { justify-content: flex-end; }
+.th-sort:hover, .th-sort.is-sorted { color: var(--color-text); }
+.th-sort:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; border-radius: 4px; }
+.th-sort-icon { flex: none; }
+.th-sort-icon path { fill: currentColor; opacity: .25; }
+.th-sort:hover .th-sort-icon path { opacity: .45; }
+.th-sort-icon path.on { opacity: 1; fill: var(--color-primary); }

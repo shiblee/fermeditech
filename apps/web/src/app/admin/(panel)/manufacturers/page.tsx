@@ -7,6 +7,7 @@ import { api, ApiError, errorText } from "@/lib/admin-api";
 import { PASSWORD_HINT } from "@/lib/password-hint";
 import { useCan } from "@/components/admin/AdminShell";
 import { Alert, Checkbox, Dialog, fmtDate, SelectField, SkeletonRows, TextField, useToast } from "@/components/admin/ui";
+import { SortTh, sortRows, useSort } from "@/components/admin/sort";
 
 interface Account { email: string; canSignIn: boolean; lastLoginAt: string | null }
 interface M {
@@ -36,6 +37,7 @@ export default function ManufacturersPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
+  const s = useSort();
   const fileInput = useRef<HTMLInputElement>(null);
 
   const load = () => api<{ items: M[] }>("/admin/manufacturers").then((r) => setItems(r.items));
@@ -98,9 +100,9 @@ export default function ManufacturersPage() {
       {!items ? (error ? null : <SkeletonRows />) : (
         <div className="table-wrap">
           <table className="data">
-            <thead><tr><th>Logo</th><th>Name</th><th>Products</th><th>Status</th><th>Sign-in</th><th /></tr></thead>
+            <thead><tr><SortTh s={s} k="logo">Logo</SortTh><SortTh s={s} k="name">Name</SortTh><SortTh s={s} k="products">Products</SortTh><SortTh s={s} k="status">Status</SortTh><SortTh s={s} k="signin">Sign-in</SortTh><th /></tr></thead>
             <tbody>
-              {items.map((m) => (
+              {sortRows(items, s.sort, { logo: (m) => (m.logo ? (m.showLogo ? 2 : 1) : 0), name: (m) => m.name, products: (m) => m.productCount, status: (m) => m.isActive, signin: (m) => m.account?.email }).map((m) => (
                 <tr key={m.id}>
                   <td><span style={{ ...LOGO_BOX, width: 120, height: 48 }}>{m.logo ? <img src={m.logo.small} alt="" style={{ maxWidth: 104, maxHeight: 38 }} /> : <span className="muted small">—</span>}</span></td>
                   <td>

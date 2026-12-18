@@ -408,6 +408,17 @@ class CustomersController extends Controller
         $rows = $rows->filter(fn ($r) => (! $status || $r['status'] === $status)
             && ($needle === '' || str_contains(mb_strtolower($r['name'].' '.$r['email'].' '.$r['phone']), $needle)))
             ->sortBy([fn ($a, $b) => ($b['status'] === 'PENDING') <=> ($a['status'] === 'PENDING'), fn ($a, $b) => strcmp((string) $b['since'], (string) $a['since'])])->values();
+        // A click on a column header (?sort=name, -name, …) sorts the whole list; empty values go last.
+        $key = ltrim((string) $p['sort'], '-');
+        if (in_array($key, ['name', 'email', 'phone', 'status', 'since'], true)) {
+            $sign = str_starts_with((string) $p['sort'], '-') ? -1 : 1;
+            $rows = $rows->sort(function ($a, $b) use ($key, $sign) {
+                $x = (string) ($a[$key] ?? '');
+                $y = (string) ($b[$key] ?? '');
+
+                return ($x === '') <=> ($y === '') ?: $sign * strnatcasecmp($x, $y);
+            })->values();
+        }
 
         return response()->json(array_merge(Http::paged($rows->forPage($p['page'], $p['pageSize'])->values()->all(), $rows->count(), $p['page'], $p['pageSize']), ['counts' => $counts]));
     }
@@ -449,6 +460,12 @@ class CustomersController extends Controller
             }));
         $total = (clone $query)->count();
         $counts = $scope(CustomerRepairJob::query())->selectRaw('status, COUNT(*) AS n')->groupBy('status')->pluck('n', 'status')->map(fn ($n) => (int) $n);
+        Http::sort($query, $p['sort'], [
+            'order' => fn ($q, $dir) => $q->orderByRaw("order_number IS NULL OR order_number = ''")->orderByRaw("LENGTH(order_number) {$dir}")->orderBy('order_number', $dir),
+            'customer' => 'COALESCE((SELECT u.name FROM users u WHERE u.id = customer_repair_jobs.owner_user_id), (SELECT o.name FROM customer_organizations o WHERE o.id = customer_repair_jobs.organization_id))',
+            'pickup' => 'pickup_date', 'delivery' => 'delivery_date', 'devices' => fn ($q, $dir) => $q->orderBy('items_count', $dir),
+            'status' => 'status', 'invoice' => 'invoice_status',
+        ]);
         $rows = $query->orderByDesc('created_at')->forPage($p['page'], $p['pageSize'])->get();
 
         return response()->json(array_merge(Http::paged($rows->map(fn (CustomerRepairJob $j) => [

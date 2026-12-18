@@ -5,6 +5,7 @@ import { use, useEffect, useState } from "react";
 import { api, ApiError, errorText } from "@/lib/admin-api";
 import { fmtDay, INVOICE_TONE, STATUS_TONE } from "@/lib/customer-portal";
 import { Alert, Empty, SkeletonRows, Tabs } from "@/components/admin/ui";
+import { SortTh, sortRows, useSort } from "@/components/admin/sort";
 import { CustomerShell, FileButton, type FileRef, type Portal } from "@/components/customer/CustomerShell";
 
 const STATUSES = ["PLANNED", "PICKED_UP", "IN_REPAIR", "DELIVERED"] as const;
@@ -23,6 +24,7 @@ function Detail({ id, t }: Portal & { id: string }) {
   const [saving, setSaving] = useState(false);
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
+  const s = useSort();
   const [tab, setTab] = useState("repairs");
   useEffect(() => {
     api<Job>(`/customer/jobs/${id}`).then(setJob).catch((e) => setError(e instanceof ApiError && e.status === 404 ? t("notFound") : errorText(e)));
@@ -111,9 +113,9 @@ function Detail({ id, t }: Portal & { id: string }) {
           {!job.loans.length ? <p>{t("noLoans")}</p> : (
             <div className="table-wrap" role="region" aria-label={t("tabLoans")} tabIndex={0}>
               <table className="data">
-                <thead><tr><th>{t("product")}</th><th>{t("serialNumber")}</th><th>{t("deliveredOn")}</th><th>{t("returnedOn")}</th><th>{t("notes")}</th></tr></thead>
+                <thead><tr><SortTh s={s} k="product">{t("product")}</SortTh><SortTh s={s} k="serial">{t("serialNumber")}</SortTh><SortTh s={s} k="delivered">{t("deliveredOn")}</SortTh><SortTh s={s} k="returned">{t("returnedOn")}</SortTh><SortTh s={s} k="notes">{t("notes")}</SortTh></tr></thead>
                 <tbody>
-                  {job.loans.map((x) => (
+                  {sortRows(job.loans, s.sort, { product: (x) => [x.brand, x.model].filter(Boolean).join(" "), serial: (x) => x.serialNumber, delivered: (x) => x.deliveredOn, returned: (x) => x.returnedOn, notes: (x) => x.notes }).map((x) => (
                     <tr key={x.id}>
                       <td><strong>{[x.brand, x.model].filter(Boolean).join(" ")}</strong></td>
                       <td>{x.serialNumber || "—"}</td>

@@ -71,7 +71,15 @@ class DocumentsController extends Controller
             return $q;
         };
         $total = $where(Document::query())->count();
-        $rows = $where(Document::query())->orderByDesc('created_at')->skip(($p['page'] - 1) * $p['pageSize'])->take($p['pageSize'])
+        $rows = $where(Document::query());
+        Http::sort($rows, $p['sort'], [
+            'title' => "COALESCE(NULLIF(JSON_UNQUOTE(JSON_EXTRACT(documents.title, '$.nl')), ''), JSON_UNQUOTE(JSON_EXTRACT(documents.title, '$.en')))",
+            'titleEn' => "COALESCE(NULLIF(JSON_UNQUOTE(JSON_EXTRACT(documents.title, '$.en')), ''), JSON_UNQUOTE(JSON_EXTRACT(documents.title, '$.nl')))",
+            'type' => 'type', 'locale' => 'locale', 'status' => 'status', 'expires' => 'expires_at',
+            'products' => '(SELECT COUNT(*) FROM product_documents pd WHERE pd.document_id = documents.id)',
+            'version' => '(SELECT MAX(v.version) FROM document_versions v WHERE v.document_id = documents.id)',
+        ]);
+        $rows = $rows->orderByDesc('created_at')->skip(($p['page'] - 1) * $p['pageSize'])->take($p['pageSize'])
             ->with(['versions' => fn ($q) => $q->orderByDesc('version'), 'versions.media', 'products.product.translations' => fn ($q) => $q->where('locale', 'nl')])->get();
 
         return response()->json(Http::paged($rows->map(fn ($d) => [

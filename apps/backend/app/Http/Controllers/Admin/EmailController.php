@@ -30,7 +30,9 @@ class EmailController extends Controller
         $where = fn ($q) => $q->when(! empty($f['status']), fn ($w) => $w->where('status', $f['status']))
             ->when($p['q'], fn ($w) => $w->where(fn ($x) => $x->where('recipient', 'like', "%{$p['q']}%")->orWhere('template_key', 'like', "%{$p['q']}%")->orWhere('subject', 'like', "%{$p['q']}%")));
         $total = $where(EmailLog::query())->count();
-        $items = $where(EmailLog::query())->orderByDesc('created_at')->skip(($p['page'] - 1) * $p['pageSize'])->take($p['pageSize'])->get();
+        $items = $where(EmailLog::query());
+        Http::sort($items, $p['sort'], ['recipient' => 'recipient', 'subject' => "COALESCE(NULLIF(subject, ''), template_key)", 'status' => 'status', 'created' => 'created_at']);
+        $items = $items->orderByDesc('created_at')->skip(($p['page'] - 1) * $p['pageSize'])->take($p['pageSize'])->get();
         $counts = EmailLog::selectRaw('status, count(*) n')->groupBy('status')->pluck('n', 'status')->map(fn ($n) => (int) $n);
 
         return response()->json(array_merge(Http::paged($items->map(fn ($e) => $e->toApi(['payload']))->all(), $total, $p['page'], $p['pageSize']), [

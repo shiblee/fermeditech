@@ -5,6 +5,7 @@ import { useCan } from "@/components/admin/AdminShell";
 import { FileUpload } from "@/components/admin/FileUpload";
 import { DOC_TYPE_LABEL } from "@/components/admin/catalogue-constants";
 import { Alert, Dialog, Empty, fmtDate, Pagination, Select, SelectField, SkeletonRows, TextField, useToast } from "@/components/admin/ui";
+import { SortTh, useSort } from "@/components/admin/sort";
 
 interface Doc {
   id: string; type: string; visibility: string; locale: string | null; title: Record<string, string>; status: string; expiresAt: string | null;
@@ -18,6 +19,7 @@ export default function DocumentsPage() {
   const [type, setType] = useState("");
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
+  const s = useSort(null, () => setPage(1));
   const [data, setData] = useState<{ items: Doc[]; total: number; pageCount: number } | null>(null);
   const [edit, setEdit] = useState<Form | null>(null);
   const [versionFor, setVersionFor] = useState<Doc | null>(null);
@@ -26,8 +28,9 @@ export default function DocumentsPage() {
 
   const load = useCallback(() => {
     const qs = new URLSearchParams({ page: String(page), ...(type ? { type } : { excludeType: "CERTIFICATE" }), ...(q ? { q } : {}) });
+    if (s.param) qs.set("sort", s.param);
     api(`/admin/documents?${qs}`).then(setData).catch((e) => setError(errorText(e)));
-  }, [page, type, q]);
+  }, [page, type, q, s.param]);
   useEffect(() => { const t = setTimeout(load, 200); return () => clearTimeout(t); }, [load]);
 
   const save = async () => {
@@ -73,7 +76,7 @@ export default function DocumentsPage() {
         <>
           <div className="table-wrap">
             <table className="data">
-              <thead><tr><th>Document</th><th>Type</th><th>Language</th><th>Products</th><th>Version</th><th>Status</th><th /></tr></thead>
+              <thead><tr><SortTh s={s} k="title">Document</SortTh><SortTh s={s} k="type">Type</SortTh><SortTh s={s} k="locale">Language</SortTh><SortTh s={s} k="products">Products</SortTh><SortTh s={s} k="version">Version</SortTh><SortTh s={s} k="status">Status</SortTh><th /></tr></thead>
               <tbody>
                 {data.items.map((d) => (
                   <tr key={d.id}>

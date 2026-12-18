@@ -2,12 +2,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, errorText } from "@/lib/admin-api";
 import { Alert, Dialog, Empty, fmtDate, Pagination, Select, SkeletonRows } from "@/components/admin/ui";
+import { SortTh, useSort } from "@/components/admin/sort";
 
 interface Log { id: number; action: string; entityType: string; entityId: string; changes: unknown; ip: string | null; createdAt: string; actor: { name: string; email: string } | null }
 
 export default function AuditPage() {
   const [data, setData] = useState<{ items: Log[]; total: number; pageCount: number } | null>(null);
   const [page, setPage] = useState(1);
+  const s = useSort(null, () => setPage(1));
   const [q, setQ] = useState("");
   const [entityType, setEntityType] = useState("");
   const [detail, setDetail] = useState<Log | null>(null);
@@ -15,8 +17,9 @@ export default function AuditPage() {
 
   const load = useCallback(() => {
     const qs = new URLSearchParams({ page: String(page), pageSize: "50", ...(q ? { q } : {}), ...(entityType ? { entityType } : {}) });
+    if (s.param) qs.set("sort", s.param);
     api(`/admin/audit-logs?${qs}`).then(setData).catch((e) => setError(errorText(e)));
-  }, [page, q, entityType]);
+  }, [page, q, entityType, s.param]);
   useEffect(() => {
     const t = setTimeout(load, 200);
     return () => clearTimeout(t);
@@ -41,7 +44,7 @@ export default function AuditPage() {
         <>
           <div className="table-wrap">
             <table className="data">
-              <thead><tr><th scope="col">When</th><th scope="col">Who</th><th scope="col">Action</th><th scope="col">Record</th><th scope="col"><span className="visually-hidden">Details</span></th></tr></thead>
+              <thead><tr><SortTh s={s} k="when" scope="col">When</SortTh><SortTh s={s} k="who" scope="col">Who</SortTh><SortTh s={s} k="action" scope="col">Action</SortTh><SortTh s={s} k="record" scope="col">Record</SortTh><th scope="col"><span className="visually-hidden">Details</span></th></tr></thead>
               <tbody>
                 {data.items.map((l) => (
                   <tr key={l.id}>

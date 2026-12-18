@@ -10,7 +10,6 @@ use App\Models\Page;
 use App\Models\PageSection;
 use App\Models\PageTranslation;
 use App\Models\PageVersion;
-use App\Models\User;
 use App\Services\Ai;
 use App\Services\AiTranslate;
 use App\Services\Languages;
@@ -77,7 +76,18 @@ class PagesController extends Controller
             return $q;
         };
         $total = $where(Page::query())->count();
-        $rows = $where(Page::query())->orderBy('sort_order')->orderBy('created_at')->skip(($p['page'] - 1) * $p['pageSize'])->take($p['pageSize'])
+        $rows = $where(Page::query());
+        $pageCols = [
+            'page' => "(SELECT t.title FROM page_translations t WHERE t.page_id = pages.id ORDER BY t.locale = 'nl' DESC, t.locale LIMIT 1)",
+            'type' => 'template', 'updated' => 'updated_at',
+        ];
+        foreach (Languages::enabledCodes() as $l) {
+            if (preg_match('/^[a-z]{2,3}$/', $l)) {
+                $pageCols["status_{$l}"] = "(SELECT t.status FROM page_translations t WHERE t.page_id = pages.id AND t.locale = '{$l}' LIMIT 1)";
+            }
+        }
+        Http::sort($rows, $p['sort'], $pageCols);
+        $rows = $rows->orderBy('sort_order')->orderBy('created_at')->skip(($p['page'] - 1) * $p['pageSize'])->take($p['pageSize'])
             ->with(['translations' => fn ($q) => $q->withCount('sections')])->get();
         $locales = Languages::enabledCodes();
         $items = $rows->map(function ($pg) use ($locales) {
@@ -123,7 +133,7 @@ class PagesController extends Controller
         $page = self::livePage($id);
         $page->load(['translations.sections' => fn ($q) => $q->orderBy('sort_order'), 'translations.versions' => fn ($q) => $q->orderByDesc('version')->limit(30)]);
         $ids = $page->translations->flatMap(fn ($t) => array_merge([$t->updated_by, $t->reviewed_by, $t->draft_updated_by], $t->versions->pluck('created_by')->all()));
-        $names = \App\Support\Actor::names($ids);
+        $names = Actor::names($ids);
         $nm = fn ($uid) => $uid ? ($names[$uid] ?? null) : null;
         $translations = [];
         foreach ($page->translations as $t) {

@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import { api, errorText } from "@/lib/admin-api";
 import { Alert, Empty, SkeletonRows } from "@/components/admin/ui";
+import { SortTh, sortRows, useSort } from "@/components/admin/sort";
 import { ManufacturerShell, type ManufacturerMe } from "@/components/manufacturer/ManufacturerShell";
 
 interface Row { id: string; name: string; modelNumber: string; isActive: boolean; units: number; available: number; assigned: number; inMaintenance: number; overdue: number }
@@ -11,6 +12,7 @@ interface Row { id: string; name: string; modelNumber: string; isActive: boolean
 function Products({ me }: { me: ManufacturerMe }) {
   const [items, setItems] = useState<Row[] | null>(null);
   const [error, setError] = useState("");
+  const s = useSort();
   useEffect(() => { api<{ items: Row[] }>("/manufacturer/products").then((r) => setItems(r.items)).catch((e) => setError(errorText(e))); }, []);
   const sum = (k: keyof Row) => (items ?? []).reduce((s, r) => s + Number(r[k]), 0);
 
@@ -30,9 +32,9 @@ function Products({ me }: { me: ManufacturerMe }) {
             {!items.length ? <Empty icon="truck" title="No products yet">Fermeditech has no products of yours in its catalogue yet.</Empty> : (
               <div className="table-wrap" role="region" aria-label="Products" tabIndex={0}>
                 <table className="data">
-                  <thead><tr><th>Product</th><th>Units</th><th>Available</th><th>Assigned</th><th>Maintenance / damaged</th><th /></tr></thead>
+                  <thead><tr><SortTh s={s} k="name">Product</SortTh><SortTh s={s} k="units">Units</SortTh><SortTh s={s} k="available">Available</SortTh><SortTh s={s} k="assigned">Assigned</SortTh><SortTh s={s} k="maintenance">Maintenance / damaged</SortTh><th /></tr></thead>
                   <tbody>
-                    {items.map((p) => (
+                    {sortRows(items, s.sort, { name: (p) => p.name, units: (p) => p.units, available: (p) => p.available, assigned: (p) => p.assigned, maintenance: (p) => p.inMaintenance }).map((p) => (
                       <tr key={p.id}>
                         <td><a href={`/manufacturer/products/${p.id}`}><strong>{p.name}</strong></a>{p.modelNumber ? <div className="small muted">Model {p.modelNumber}</div> : null}</td>
                         <td>{p.units}</td>

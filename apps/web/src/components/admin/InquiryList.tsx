@@ -4,6 +4,7 @@ import { Suspense, useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { api, errorText } from "@/lib/admin-api";
 import { Alert, Empty, fmtDate, Pagination, Select, SkeletonRows } from "@/components/admin/ui";
+import { SortTh, useSort } from "@/components/admin/sort";
 import { INQUIRY_STATUSES, INQUIRY_STATUS_LABEL as STATUS_LABEL, INQUIRY_STATUS_TONE as STATUS_TONE } from "@/lib/inquiry-status";
 
 interface Row { id: string; reference: string; status: string; subject: string | null; locale: string; createdAt: string; contact: { name: string; email: string } }
@@ -19,13 +20,15 @@ function Inner({ group }: { group: keyof typeof GROUPS }) {
   const sp = useSearchParams();
   const [f, setF] = useState({ q: "", status: sp.get("status") ?? "" });
   const [page, setPage] = useState(1);
+  const s = useSort(null, () => setPage(1));
   const [data, setData] = useState<{ items: Row[]; total: number; pageCount: number; counts: Record<string, number> } | null>(null);
   const [error, setError] = useState("");
   const load = useCallback(() => {
     const qs = new URLSearchParams({ page: String(page), group });
+    if (s.param) qs.set("sort", s.param);
     for (const [k, v] of Object.entries(f)) if (v) qs.set(k, v);
     api(`/admin/inquiries?${qs}`).then(setData).catch((e) => setError(errorText(e)));
-  }, [f, page, group]);
+  }, [f, page, group, s.param]);
   useEffect(() => { const t = setTimeout(load, 200); return () => clearTimeout(t); }, [load]);
   const setFilter = (p: Partial<typeof f>) => { setF({ ...f, ...p }); setPage(1); };
 
@@ -46,7 +49,7 @@ function Inner({ group }: { group: keyof typeof GROUPS }) {
         <>
           <div className="table-wrap">
             <table className="data">
-              <thead><tr><th>Reference</th><th>From</th><th>Subject</th><th>Status</th><th>Received</th><th><span className="visually-hidden">Actions</span></th></tr></thead>
+              <thead><tr><SortTh s={s} k="reference">Reference</SortTh><SortTh s={s} k="from">From</SortTh><SortTh s={s} k="subject">Subject</SortTh><SortTh s={s} k="status">Status</SortTh><SortTh s={s} k="received">Received</SortTh><th><span className="visually-hidden">Actions</span></th></tr></thead>
               <tbody>
                 {data.items.map((r) => (
                   <tr key={r.id}>

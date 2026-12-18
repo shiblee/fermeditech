@@ -4,6 +4,7 @@
 import { use, useEffect, useState } from "react";
 import { api, errorText } from "@/lib/admin-api";
 import { Alert, Empty, SkeletonRows } from "@/components/admin/ui";
+import { SortTh, sortRows, useSort } from "@/components/admin/sort";
 import { PURPOSE_LABEL } from "@/components/admin/catalogue-constants";
 import { ConditionBadge, fmtDay, Timeline, type UnitEvent } from "@/components/units/UnitViews";
 import { ManufacturerShell } from "@/components/manufacturer/ManufacturerShell";
@@ -18,6 +19,7 @@ interface Data {
 function ProductUnits({ id }: { id: string }) {
   const [d, setD] = useState<Data | null>(null);
   const [error, setError] = useState("");
+  const s = useSort();
   useEffect(() => { api<Data>(`/manufacturer/products/${id}`).then(setD).catch((e) => setError(errorText(e))); }, [id]);
   if (error) return <Alert tone="danger">{error}</Alert>;
   if (!d) return <SkeletonRows rows={8} />;
@@ -31,9 +33,9 @@ function ProductUnits({ id }: { id: string }) {
         {!d.units.length ? <Empty icon="truck" title="No units yet">Fermeditech has no units of this product registered yet.</Empty> : (
           <div className="table-wrap" role="region" aria-label="Units" tabIndex={0}>
             <table className="data">
-              <thead><tr><th>Serial number</th><th>Status</th><th>Location now</th><th>Since</th><th>Expected back</th><th>Times assigned</th><th /></tr></thead>
+              <thead><tr><SortTh s={s} k="serial">Serial number</SortTh><SortTh s={s} k="status">Status</SortTh><SortTh s={s} k="location">Location now</SortTh><SortTh s={s} k="since">Since</SortTh><SortTh s={s} k="expected">Expected back</SortTh><SortTh s={s} k="times">Times assigned</SortTh><th /></tr></thead>
               <tbody>
-                {d.units.map((u) => (
+                {sortRows(d.units, s.sort, { serial: (u) => u.serialNumber, status: (u) => u.condition, location: (u) => (u.current ? u.current.city || "Location not recorded" : "At Fermeditech"), since: (u) => u.current?.assignedAt, expected: (u) => u.current?.expectedReturnAt, times: (u) => u.timesAssigned }).map((u) => (
                   <tr key={u.id}>
                     <td><a className="mono" href={`/manufacturer/units/${u.id}`}>{u.serialNumber}</a><div className="small muted">{PURPOSE_LABEL[u.purpose] ?? u.purpose}</div></td>
                     <td><ConditionBadge condition={u.condition} /></td>

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, errorText } from "@/lib/admin-api";
 import { Alert, Empty, Pagination, Select, SkeletonRows } from "@/components/admin/ui";
+import { SortTh, useSort } from "@/components/admin/sort";
 import { fmtDay, INVOICE_STATUSES, INVOICE_TONE, JOB_STATUSES, label, STATUS_TONE } from "@/components/admin/CustomerPortalAdmin";
 
 interface Row {
@@ -14,13 +15,15 @@ interface Page { items: Row[]; total: number; pageCount: number; counts: Record<
 export default function JobsPage() {
   const [f, setF] = useState(() => ({ q: "", status: "", invoice: "", customer: typeof location !== "undefined" ? new URLSearchParams(location.search).get("customer") ?? "" : "" }));
   const [page, setPage] = useState(1);
+  const s = useSort(null, () => setPage(1));
   const [data, setData] = useState<Page | null>(null);
   const [error, setError] = useState("");
   const load = useCallback(() => {
     const qs = new URLSearchParams({ page: String(page) });
+    if (s.param) qs.set("sort", s.param);
     Object.entries(f).forEach(([k, v]) => { if (v) qs.set(k, v); });
     api<Page>(`/admin/repair-jobs?${qs}`).then((d) => { setData(d); setError(""); }).catch((e) => setError(errorText(e)));
-  }, [f, page]);
+  }, [f, page, s.param]);
   useEffect(() => { const h = setTimeout(load, 200); return () => clearTimeout(h); }, [load]);
   const setFilter = (p: Partial<typeof f>) => { setF({ ...f, ...p }); setPage(1); };
   const clearCustomer = () => { setFilter({ customer: "" }); history.replaceState(null, "", "/admin/jobs"); };
@@ -65,7 +68,7 @@ export default function JobsPage() {
         <>
           <div className="table-wrap">
             <table className="data">
-              <thead><tr><th>Order number</th><th>Customer</th><th>Pickup</th><th>Delivery</th><th>Devices</th><th>Status</th><th>Invoice</th><th><span className="visually-hidden">Actions</span></th></tr></thead>
+              <thead><tr><SortTh s={s} k="order">Order number</SortTh><SortTh s={s} k="customer">Customer</SortTh><SortTh s={s} k="pickup">Pickup</SortTh><SortTh s={s} k="delivery">Delivery</SortTh><SortTh s={s} k="devices">Devices</SortTh><SortTh s={s} k="status">Status</SortTh><SortTh s={s} k="invoice">Invoice</SortTh><th><span className="visually-hidden">Actions</span></th></tr></thead>
               <tbody>
                 {data.items.map((j) => (
                   <tr key={j.id}>

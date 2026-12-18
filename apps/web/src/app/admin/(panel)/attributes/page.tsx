@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { api, errorText } from "@/lib/admin-api";
 import { useCan } from "@/components/admin/AdminShell";
 import { Alert, Checkbox, Dialog, SelectField, SkeletonRows, TextField, useToast } from "@/components/admin/ui";
+import { SortTh, sortRows, useSort } from "@/components/admin/sort";
 
 interface A { id?: string; dataType: string; unit: string | null; group: string; isFilterable: boolean; labels: Record<string, string>; usage?: number } // the key is managed by the server
 const GROUPS = ["general", "dimensions", "power", "oxygen", "battery", "compliance"];
@@ -13,6 +14,7 @@ export default function AttributesPage() {
   const [items, setItems] = useState<A[] | null>(null);
   const [edit, setEdit] = useState<A | null>(null);
   const [error, setError] = useState("");
+  const s = useSort();
   const load = () => api<{ items: A[] }>("/admin/attributes").then((r) => setItems(r.items));
   useEffect(() => { load().catch((e) => setError(errorText(e))); }, []);
 
@@ -41,9 +43,9 @@ export default function AttributesPage() {
       {!items ? (error ? null : <SkeletonRows />) : (
         <div className="table-wrap">
           <table className="data">
-            <thead><tr><th>Label (EN / NL)</th><th>Type</th><th>Unit</th><th>Group</th><th>Used by</th><th /></tr></thead>
+            <thead><tr><SortTh s={s} k="label">Label (EN / NL)</SortTh><SortTh s={s} k="type">Type</SortTh><SortTh s={s} k="unit">Unit</SortTh><SortTh s={s} k="group">Group</SortTh><SortTh s={s} k="usage">Used by</SortTh><th /></tr></thead>
             <tbody>
-              {items.map((a) => (
+              {sortRows(items, s.sort, { label: (a) => a.labels.en, type: (a) => a.dataType, unit: (a) => a.unit, group: (a) => a.group, usage: (a) => a.usage }).map((a) => (
                 <tr key={a.id}>
                   <td><strong>{a.labels.en}</strong><div className="muted small">{a.labels.nl}</div></td>
                   <td className="small">{a.dataType.toLowerCase()}</td>
