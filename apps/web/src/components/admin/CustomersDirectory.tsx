@@ -54,8 +54,7 @@ export function CustomersDirectory() {
           <h1>Customers</h1>
         </div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <button type="button" className="btn btn-secondary" onClick={() => setAdding(true)}>New customer</button>
-          <a className="btn btn-primary" href="/admin/jobs/new">New repair job</a>
+          <button type="button" className="btn btn-primary" onClick={() => setAdding(true)}>New customer</button>
         </div>
       </div>
       {error ? <Alert tone="danger">{error}</Alert> : null}
