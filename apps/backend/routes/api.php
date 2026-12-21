@@ -237,6 +237,7 @@ Route::prefix('admin')->middleware('admin')->group(function () {
         Route::delete('/customer-users/{userId}', 'destroyUser');
         Route::get('/customer-jobs/{jobId}', 'showJob');
         Route::put('/customer-jobs/{jobId}', 'updateJob');
+        Route::post('/customer-jobs/{jobId}/invoices', 'createInvoices');
         Route::get('/customer-accounts', 'accounts');
         Route::post('/customer-accounts', 'storeAccount');
         Route::get('/customer-directory', 'customerDirectory');

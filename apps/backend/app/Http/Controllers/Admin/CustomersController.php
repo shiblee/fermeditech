@@ -556,6 +556,7 @@ class CustomersController extends Controller
             'items.*.brand' => ['required', 'string', 'min:1', 'max:120'], 'items.*.model' => ['sometimes', 'nullable', 'string', 'max:200'],
             'items.*.serialNumber' => ['sometimes', 'nullable', 'string', 'max:120'], 'items.*.runningHours' => ['sometimes', 'nullable', 'string', 'max:40'],
             'items.*.workPerformed' => ['sometimes', 'nullable', 'string', 'max:5000'], 'items.*.photoFileId' => ['sometimes', 'nullable', 'uuid'],
+            'items.*.cost' => ['sometimes', 'nullable'], 'loans.*.cost' => ['sometimes', 'nullable'],
             'loans' => ['sometimes', 'array', 'max:100'],
             'loans.*.brand' => ['required', 'string', 'min:1', 'max:120'], 'loans.*.model' => ['sometimes', 'nullable', 'string', 'max:200'],
             'loans.*.serialNumber' => ['sometimes', 'nullable', 'string', 'max:120'], 'loans.*.deliveredOn' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
@@ -572,10 +573,12 @@ class CustomersController extends Controller
             'brand' => trim($it['brand']), 'model' => self::nullable($it['model'] ?? null), 'serial_number' => self::nullable($it['serialNumber'] ?? null),
             'running_hours' => self::nullable($it['runningHours'] ?? null), 'work_performed' => self::nullable($it['workPerformed'] ?? null),
             'photo_file_id' => CustomerPortal::assertFile($it['photoFileId'] ?? null, $orgId, "items.{$n}.photoFileId", $ownerUserId), 'position' => $n,
+            'cost' => self::cost($it['cost'] ?? null, "items.{$n}.cost"),
         ], $b['items'] ?? [], array_keys($b['items'] ?? [])));
         $loans = array_values(array_map(fn ($l, $n) => [
             'brand' => trim($l['brand']), 'model' => self::nullable($l['model'] ?? null), 'serial_number' => self::nullable($l['serialNumber'] ?? null),
             'delivered_on' => $l['deliveredOn'] ?? null, 'returned_on' => $l['returnedOn'] ?? null, 'notes' => self::nullable($l['notes'] ?? null), 'position' => $n,
+            'cost' => self::cost($l['cost'] ?? null, "loans.{$n}.cost"),
         ], $b['loans'] ?? [], array_keys($b['loans'] ?? [])));
 
         return [
@@ -590,6 +593,23 @@ class CustomersController extends Controller
             ],
             'items' => $items, 'loans' => $loans, 'notify' => (bool) ($b['notify'] ?? false),
         ];
+    }
+
+    /** A cost in euros without VAT ("125", "125.50" or "125,50"; empty = none), or a field error. */
+    private static function cost(mixed $v, string $path): ?string
+    {
+        $s = str_replace(['€', ' ', "\u{00A0}"], '', trim((string) ($v ?? '')));
+        if ($s === '') {
+            return null;
+        }
+        if (str_contains($s, ',')) {
+            $s = str_replace(',', '.', str_replace('.', '', $s)); // 1.234,50 → 1234.50
+        }
+        if (! preg_match('/^\d{1,7}(\.\d{1,2})?$/', $s)) {
+            throw self::field($path, 'Enter the cost as an amount in euros, for example 125.50');
+        }
+
+        return number_format((float) $s, 2, '.', '');
     }
 
     private static function saveChildren(CustomerRepairJob $j, array $i): void
@@ -691,6 +711,19 @@ class CustomersController extends Controller
         Audit::log($request, 'customer.job_update', 'customer_repair_job', $j->id, ['orderNumber' => $j->order_number, 'status' => $j->status, 'devices' => count($i['items']), 'notified' => $notified]);
 
         return response()->json(['ok' => true, 'notified' => $notified]);
+    }
+
+    /** Makes the job's invoices from what is saved: repair (always) and loan equipment (when the job has loan devices). */
+    public function createInvoices(Request $request, string $jobId): JsonResponse
+    {
+        $j = self::job($jobId);
+        if (! $j->items->count()) {
+            throw ApiError::badRequest('Add at least one repaired device before creating the invoices');
+        }
+        \App\Services\JobInvoices::create($j, Actor::id($request));
+        Audit::log($request, 'customer.job_invoices', 'customer_repair_job', $j->id, ['orderNumber' => $j->order_number, 'loanInvoice' => (bool) $j->loan_invoice_file_id]);
+
+        return response()->json(CustomerPortal::jobDetail(self::job($jobId), self::FILES));
     }
 
     /* ───── personal accounts (approved access requests) ───── */

@@ -163,6 +163,7 @@ class CustomerAreaController extends Controller
         $org = $personal ? null : $m->organization;
         $visible = ($org && in_array($f->id, [$org->logo_file_id, $org->loan_terms_file_id], true))
             || CustomerPortal::jobsQuery($m)->where(fn ($q) => $q->where('work_order_file_id', $f->id)->orWhere('invoice_file_id', $f->id)
+                ->orWhere('repair_invoice_file_id', $f->id)->orWhere('loan_invoice_file_id', $f->id)
                 ->orWhereHas('items', fn ($i) => $i->where('photo_file_id', $f->id)))->exists();
         if (! $visible) {
             throw ApiError::notFound('File');

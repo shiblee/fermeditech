@@ -14,7 +14,7 @@ export interface Location { id: string; name: string; address: string; postcode:
 interface Job {
   id: string; orderNumber: string; status: string; invoiceStatus: string; pickupDate: string | null; deliveryDate: string | null;
   contactName: string; contactPhone: string; itemCount: number; notes: string; location: Location | null;
-  workOrder: FileRef | null; invoice: FileRef | null; loanTerms: FileRef | null;
+  workOrder: FileRef | null; invoice: FileRef | null; loanTerms: FileRef | null; repairInvoice?: FileRef | null; loanInvoice?: FileRef | null;
   items: { id: string; brand: string; model: string; serialNumber: string; runningHours: string; workPerformed: string; photo: FileRef | null }[];
   loans: { id: string; brand: string; model: string; serialNumber: string; deliveredOn: string | null; returnedOn: string | null; notes: string }[];
 }
@@ -80,13 +80,20 @@ function Detail({ id, t }: Portal & { id: string }) {
           {job.notes ? <><h3 style={{ fontSize: "1rem" }}>{t("notes")}</h3><p style={{ whiteSpace: "pre-line" }}>{job.notes}</p></> : null}
         </section>
         <aside style={{ display: "grid", gap: 16, alignContent: "start" }}>
-          <section className="card">
-            <h2 style={{ fontSize: "1.0625rem", marginTop: 0 }}>{t("workOrder")}</h2>
-            <FileButton file={job.workOrder} label={t("downloadWorkOrder")} empty={t("notAvailable")} />
-          </section>
-          <section className="card">
-            <h2 style={{ fontSize: "1.0625rem", marginTop: 0 }}>{t("invoice")}</h2>
-            <FileButton file={job.invoice} label={t("downloadInvoice")} empty={t("notAvailable")} />
+          {job.workOrder ? (
+            <section className="card">
+              <h2 style={{ fontSize: "1.0625rem", marginTop: 0 }}>{t("workOrder")}</h2>
+              <FileButton file={job.workOrder} label={t("downloadWorkOrder")} empty={t("notAvailable")} />
+            </section>
+          ) : null}
+          {/* The invoices made by Fermeditech: repair, and loan equipment when loan devices were supplied. */}
+          <section className="card" style={{ display: "grid", gap: 10 }}>
+            <h2 style={{ fontSize: "1.0625rem", margin: 0 }}>{t("invoices")}</h2>
+            {job.repairInvoice || job.loanInvoice || job.invoice ? <>
+              {job.repairInvoice ? <FileButton file={job.repairInvoice} label={t("repairInvoice")} empty="" /> : null}
+              {job.loanInvoice ? <FileButton file={job.loanInvoice} label={t("loanInvoice")} empty="" /> : null}
+              {job.invoice ? <FileButton file={job.invoice} label={t("downloadInvoice")} empty="" /> : null}
+            </> : <p className="muted" style={{ margin: 0 }}>{t("notAvailable")}</p>}
           </section>
         </aside>
       </div>

@@ -11,7 +11,7 @@ class CustomerRepairJob extends Model
 
     protected function casts(): array
     {
-        return ['pickup_date' => 'date', 'delivery_date' => 'date', 'created_at' => 'datetime', 'updated_at' => 'datetime'];
+        return ['pickup_date' => 'date', 'delivery_date' => 'date', 'invoices_created_at' => 'datetime', 'created_at' => 'datetime', 'updated_at' => 'datetime'];
     }
 
     public function organization(): Relations\BelongsTo

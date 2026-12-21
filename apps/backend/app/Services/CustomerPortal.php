@@ -173,7 +173,7 @@ final class CustomerPortal
             'pickupDate' => self::date($j->pickup_date), 'deliveryDate' => self::date($j->delivery_date),
             'contactName' => $j->contact_name ?? '', 'contactPhone' => $j->contact_phone ?? '',
             'itemCount' => $j->items->count(), 'brands' => $j->items->pluck('brand')->unique()->values()->all(),
-            'hasWorkOrder' => (bool) $j->work_order_file_id, 'hasInvoice' => (bool) $j->invoice_file_id,
+            'hasWorkOrder' => (bool) $j->work_order_file_id, 'hasInvoice' => (bool) ($j->invoice_file_id || $j->repair_invoice_file_id),
         ];
     }
 
@@ -181,21 +181,24 @@ final class CustomerPortal
     public static function jobDetail(CustomerRepairJob $j, string $fileBase): array
     {
         $org = $j->organization;
-        $files = self::files(array_merge([$j->work_order_file_id, $j->invoice_file_id, $org?->loan_terms_file_id], $j->items->pluck('photo_file_id')->all()));
+        $files = self::files(array_merge([$j->work_order_file_id, $j->invoice_file_id, $j->repair_invoice_file_id, $j->loan_invoice_file_id, $org?->loan_terms_file_id], $j->items->pluck('photo_file_id')->all()));
 
         return array_merge(self::jobSummary($j), [
             'location' => $j->location ? self::location($j->location) : null,
             'notes' => $j->notes ?? '',
             'workOrder' => self::fileRef($j->work_order_file_id, $files, $fileBase),
             'invoice' => self::fileRef($j->invoice_file_id, $files, $fileBase),
+            'repairInvoice' => self::fileRef($j->repair_invoice_file_id, $files, $fileBase),
+            'loanInvoice' => self::fileRef($j->loan_invoice_file_id, $files, $fileBase),
+            'invoicesCreatedAt' => $j->invoices_created_at ? $j->invoices_created_at->toIso8601String() : null,
             'loanTerms' => self::fileRef($org?->loan_terms_file_id, $files, $fileBase),
             'items' => $j->items->map(fn (CustomerRepairItem $i) => [
                 'id' => $i->id, 'brand' => $i->brand, 'model' => $i->model ?? '', 'serialNumber' => $i->serial_number ?? '', 'runningHours' => $i->running_hours ?? '',
-                'workPerformed' => $i->work_performed ?? '', 'photo' => self::fileRef($i->photo_file_id, $files, $fileBase),
+                'workPerformed' => $i->work_performed ?? '', 'photo' => self::fileRef($i->photo_file_id, $files, $fileBase), 'cost' => $i->cost !== null ? (string) $i->cost : '',
             ])->values()->all(),
             'loans' => $j->loans->map(fn (CustomerRepairLoan $l) => [
                 'id' => $l->id, 'brand' => $l->brand, 'model' => $l->model ?? '', 'serialNumber' => $l->serial_number ?? '',
-                'deliveredOn' => self::date($l->delivered_on), 'returnedOn' => self::date($l->returned_on), 'notes' => $l->notes ?? '',
+                'deliveredOn' => self::date($l->delivered_on), 'returnedOn' => self::date($l->returned_on), 'notes' => $l->notes ?? '', 'cost' => $l->cost !== null ? (string) $l->cost : '',
             ])->values()->all(),
         ]);
     }

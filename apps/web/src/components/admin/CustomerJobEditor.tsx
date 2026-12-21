@@ -9,11 +9,12 @@ import { Alert, Checkbox, SelectField, SkeletonRows, TextField, useToast } from 
 import { fieldErrorsOf, INVOICE_STATUSES, JOB_STATUSES, type FileRef } from "./CustomerPortalAdmin";
 
 interface Loc { id: string; name: string; contactName: string; phone: string }
-interface Item { brand: string; model: string; serialNumber: string; runningHours: string; workPerformed: string; photo: FileRef | null }
-interface Loan { brand: string; model: string; serialNumber: string; deliveredOn: string; returnedOn: string; notes: string }
+interface Item { brand: string; model: string; serialNumber: string; runningHours: string; workPerformed: string; cost: string; photo: FileRef | null }
+interface Loan { brand: string; model: string; serialNumber: string; deliveredOn: string; returnedOn: string; notes: string; cost: string }
 interface Form {
   locationId: string; orderNumber: string; status: string; pickupDate: string; deliveryDate: string; contactName: string; contactPhone: string;
   invoiceStatus: string; workOrder: FileRef | null; invoice: FileRef | null; notes: string; items: Item[]; loans: Loan[]; notify: boolean;
+  repairInvoice: FileRef | null; loanInvoice: FileRef | null; invoicesCreatedAt: string | null;
 }
 
 const BRANDS = ["Caire", "Cilinder", "DeVilbiss", "Inogen", "Invacare", "Kröber", "Philips", "SeQual", "Visionaire", "Weinmann"];
@@ -37,8 +38,19 @@ function BrandField({ value, onChange, error }: { value: string; onChange: (v: s
     </div>
   );
 }
-const EMPTY_ITEM: Item = { brand: "", model: "", serialNumber: "", runningHours: "", workPerformed: "", photo: null };
-const EMPTY_LOAN: Loan = { brand: "", model: "", serialNumber: "", deliveredOn: "", returnedOn: "", notes: "" };
+const EMPTY_ITEM: Item = { brand: "", model: "", serialNumber: "", runningHours: "", workPerformed: "", cost: "", photo: null };
+const EMPTY_LOAN: Loan = { brand: "", model: "", serialNumber: "", deliveredOn: "", returnedOn: "", notes: "", cost: "" };
+
+/** "1.234,50", "1234.50" or "" → a number (0 when empty or not an amount). */
+const amount = (v: string) => {
+  let s = v.replace(/[€\s]/g, "");
+  if (s.includes(",")) s = s.replace(/\./g, "").replace(",", ".");
+  const n = Number(s);
+  return Number.isFinite(n) ? n : 0;
+};
+const euro = (n: number) => `€ ${n.toLocaleString("nl-NL", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+/** 1234.5 (from the server) → "1234,50" for the cost box. */
+const costText = (v: string) => (v ? v.replace(".", ",") : "");
 
 export function CustomerJobEditor({ customerId = "", accountId, jobId, onChangeCustomer }: { customerId?: string; accountId?: string; jobId?: string; onChangeCustomer?: () => void }) {
   const toast = useToast();
@@ -62,16 +74,16 @@ export function CustomerJobEditor({ customerId = "", accountId, jobId, onChangeC
       }
       if (!jobId) {
         setF({ locationId: "", orderNumber: "", status: "PLANNED", pickupDate: "", deliveryDate: "", contactName: "", contactPhone: "", invoiceStatus: "NONE",
-          workOrder: null, invoice: null, notes: "", items: [{ ...EMPTY_ITEM }], loans: [], notify: false });
+          workOrder: null, invoice: null, notes: "", items: [{ ...EMPTY_ITEM }], loans: [], notify: false, repairInvoice: null, loanInvoice: null, invoicesCreatedAt: null });
         return;
       }
       const j = await api<any>(`/admin/customer-jobs/${jobId}`);
       setF({
         locationId: j.location?.id ?? "", orderNumber: j.orderNumber ?? "", status: j.status, pickupDate: j.pickupDate ?? "", deliveryDate: j.deliveryDate ?? "",
         contactName: j.contactName, contactPhone: j.contactPhone, invoiceStatus: j.invoiceStatus, workOrder: j.workOrder, invoice: j.invoice, notes: j.notes,
-        items: j.items.map((i: any) => ({ brand: i.brand, model: i.model, serialNumber: i.serialNumber, runningHours: i.runningHours, workPerformed: i.workPerformed, photo: i.photo })),
-        loans: j.loans.map((l: any) => ({ brand: l.brand, model: l.model, serialNumber: l.serialNumber, deliveredOn: l.deliveredOn ?? "", returnedOn: l.returnedOn ?? "", notes: l.notes })),
-        notify: false,
+        items: j.items.map((i: any) => ({ brand: i.brand, model: i.model, serialNumber: i.serialNumber, runningHours: i.runningHours, workPerformed: i.workPerformed, cost: costText(i.cost ?? ""), photo: i.photo })),
+        loans: j.loans.map((l: any) => ({ brand: l.brand, model: l.model, serialNumber: l.serialNumber, deliveredOn: l.deliveredOn ?? "", returnedOn: l.returnedOn ?? "", notes: l.notes, cost: costText(l.cost ?? "") })),
+        notify: false, repairInvoice: j.repairInvoice ?? null, loanInvoice: j.loanInvoice ?? null, invoicesCreatedAt: j.invoicesCreatedAt ?? null,
       });
     })().catch((e) => setError(errorText(e)));
   }, [customerId, accountId, personal, jobId]);
@@ -87,7 +99,8 @@ export function CustomerJobEditor({ customerId = "", accountId, jobId, onChangeC
     set({ locationId, contactName: f.contactName || l?.contactName || "", contactPhone: f.contactPhone || l?.phone || "" });
   };
 
-  const save = async () => {
+  /** Saves the job; with invoices, then makes the repair (and loan) invoice from what was saved and stays on the page. */
+  const save = async (invoices = false) => {
     setBusy(true); setErrs({});
     const body = {
       locationId: f.locationId, status: f.status, pickupDate: f.pickupDate || null, deliveryDate: f.deliveryDate || null,
@@ -99,6 +112,13 @@ export function CustomerJobEditor({ customerId = "", accountId, jobId, onChangeC
     try {
       const r = jobId ? await api<{ notified: number }>(`/admin/customer-jobs/${jobId}`, { method: "PUT", body })
         : await api<{ notified: number }>(personal ? `/admin/customer-accounts/${accountId}/jobs` : `/admin/customers/${customerId}/jobs`, { body });
+      if (invoices && jobId) {
+        const j = await api<any>(`/admin/customer-jobs/${jobId}/invoices`, { method: "POST" });
+        setF((cur) => cur && { ...cur, notify: false, invoiceStatus: j.invoiceStatus, repairInvoice: j.repairInvoice, loanInvoice: j.loanInvoice, invoicesCreatedAt: j.invoicesCreatedAt });
+        toast(j.loanInvoice ? "Saved; repair and loan equipment invoices created" : "Saved; repair invoice created");
+        setBusy(false);
+        return;
+      }
       toast(r.notified ? (personal ? `Repair job saved; ${customer?.name ?? "the customer"} has been e-mailed` : `Repair job saved; ${r.notified} account(s) e-mailed`) : "Repair job saved");
       location.href = back;
     } catch (e) {
@@ -145,7 +165,7 @@ export function CustomerJobEditor({ customerId = "", accountId, jobId, onChangeC
 
       <section className="card job-compact" style={{ marginTop: 12 }}>
         <div className="page-header" style={{ marginBottom: 8 }}>
-          <h2 style={{ margin: 0 }}>Repaired devices ({f.items.length})</h2>
+          <h2 style={{ margin: 0 }}>Repaired devices ({f.items.length}) <span className="small muted" style={{ fontWeight: 500 }}>· {euro(f.items.reduce((t, x) => t + amount(x.cost), 0))} excl. VAT</span></h2>
           <button className="btn btn-secondary btn-sm" onClick={() => set({ items: [...f.items, { ...EMPTY_ITEM }] })}>Add device</button>
         </div>
         {!f.items.length ? <p className="muted">No devices yet.</p> : f.items.map((it, i) => (
@@ -158,11 +178,12 @@ export function CustomerJobEditor({ customerId = "", accountId, jobId, onChangeC
                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => set({ items: f.items.filter((_, n) => n !== i) })}>Remove</button>
               </div>
             </header>
-            <div className="grid grid-4" style={{ alignItems: "start" }}>
+            <div className="grid" style={{ gridTemplateColumns: "repeat(5, minmax(0, 1fr))", alignItems: "start" }}>
               <BrandField value={it.brand} onChange={(brand) => setItem(i, { brand })} error={errs[`items.${i}.brand`]} />
               <TextField label="Model" value={it.model} onChange={(model) => setItem(i, { model })} />
               <TextField label="Serial number" value={it.serialNumber} onChange={(serialNumber) => setItem(i, { serialNumber })} />
               <TextField label="Running hours" value={it.runningHours} onChange={(runningHours) => setItem(i, { runningHours })} />
+              <TextField label="Cost (€, excl. VAT)" placeholder="0,00" value={it.cost} onChange={(cost) => setItem(i, { cost })} error={errs[`items.${i}.cost`]} />
             </div>
             <TextField label="Work performed" multiline rows={1} value={it.workPerformed} onChange={(workPerformed) => setItem(i, { workPerformed })} />
           </div>
@@ -171,7 +192,7 @@ export function CustomerJobEditor({ customerId = "", accountId, jobId, onChangeC
 
       <section className="card job-compact" style={{ marginTop: 12 }}>
         <div className="page-header" style={{ marginBottom: f.loans.length ? 8 : 0 }}>
-          <h2 style={{ margin: 0 }}>Loan equipment ({f.loans.length})</h2>
+          <h2 style={{ margin: 0 }}>Loan equipment ({f.loans.length}){f.loans.length ? <span className="small muted" style={{ fontWeight: 500 }}> · {euro(f.loans.reduce((t, x) => t + amount(x.cost), 0))} excl. VAT</span> : null}</h2>
           <button className="btn btn-secondary btn-sm" onClick={() => set({ loans: [...f.loans, { ...EMPTY_LOAN }] })}>Add loan device</button>
         </div>
         {!f.loans.length ? null : f.loans.map((l, i) => (
@@ -187,6 +208,7 @@ export function CustomerJobEditor({ customerId = "", accountId, jobId, onChangeC
               <TextField label="Delivered on" type="date" value={l.deliveredOn} onChange={(deliveredOn) => setLoan(i, { deliveredOn })} />
               <TextField label="Returned on" type="date" value={l.returnedOn} onChange={(returnedOn) => setLoan(i, { returnedOn })} />
               <TextField label="Notes" value={l.notes} onChange={(notes) => setLoan(i, { notes })} />
+              <TextField label="Cost (€, excl. VAT)" placeholder="0,00" value={l.cost} onChange={(cost) => setLoan(i, { cost })} error={errs[`loans.${i}.cost`]} />
             </div>
           </div>
         ))}
@@ -198,11 +220,25 @@ export function CustomerJobEditor({ customerId = "", accountId, jobId, onChangeC
           <SelectField label="Invoice" keepOrder value={f.invoiceStatus} onChange={(invoiceStatus) => set({ invoiceStatus })} options={INVOICE_STATUSES} />
           <TextField label="Remarks (shown to the customer)" multiline rows={1} value={f.notes} onChange={(notes) => set({ notes })} />
         </div>
+        {f.repairInvoice ? (
+          <p className="small" style={{ margin: "0 0 8px" }}>
+            <strong>Invoices (PDF):</strong>{" "}
+            <a href={f.repairInvoice.url} target="_blank" rel="noopener">Repair</a>
+            {f.loanInvoice ? <> · <a href={f.loanInvoice.url} target="_blank" rel="noopener">Loan equipment</a></> : null}
+            {f.invoicesCreatedAt ? <span className="muted"> · created {new Date(f.invoicesCreatedAt).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}; shown to the customer in the portal</span> : null}
+          </p>
+        ) : null}
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16, flexWrap: "wrap", marginTop: 4 }}>
           <Checkbox label="E-mail the customer when saving" checked={f.notify} onChange={(notify) => set({ notify })} />
           <div className="btn-row">
             <a className="btn btn-secondary" href={back}>Cancel</a>
-            <button className="btn btn-primary" disabled={busy || (!personal && !f.locationId)} onClick={save}>{busy ? "Saving…" : "Save"}</button>
+            {jobId ? (
+              <button className="btn btn-secondary" disabled={busy || (!personal && !f.locationId) || !f.items.length} onClick={() => save(true)}
+                title="Saves the job, then makes the repair invoice (and the loan equipment invoice when there are loan devices) as PDF">
+                {f.repairInvoice ? "Save and update invoices" : "Save and create invoices"}
+              </button>
+            ) : null}
+            <button className="btn btn-primary" disabled={busy || (!personal && !f.locationId)} onClick={() => save()}>{busy ? "Saving…" : "Save"}</button>
           </div>
         </div>
       </section>

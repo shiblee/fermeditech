@@ -306,6 +306,61 @@ class CustomerPortalTest extends TestCase
         $this->api('DELETE', "/api/admin/companies/{$axion}")->assertStatus(404);
     }
 
+    /** The uncompressed text of a generated PDF (its content streams). */
+    private function pdfText(string $pdf): string
+    {
+        preg_match_all('/stream\n(.*?)\nendstream/s', $pdf, $m);
+
+        return iconv('Windows-1252', 'UTF-8', implode("\n", array_map(fn ($s) => @gzuncompress($s) ?: $s, $m[1])));
+    }
+
+    public function test_job_costs_and_the_repair_and_loan_invoices(): void
+    {
+        $anne = $this->makeUser(['email' => 'anne@personal.test', 'type' => 'CUSTOMER', 'name' => 'Anne de Vries']);
+        $bob = $this->makeUser(['email' => 'bob@personal.test', 'type' => 'CUSTOMER', 'name' => 'Bob']);
+        CustomerProfile::saveFor($anne->id, ['address' => 'Dorpsstraat 1', 'postalCode' => '1234 AB', 'city' => 'Utrecht']);
+        $this->signIn($this->makeUser())->assertOk();
+        $job = ['pickupDate' => '2026-12-01', 'items' => [['brand' => 'Inogen', 'model' => 'One G5', 'serialNumber' => 'S1', 'cost' => '1.234,50', 'workPerformed' => 'New sieve beds'],
+            ['brand' => 'Philips', 'serialNumber' => 'S2', 'cost' => '100']]];
+        // A cost must be an amount.
+        $this->api('POST', "/api/admin/customer-accounts/{$anne->id}/jobs", ['items' => [['brand' => 'Inogen', 'cost' => 'abc']]])->assertStatus(400)->assertJsonPath('error.details.0.path', 'items.0.cost');
+        $id = $this->api('POST', "/api/admin/customer-accounts/{$anne->id}/jobs", $job)->assertCreated()->json('id');
+        $this->api('GET', "/api/admin/customer-jobs/{$id}")->assertJsonPath('items.0.cost', '1234.50')->assertJsonPath('items.1.cost', '100.00')
+            ->assertJsonPath('repairInvoice', null)->assertJsonPath('loanInvoice', null);
+
+        // Without loan devices only the repair invoice is made; the invoice status becomes Open.
+        $r = $this->api('POST', "/api/admin/customer-jobs/{$id}/invoices")->assertOk()->assertJsonPath('loanInvoice', null)->assertJsonPath('invoiceStatus', 'OPEN');
+        $repairId = $r->json('repairInvoice.id');
+        $this->assertNotNull($repairId);
+        $pdf = $this->get("/api/admin/customer-files/{$repairId}", ['Origin' => config('fermeditech.web_origin')])->assertOk()->assertHeader('Content-Type', 'application/pdf')->getContent();
+        $this->assertStringStartsWith('%PDF-1.4', $pdf);
+        $text = $this->pdfText($pdf);
+        foreach (['INVOICE', 'Repair', 'Anne de Vries', 'Dorpsstraat 1', '1234 AB Utrecht', 'Inogen One G5', 'New sieve beds', '€ 1.234,50', '€ 100,00',
+            '€ 1.334,50', '€ 280,25', '€ 1.614,75'] as $needle) {
+            $this->assertStringContainsString($needle, $text, "invoice text: {$needle}");
+        }
+
+        // With a loan device: a second invoice for the loan equipment; the earlier repair invoice file is replaced.
+        $this->api('PUT', "/api/admin/customer-jobs/{$id}", $job + ['invoiceStatus' => 'OPEN', 'loans' => [['brand' => 'Philips', 'model' => 'SimplyGo', 'deliveredOn' => '2026-12-02', 'cost' => '45,00']]])->assertOk();
+        $r = $this->api('POST', "/api/admin/customer-jobs/{$id}/invoices")->assertOk();
+        $this->assertNotSame($repairId, $r->json('repairInvoice.id'));
+        $this->assertNull(\App\Models\CustomerFile::find($repairId));
+        $loanText = $this->pdfText($this->get($r->json('loanInvoice.url'), ['Origin' => config('fermeditech.web_origin')])->assertOk()->getContent());
+        foreach (['Loan equipment', 'Philips SimplyGo', 'Delivered on 02-12-2026', '€ 45,00', '€ 9,45', '€ 54,45'] as $needle) {
+            $this->assertStringContainsString($needle, $loanText, "loan invoice text: {$needle}");
+        }
+
+        // The customer sees and downloads both invoices; another customer cannot.
+        $this->signOut();
+        $this->signIn($anne, 'Correct-Horse-9!', 'customer')->assertOk();
+        $mine = $this->api('GET', "/api/customer/jobs/{$id}")->assertOk();
+        $this->assertNotNull($mine->json('repairInvoice.url'));
+        $this->api('GET', $mine->json('loanInvoice.url'))->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $this->signOut();
+        $this->signIn($bob, 'Correct-Horse-9!', 'customer')->assertOk();
+        $this->api('GET', $mine->json('repairInvoice.url'))->assertNotFound();
+    }
+
     public function test_personal_accounts_see_only_their_own_repairs(): void
     {
         $c = $this->customer();
