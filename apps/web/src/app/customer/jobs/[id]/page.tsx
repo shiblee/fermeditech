@@ -19,7 +19,8 @@ interface Job {
   loans: { id: string; brand: string; model: string; serialNumber: string; deliveredOn: string | null; returnedOn: string | null; notes: string; cost?: string }[];
 }
 
-const VAT = 0.21;
+/** VAT as on the invoices: repairs 9%, loan equipment 21% (whole cents, half up). */
+const vatOf = (amount: number, rate: number) => Math.round(Math.round(amount * 100) * rate / 100) / 100;
 const num = (v?: string) => (v ? Number(v) || 0 : 0);
 const euro = (n: number) => `€ ${n.toLocaleString("nl-NL", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
@@ -51,7 +52,9 @@ function Detail({ id, t }: Portal & { id: string }) {
   const loanTotal = job.loans.reduce((t, x) => t + num(x.cost), 0);
   const hasCosts = job.items.some((x) => x.cost) || job.loans.some((x) => x.cost);
   const subtotal = repairTotal + loanTotal;
-  const vat = Math.round(subtotal * VAT * 100) / 100;
+  const repairVat = vatOf(repairTotal, 9);
+  const loanVat = vatOf(loanTotal, 21);
+  const vat = repairVat + loanVat;
   const row = (label: string, value: string, strong = false) => (
     <div style={{ display: "flex", justifyContent: "space-between", gap: 12, fontWeight: strong ? 700 : 400, fontSize: strong ? "1.0625rem" : undefined }}><span>{label}</span><span style={{ whiteSpace: "nowrap" }}>{value}</span></div>
   );
@@ -106,7 +109,8 @@ function Detail({ id, t }: Portal & { id: string }) {
                 {job.loans.length ? row(`${t("tabLoans")} (${job.loans.length})`, euro(loanTotal)) : null}
                 <div style={{ borderTop: "1px solid var(--color-border)", margin: "4px 0" }} />
                 {row(t("subtotal"), euro(subtotal))}
-                {row(t("vat"), euro(vat))}
+                {row(`${t("vat")} 9% · ${t("tabRepairs").toLowerCase()}`, euro(repairVat))}
+                {job.loans.length ? row(`${t("vat")} 21% · ${t("tabLoans").toLowerCase()}`, euro(loanVat)) : null}
                 {row(t("total"), euro(subtotal + vat), true)}
               </div>
             ) : <p className="muted" style={{ margin: 0 }}>{t("noCosts")}</p>}

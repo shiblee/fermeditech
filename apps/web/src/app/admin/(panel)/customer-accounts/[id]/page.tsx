@@ -47,10 +47,6 @@ export default function PersonalAccountPage({ params }: { params: Promise<{ id: 
           <h1>{a.name}</h1>
           <p className="muted" style={{ margin: 0 }}>Customer since {fmtDate(a.createdAt)}</p>
         </div>
-        <div className="btn-row">
-          <a className="btn btn-secondary" href={`/admin/jobs?customer=person:${id}`}>View repair jobs ({a.repairs.length})</a>
-          <a className="btn btn-primary" href={`/admin/jobs/new?customer=person:${id}`}>New repair job</a>
-        </div>
       </div>
 
       <section className="card" style={{ maxWidth: 720 }}>

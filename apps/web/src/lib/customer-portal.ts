@@ -79,7 +79,7 @@ const T = {
   costsTitle: ["Kosten en facturen", "Costs and invoices"],
   cost: ["Kosten (excl. btw)", "Cost (excl. VAT)"],
   subtotal: ["Subtotaal (excl. btw)", "Subtotal (excl. VAT)"],
-  vat: ["Btw 21%", "VAT 21%"],
+  vat: ["Btw", "VAT"],
   total: ["Totaal (incl. btw)", "Total (incl. VAT)"],
   noCosts: ["Nog geen kosten bekend.", "No costs yet."],
   repairInvoice: ["Factuur reparatie (PDF)", "Repair invoice (PDF)"],

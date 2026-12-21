@@ -11,11 +11,12 @@ use Illuminate\Support\Facades\DB;
 /**
  * The two invoices of a repair job, as PDF files the customer can download in the portal: one for the repaired
  * devices (always) and one for the loan equipment (only when the job has loan devices). Costs are entered
- * without VAT; the invoice adds 21% VAT. Making them again replaces the earlier files (same invoice date).
+ * without VAT; the repair invoice adds 9% VAT, the loan equipment invoice 21%. Making them again replaces the earlier files (same invoice date).
  */
 final class JobInvoices
 {
-    public const VAT_RATE = 0.21;
+    /** VAT in percent per invoice kind: repairs of medical aids 9%, loan equipment 21%. */
+    public const VAT_RATES = ['repair' => 9, 'loan' => 21];
 
     private const NAVY = '#0A2A3F';
 
@@ -107,7 +108,8 @@ final class JobInvoices
                 'amount' => (float) ($l->cost ?? 0),
             ])->all();
         $subtotal = round(array_sum(array_column($rows, 'amount')), 2);
-        $vat = round($subtotal * self::VAT_RATE, 2);
+        $rate = self::VAT_RATES[$kind];
+        $vat = intdiv((int) round($subtotal * 100) * $rate + 50, 100) / 100; // whole cents, half up
 
         $doc = new PdfDocument("Invoice {$num}");
         $page = 0;
@@ -188,7 +190,7 @@ final class JobInvoices
             $y = 130;
         }
         $y += 20;
-        foreach ([['Subtotal (excl. VAT)', self::money($subtotal), false], ['VAT 21%', self::money($vat), false]] as [$k, $v, $b]) {
+        foreach ([['Subtotal (excl. VAT)', self::money($subtotal), false], ["VAT {$rate}%", self::money($vat), false]] as [$k, $v, $b]) {
             $doc->text(380, $y, $k, 10, $b, '#1F2933');
             $doc->text(self::RIGHT - 8, $y, $v, 10, $b, '#1F2933', 'right');
             $y += 17;

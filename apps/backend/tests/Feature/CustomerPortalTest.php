@@ -336,7 +336,7 @@ class CustomerPortalTest extends TestCase
         $this->assertStringStartsWith('%PDF-1.4', $pdf);
         $text = $this->pdfText($pdf);
         foreach (['INVOICE', 'Repair', 'Anne de Vries', 'Dorpsstraat 1', '1234 AB Utrecht', 'Inogen One G5', 'New sieve beds', '€ 1.234,50', '€ 100,00',
-            '€ 1.334,50', '€ 280,25', '€ 1.614,75'] as $needle) {
+            '€ 1.334,50', 'VAT 9%', '€ 120,11', '€ 1.454,61'] as $needle) {
             $this->assertStringContainsString($needle, $text, "invoice text: {$needle}");
         }
 
@@ -355,7 +355,7 @@ class CustomerPortalTest extends TestCase
         $this->assertNotSame($repairId, $r->json('repairInvoice.id'));
         $this->assertNull(\App\Models\CustomerFile::find($repairId));
         $loanText = $this->pdfText($this->get($r->json('loanInvoice.url'), ['Origin' => config('fermeditech.web_origin')])->assertOk()->getContent());
-        foreach (['Loan equipment', 'Philips SimplyGo', 'Delivered on 02-12-2026', '€ 45,00', '€ 9,45', '€ 54,45'] as $needle) {
+        foreach (['Loan equipment', 'Philips SimplyGo', 'Delivered on 02-12-2026', '€ 45,00', 'VAT 21%', '€ 9,45', '€ 54,45'] as $needle) {
             $this->assertStringContainsString($needle, $loanText, "loan invoice text: {$needle}");
         }
 
