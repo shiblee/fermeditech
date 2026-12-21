@@ -37,6 +37,11 @@ function Account({ me, t }: Portal) {
             {me.organization ? <div><dt>{t("organization")}</dt><dd>{me.organization.name}</dd></div> : null}
             {me.location ? <div><dt>{t("branch")}</dt><dd>{me.location.name}</dd></div> : null}
             <div><dt>{t("signInEmail")}</dt><dd>{me.user.email}</dd></div>
+            {me.user.phone ? <div><dt>{t("phone")}</dt><dd>{me.user.phone}</dd></div> : null}
+            {me.profile?.address ? <div><dt>{t("address")}</dt><dd>{me.profile.address}</dd></div> : null}
+            {me.profile && (me.profile.postalCode || me.profile.city) ? <div><dt>{t("postalCity")}</dt><dd>{[me.profile.postalCode, me.profile.city].filter(Boolean).join(" ")}</dd></div> : null}
+            {me.profile?.contactPerson ? <div><dt>{t("contactPerson")}</dt><dd>{me.profile.contactPerson}</dd></div> : null}
+            {me.profile?.facilityManager ? <div><dt>{t("facilityManager")}</dt><dd>{me.profile.facilityManager}</dd></div> : null}
           </dl>
           <p className="small muted">{t("changeDetails")}</p>
         </section>

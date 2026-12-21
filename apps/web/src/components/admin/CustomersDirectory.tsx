@@ -9,7 +9,7 @@ import { SortTh, useSort } from "@/components/admin/sort";
 import { RequestDetails, type AccessRequest } from "./CustomerAccessRequests";
 
 interface Row {
-  kind: "request" | "person" | "organization"; id: string; name: string; email: string; phone: string;
+  kind: "request" | "person" | "organization"; id: string; name: string; email: string; phone: string; city?: string;
   status: "PENDING" | "ACTIVE" | "BLOCKED" | "REJECTED"; jobs: number; since: string | null; request: AccessRequest | null;
 }
 interface Page { items: Row[]; total: number; pageCount: number; counts: Record<string, number> }
@@ -64,7 +64,7 @@ export function CustomersDirectory() {
         </Alert>
       ) : null}
       <div className="inquiry-toolbar toolbar-search-first">
-        <input type="search" aria-label="Search customers" placeholder="Name, e-mail or phone…" value={f.q} onChange={(e) => setFilter({ q: e.target.value })} />
+        <input type="search" aria-label="Search customers" placeholder="Name, e-mail, phone or city…" value={f.q} onChange={(e) => setFilter({ q: e.target.value })} />
         <Select keepOrder aria-label="Filter by status" value={f.status} onChange={(e) => setFilter({ status: e.target.value })}>
           <option value="">All customers{data ? ` (${all})` : ""}</option>
           {Object.entries(STATUS).map(([k, s]) => <option key={k} value={k}>{s.label}{data ? ` (${data.counts[k] ?? 0})` : ""}</option>)}
@@ -76,7 +76,7 @@ export function CustomersDirectory() {
         <>
           <div className="table-wrap">
             <table className="data">
-              <thead><tr><SortTh s={s} k="name">Name</SortTh><SortTh s={s} k="email">E-mail</SortTh><SortTh s={s} k="phone">Phone</SortTh><SortTh s={s} k="status">Status</SortTh><SortTh s={s} k="since">Since</SortTh><th><span className="visually-hidden">Actions</span></th></tr></thead>
+              <thead><tr><SortTh s={s} k="name">Name</SortTh><SortTh s={s} k="email">E-mail</SortTh><SortTh s={s} k="phone">Phone</SortTh><SortTh s={s} k="city">City</SortTh><SortTh s={s} k="status">Status</SortTh><SortTh s={s} k="since">Since</SortTh><th><span className="visually-hidden">Actions</span></th></tr></thead>
               <tbody>
                 {data.items.map((r) => {
                   const link = href(r);
@@ -88,6 +88,7 @@ export function CustomersDirectory() {
                       </td>
                       <td className="small" style={{ whiteSpace: "nowrap" }}>{r.email || <span className="muted">—</span>}</td>
                       <td className="small" style={{ whiteSpace: "nowrap" }}>{r.phone || <span className="muted">—</span>}</td>
+                      <td className="small">{r.city || <span className="muted">—</span>}</td>
                       <td><span className={`badge badge-${STATUS[r.status]?.tone ?? "neutral"}`}>{STATUS[r.status]?.label ?? r.status}</span></td>
                       <td className="small muted" style={{ whiteSpace: "nowrap" }}>{fmtDate(r.since)}</td>
                       <td style={{ whiteSpace: "nowrap" }}>
@@ -115,7 +116,7 @@ export function CustomersDirectory() {
 /** The admin adds a customer directly (a personal account, like an approved request), then opens their page. */
 function NewCustomer({ onClose }: { onClose: () => void }) {
   const toast = useToast();
-  const [v, setV] = useState({ name: "", email: "", phone: "", sendInvite: true });
+  const [v, setV] = useState({ name: "", email: "", phone: "", address: "", postalCode: "", city: "", contactPerson: "", facilityManager: "", sendInvite: true });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const set = (p: Partial<typeof v>) => { setV({ ...v, ...p }); setErrors({}); };
@@ -126,7 +127,7 @@ function NewCustomer({ onClose }: { onClose: () => void }) {
     if (Object.keys(e).length) { setErrors(e); return; }
     setBusy(true);
     try {
-      const r = await api<{ id: string }>("/admin/customer-accounts", { method: "POST", body: { name: v.name.trim(), email: v.email.trim(), phone: v.phone.trim(), sendInvite: v.sendInvite } });
+      const r = await api<{ id: string }>("/admin/customer-accounts", { method: "POST", body: v });
       window.location.href = `/admin/customer-accounts/${r.id}`;
     } catch (err) {
       const details = err instanceof ApiError && Array.isArray(err.details) ? (err.details as { path: string; message: string }[]) : [];
@@ -144,6 +145,13 @@ function NewCustomer({ onClose }: { onClose: () => void }) {
         <TextField label="Name" required max={200} value={v.name} onChange={(name) => set({ name })} error={errors.name} />
         <TextField label="E-mail" type="email" required max={200} value={v.email} onChange={(email) => set({ email })} error={errors.email} hint="The customer signs in to the customer portal with this address." />
         <TextField label="Phone" type="tel" max={60} value={v.phone} onChange={(phone) => set({ phone })} error={errors.phone} />
+        <TextField label="Address" max={200} value={v.address} onChange={(address) => set({ address })} error={errors.address} />
+        <div className="grid grid-2">
+          <TextField label="Postal code" max={20} value={v.postalCode} onChange={(postalCode) => set({ postalCode })} error={errors.postalCode} />
+          <TextField label="City" max={100} value={v.city} onChange={(city) => set({ city })} error={errors.city} />
+          <TextField label="Contact person" max={200} value={v.contactPerson} onChange={(contactPerson) => set({ contactPerson })} error={errors.contactPerson} />
+          <TextField label="Facility manager" max={200} value={v.facilityManager} onChange={(facilityManager) => set({ facilityManager })} error={errors.facilityManager} />
+        </div>
         <Checkbox label="E-mail the customer how to create a password" checked={v.sendInvite} onChange={(sendInvite) => set({ sendInvite })}
           hint="Without it, you can send this e-mail later from the customer's page." />
         <button type="submit" hidden />

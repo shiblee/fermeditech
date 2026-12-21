@@ -223,6 +223,15 @@ class CustomerPortalTest extends TestCase
         $this->api('POST', '/api/admin/customer-accounts', ['name' => 'Kees', 'email' => 'kees@example.test'])->assertStatus(409)->assertJsonPath('error.code', 'EMAIL_IN_USE');
         $this->api('POST', '/api/admin/customer-accounts', ['name' => 'Stil', 'email' => 'stil@example.test', 'sendInvite' => false])->assertCreated();
         $this->assertSame(0, EmailLog::where('recipient', 'stil@example.test')->count());
+        // Address and contacts: saved on create and on update, shown in the list, searchable, and shown to the customer.
+        $loc = $this->api('POST', '/api/admin/customer-accounts', ['name' => 'Bijnkershoek', 'email' => 'loc@example.test', 'sendInvite' => false,
+            'address' => 'Van Bijnkershoeklaan 250', 'postalCode' => '3527 XL', 'city' => 'Utrecht', 'contactPerson' => '', 'facilityManager' => 'Anne Dirkse'])->assertCreated()->json('id');
+        $this->api('GET', "/api/admin/customer-accounts/{$loc}")->assertJsonPath('address', 'Van Bijnkershoeklaan 250')->assertJsonPath('postalCode', '3527 XL')
+            ->assertJsonPath('city', 'Utrecht')->assertJsonPath('contactPerson', '')->assertJsonPath('facilityManager', 'Anne Dirkse');
+        $this->api('PUT', "/api/admin/customer-accounts/{$loc}", ['name' => 'Bijnkershoek', 'canSignIn' => true, 'contactPerson' => 'Mervin TD', 'city' => 'IJsselstein'])->assertOk();
+        $this->api('GET', "/api/admin/customer-accounts/{$loc}")->assertJsonPath('contactPerson', 'Mervin TD')->assertJsonPath('city', 'IJsselstein')->assertJsonPath('address', 'Van Bijnkershoeklaan 250');
+        $this->api('GET', '/api/admin/customer-directory?q=ijsselstein')->assertJsonPath('total', 1)->assertJsonPath('items.0.city', 'IJsselstein');
+        $this->assertSame('Bijnkershoek', $this->api('GET', '/api/admin/customer-accounts?q=Mervin')->json('items.0.name'));
         // An address with a request waiting for approval: approve that request instead.
         $this->signOut();
         $this->requestAccess(['email' => 'wacht@example.test'])->assertCreated();
