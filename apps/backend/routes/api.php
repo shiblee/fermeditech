@@ -243,7 +243,6 @@ Route::prefix('admin')->middleware('admin')->group(function () {
         Route::get('/repair-job-customers', 'jobCustomers');
         Route::get('/customer-accounts/{userId}', 'account');
         Route::put('/customer-accounts/{userId}', 'updateAccount');
-        Route::post('/customer-accounts/{userId}/invite', 'resendAccount');
         Route::post('/customer-accounts/{userId}/files', 'uploadAccountFile');
         Route::post('/customer-accounts/{userId}/jobs', 'storeAccountJob');
     });

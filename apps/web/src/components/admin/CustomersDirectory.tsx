@@ -4,12 +4,13 @@
 // imported from the old portal. A new request opens to approve or reject it; a customer opens to their page.
 import { useCallback, useEffect, useState } from "react";
 import { api, ApiError, errorText } from "@/lib/admin-api";
-import { Alert, Checkbox, Dialog, Empty, fmtDate, Pagination, Select, SkeletonRows, TextField, useToast } from "@/components/admin/ui";
+import { Alert, Dialog, Empty, fmtDate, Pagination, Select, SkeletonRows, TextField, useToast } from "@/components/admin/ui";
+import { makePassword, PASSWORD_MIN } from "@/components/admin/CustomerPortalAdmin";
 import { SortTh, useSort } from "@/components/admin/sort";
 import { RequestDetails, type AccessRequest } from "./CustomerAccessRequests";
 
 interface Row {
-  kind: "request" | "person" | "organization"; id: string; name: string; email: string; phone: string; city?: string;
+  kind: "request" | "person" | "organization"; id: string; name: string; email: string; phone: string; city?: string; password?: string;
   status: "PENDING" | "ACTIVE" | "BLOCKED" | "REJECTED"; jobs: number; since: string | null; request: AccessRequest | null;
 }
 interface Page { items: Row[]; total: number; pageCount: number; counts: Record<string, number> }
@@ -76,7 +77,7 @@ export function CustomersDirectory() {
         <>
           <div className="table-wrap">
             <table className="data">
-              <thead><tr><SortTh s={s} k="name">Name</SortTh><SortTh s={s} k="email">E-mail</SortTh><SortTh s={s} k="phone">Phone</SortTh><SortTh s={s} k="city">City</SortTh><SortTh s={s} k="status">Status</SortTh><SortTh s={s} k="since">Since</SortTh><th><span className="visually-hidden">Actions</span></th></tr></thead>
+              <thead><tr><SortTh s={s} k="name">Name</SortTh><SortTh s={s} k="email">E-mail</SortTh><SortTh s={s} k="phone">Phone</SortTh><SortTh s={s} k="city">City</SortTh><th>Password</th><SortTh s={s} k="status">Status</SortTh><SortTh s={s} k="since">Since</SortTh><th><span className="visually-hidden">Actions</span></th></tr></thead>
               <tbody>
                 {data.items.map((r) => {
                   const link = href(r);
@@ -89,6 +90,7 @@ export function CustomersDirectory() {
                       <td className="small" style={{ whiteSpace: "nowrap" }}>{r.email || <span className="muted">—</span>}</td>
                       <td className="small" style={{ whiteSpace: "nowrap" }}>{r.phone || <span className="muted">—</span>}</td>
                       <td className="small">{r.city || <span className="muted">—</span>}</td>
+                      <td className="small mono" style={{ whiteSpace: "nowrap" }}>{r.kind === "person" ? (r.password || <span className="muted">not set</span>) : <span className="muted">—</span>}</td>
                       <td><span className={`badge badge-${STATUS[r.status]?.tone ?? "neutral"}`}>{STATUS[r.status]?.label ?? r.status}</span></td>
                       <td className="small muted" style={{ whiteSpace: "nowrap" }}>{fmtDate(r.since)}</td>
                       <td style={{ whiteSpace: "nowrap" }}>
@@ -116,7 +118,7 @@ export function CustomersDirectory() {
 /** The admin adds a customer directly (a personal account, like an approved request), then opens their page. */
 function NewCustomer({ onClose }: { onClose: () => void }) {
   const toast = useToast();
-  const [v, setV] = useState({ name: "", email: "", phone: "", address: "", postalCode: "", city: "", contactPerson: "", facilityManager: "", sendInvite: true });
+  const [v, setV] = useState({ name: "", email: "", phone: "", address: "", postalCode: "", city: "", contactPerson: "", facilityManager: "", password: makePassword() });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const set = (p: Partial<typeof v>) => { setV({ ...v, ...p }); setErrors({}); };
@@ -124,6 +126,7 @@ function NewCustomer({ onClose }: { onClose: () => void }) {
     const e: Record<string, string> = {};
     if (v.name.trim().length < 2) e.name = "Enter the name (at least 2 characters).";
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email.trim())) e.email = "Enter a valid e-mail address.";
+    if (v.password.length < PASSWORD_MIN) e.password = `Use at least ${PASSWORD_MIN} characters.`;
     if (Object.keys(e).length) { setErrors(e); return; }
     setBusy(true);
     try {
@@ -152,8 +155,13 @@ function NewCustomer({ onClose }: { onClose: () => void }) {
           <TextField label="Contact person" max={200} value={v.contactPerson} onChange={(contactPerson) => set({ contactPerson })} error={errors.contactPerson} />
           <TextField label="Facility manager" max={200} value={v.facilityManager} onChange={(facilityManager) => set({ facilityManager })} error={errors.facilityManager} />
         </div>
-        <Checkbox label="E-mail the customer how to create a password" checked={v.sendInvite} onChange={(sendInvite) => set({ sendInvite })}
-          hint="Without it, you can send this e-mail later from the customer's page." />
+        <div style={{ display: "flex", gap: 8, alignItems: "flex-end" }}>
+          <div style={{ flex: 1 }}>
+            <TextField label="Password" required max={100} value={v.password} onChange={(password) => set({ password })} error={errors.password}
+              hint="The customer signs in to the customer portal with the e-mail address and this password. No e-mail is sent." />
+          </div>
+          <button type="button" className="btn btn-secondary" style={{ marginBottom: 22 }} onClick={() => set({ password: makePassword() })}>Generate</button>
+        </div>
         <button type="submit" hidden />
       </form>
     </Dialog>

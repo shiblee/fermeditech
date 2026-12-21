@@ -403,7 +403,7 @@ class CustomersController extends Controller
         }
         foreach ($people as $u) {
             $rows->push(['kind' => 'person', 'id' => $u->id, 'name' => $u->name, 'email' => $u->email, 'phone' => $u->phone ?? '', 'status' => $u->is_active ? 'ACTIVE' : 'BLOCKED',
-                'city' => (string) ($places[$u->id] ?? ''), 'jobs' => (int) ($jobsByOwner[$u->id] ?? 0), 'since' => Model::iso($requestedAt[$u->id] ?? $u->created_at), 'request' => null]);
+                'city' => (string) ($places[$u->id] ?? ''), 'password' => CustomerProfile::passwordOf($u->id), 'jobs' => (int) ($jobsByOwner[$u->id] ?? 0), 'since' => Model::iso($requestedAt[$u->id] ?? $u->created_at), 'request' => null]);
         }
         $counts = $rows->countBy('status');
         $needle = mb_strtolower($p['q'] ?? '');
@@ -701,7 +701,7 @@ class CustomersController extends Controller
     private static function personalRow(User $u, int $jobs): array
     {
         return ['id' => $u->id, 'name' => $u->name, 'email' => $u->email, 'phone' => $u->phone ?? '', 'canSignIn' => (bool) $u->is_active,
-            'jobs' => $jobs, 'createdAt' => Model::iso($u->created_at)] + CustomerProfile::fieldsOf(CustomerProfile::find($u->id));
+            'jobs' => $jobs, 'createdAt' => Model::iso($u->created_at), 'password' => CustomerProfile::passwordOf($u->id)] + CustomerProfile::fieldsOf(CustomerProfile::find($u->id));
     }
 
     /** Personal accounts, newest first: ?q (name, e-mail, phone). */
@@ -729,8 +729,8 @@ class CustomersController extends Controller
     }
 
     /**
-     * The admin adds a customer directly: a personal account like an approved request makes. With sendInvite the
-     * person is e-mailed how to create a password; without it they can be invited later from their page.
+     * The admin adds a customer directly: a personal account like an approved request makes, with the password the
+     * admin chose (shown in the Customers list). No e-mail is sent.
      */
     public function storeAccount(Request $request): JsonResponse
     {
@@ -743,8 +743,9 @@ class CustomersController extends Controller
             'city' => ['sometimes', 'nullable', 'string', 'max:100'],
             'contactPerson' => ['sometimes', 'nullable', 'string', 'max:200'],
             'facilityManager' => ['sometimes', 'nullable', 'string', 'max:200'],
-            'sendInvite' => ['sometimes', 'boolean'],
-        ], ['name.*' => 'Enter the name (at least 2 characters)', 'email.*' => 'Enter a valid e-mail address']);
+            'password' => ['required', 'nullable', 'string', 'min:'.CustomerProfile::PASSWORD_MIN, 'max:100'],
+        ], ['name.*' => 'Enter the name (at least 2 characters)', 'email.*' => 'Enter a valid e-mail address',
+            'password.*' => 'Enter a password of at least '.CustomerProfile::PASSWORD_MIN.' characters']);
         $email = mb_strtolower(trim($b['email']));
         if (User::where('email', $email)->exists()) {
             throw self::field('email', 'This e-mail address already has an account', 409, 'EMAIL_IN_USE');
@@ -752,28 +753,16 @@ class CustomersController extends Controller
         if (CustomerAccessRequest::where('email', $email)->where('status', 'PENDING')->exists()) {
             throw self::field('email', 'There is a new request from this e-mail address: approve that request instead', 409, 'REQUEST_PENDING');
         }
-        $invite = (bool) ($b['sendInvite'] ?? true);
         $u = User::create(['email' => $email, 'name' => trim($b['name']), 'phone' => self::nullable($b['phone'] ?? null), 'type' => 'CUSTOMER', 'locale' => 'en',
             'is_active' => true, 'password_hash' => Password::hash(Crypto::randomToken(32))]);
         CustomerProfile::saveFor($u->id, $b);
-        if ($invite) {
-            self::inviteNew($u);
-        }
-        Audit::log($request, 'customer.account_create', 'user', $u->id, ['email' => $u->email, 'invited' => $invite]);
+        CustomerProfile::setPassword($u, (string) $b['password']);
+        Audit::log($request, 'customer.account_create', 'user', $u->id, ['email' => $u->email]);
 
         return response()->json(['id' => $u->id], 201);
     }
 
-    /** E-mail to a customer the admin added: their account is ready, and the button opens the set-password page. */
-    private static function inviteNew(User $u): void
-    {
-        $origin = config('fermeditech.web_origin');
-        Mail::queue($u->email, 'customer.account_created', 'en', ['name' => $u->name, 'email' => $u->email,
-            'loginUrl' => $origin.CustomerAuthController::path('en', 'login'),
-            'actionUrl' => $origin.CustomerAuthController::path('en', 'forgot').'?email='.rawurlencode($u->email)], 'user', $u->id, immediate: true);
-    }
-
-    /** Name, phone and whether the person can sign in (blocking signs them out). */
+    /** Details, and a new password when one is given (the customer's other sessions are signed out). */
     public function updateAccount(Request $request, string $userId): JsonResponse
     {
         $u = self::personal($userId);
@@ -785,28 +774,16 @@ class CustomersController extends Controller
             'city' => ['sometimes', 'nullable', 'string', 'max:100'],
             'contactPerson' => ['sometimes', 'nullable', 'string', 'max:200'],
             'facilityManager' => ['sometimes', 'nullable', 'string', 'max:200'],
-            'canSignIn' => ['required', 'boolean'],
-        ], ['name.*' => 'Enter the name (at least 2 characters)']);
-        $blocked = $u->is_active && ! $b['canSignIn'];
-        $u->forceFill(['name' => trim($b['name']), 'phone' => self::nullable($b['phone'] ?? null), 'is_active' => (bool) $b['canSignIn']])->save();
+            'password' => ['sometimes', 'nullable', 'string', 'min:'.CustomerProfile::PASSWORD_MIN, 'max:100'],
+        ], ['name.*' => 'Enter the name (at least 2 characters)', 'password.*' => 'Enter a password of at least '.CustomerProfile::PASSWORD_MIN.' characters']);
+        $u->forceFill(['name' => trim($b['name']), 'phone' => self::nullable($b['phone'] ?? null)])->save();
         CustomerProfile::saveFor($u->id, $b);
-        if ($blocked) {
+        $newPassword = (string) ($b['password'] ?? '');
+        if ($newPassword !== '' && $newPassword !== CustomerProfile::passwordOf($u->id)) {
+            CustomerProfile::setPassword($u, $newPassword);
             Session::where('user_id', $u->id)->delete();
         }
-        Audit::log($request, 'customer.account_update', 'user', $u->id, ['email' => $u->email, 'canSignIn' => (bool) $b['canSignIn']]);
-
-        return response()->json(['ok' => true]);
-    }
-
-    /** Sends the "create your password" e-mail again. */
-    public function resendAccount(Request $request, string $userId): JsonResponse
-    {
-        $u = self::personal($userId);
-        if (! $u->is_active) {
-            throw ApiError::conflict('This account cannot sign in. Allow sign-in first.');
-        }
-        self::inviteApproved($u);
-        Audit::log($request, 'customer.account_invite', 'user', $u->id, ['email' => $u->email]);
+        Audit::log($request, 'customer.account_update', 'user', $u->id, ['email' => $u->email, 'passwordChanged' => $newPassword !== '']);
 
         return response()->json(['ok' => true]);
     }

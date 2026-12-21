@@ -183,6 +183,9 @@ class AuthController extends Controller
         }
         DB::transaction(function () use ($user, $b, $a) {
             $user->forceFill(['password_hash' => Password::hash($b['newPassword'])])->save();
+            if ($user->type === 'CUSTOMER') {
+                \App\Models\CustomerProfile::forgetPassword($user->id); // the admin's copy no longer works
+            }
             // Sign out every other session.
             Session::where('user_id', $user->id)->whereKeyNot($a->session->id)->delete();
         });

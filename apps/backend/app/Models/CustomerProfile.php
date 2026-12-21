@@ -55,4 +55,31 @@ class CustomerProfile extends Model
             self::updateOrCreate(['user_id' => $userId], $row);
         }
     }
+
+    /** Shortest password the admin may set (kept simple on purpose). */
+    public const PASSWORD_MIN = 8;
+
+    /** The password the admin set, or '' (none set, or the customer changed it since). */
+    public static function passwordOf(string $userId): string
+    {
+        $enc = self::whereKey($userId)->value('portal_password');
+        try {
+            return $enc ? \App\Support\Crypto::decrypt($enc) : '';
+        } catch (\Throwable) {
+            return '';
+        }
+    }
+
+    /** Sets the sign-in password of a customer account and keeps an encrypted copy for the admin. */
+    public static function setPassword(User $u, string $password): void
+    {
+        $u->forceFill(['password_hash' => \App\Support\Password::hash($password), 'failed_login_count' => 0, 'locked_until' => null, 'is_active' => true])->save();
+        self::updateOrCreate(['user_id' => $u->id], ['portal_password' => \App\Support\Crypto::encrypt($password)]);
+    }
+
+    /** The customer chose a new password themselves: the admin's copy no longer works, so it is removed. */
+    public static function forgetPassword(string $userId): void
+    {
+        self::whereKey($userId)->update(['portal_password' => null]);
+    }
 }

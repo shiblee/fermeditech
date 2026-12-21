@@ -18,6 +18,16 @@ export const label = (list: { value: string; label: string }[], v: string) => li
 export const fmtDay = (d: string | null | undefined) => (d ? d.slice(0, 10).split("-").reverse().join("-") : "—");
 
 /** Field errors from an API validation error, or null for other errors. */
+/** Shortest customer-portal password the admin may set (the server checks the same). */
+export const PASSWORD_MIN = 8;
+
+/** An easy-to-read password: 10 letters and digits, without look-alikes such as 0/O and 1/l. */
+export function makePassword(): string {
+  const chars = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const bytes = crypto.getRandomValues(new Uint8Array(10));
+  return Array.from(bytes, (b) => chars[b % chars.length]).join("");
+}
+
 export function fieldErrorsOf(e: unknown): Record<string, string> | null {
   const details = e instanceof ApiError ? (e.details as { path: string; message: string }[] | undefined) : undefined;
   return details?.length ? Object.fromEntries(details.map((d) => [d.path, d.message])) : null;

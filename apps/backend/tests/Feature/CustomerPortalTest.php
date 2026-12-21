@@ -7,6 +7,7 @@ use App\Models\CustomerAccessRequest;
 use App\Models\CustomerLocation;
 use App\Models\CustomerOrganization;
 use App\Models\CustomerRepairJob;
+use App\Models\CustomerProfile;
 use App\Models\CustomerUser;
 use App\Models\EmailLog;
 use App\Models\Manufacturer;
@@ -210,25 +211,41 @@ class CustomerPortalTest extends TestCase
     {
         $this->signIn($this->makeUser())->assertOk();
         $this->api('POST', '/api/admin/customer-accounts', ['email' => 'x@y.test'])->assertStatus(400)->assertJsonPath('error.details.0.path', 'name');
-        $id = $this->api('POST', '/api/admin/customer-accounts', ['name' => ' Kees Bakker ', 'email' => 'Kees@Example.test', 'phone' => '06 1234 5678'])
+        // The admin chooses the password (at least 8 characters, nothing else required).
+        $this->api('POST', '/api/admin/customer-accounts', ['name' => 'Kees', 'email' => 'kees@example.test', 'password' => 'kort'])->assertStatus(400)->assertJsonPath('error.details.0.path', 'password');
+        $id = $this->api('POST', '/api/admin/customer-accounts', ['name' => ' Kees Bakker ', 'email' => 'Kees@Example.test', 'phone' => '06 1234 5678', 'password' => 'kees2026'])
             ->assertCreated()->json('id');
         $u = User::findOrFail($id);
         $this->assertSame(['CUSTOMER', 'kees@example.test', 'Kees Bakker', '06 1234 5678', true], [$u->type, $u->email, $u->name, $u->phone, (bool) $u->is_active]);
         $this->assertNull(CustomerUser::find($id));
-        // A personal account: it opens like one, and the welcome e-mail leads to the set-password page.
-        $this->api('GET', "/api/admin/customer-accounts/{$id}")->assertOk()->assertJsonPath('email', 'kees@example.test');
-        $mail = EmailLog::where('recipient', 'kees@example.test')->where('template_key', 'customer.account_created')->firstOrFail();
-        $this->assertStringEndsWith('/en/customer/forgot-password?email=kees%40example.test', (string) ((array) $mail->payload)['actionUrl']);
-        // The same address twice is refused; without sendInvite no e-mail goes out.
-        $this->api('POST', '/api/admin/customer-accounts', ['name' => 'Kees', 'email' => 'kees@example.test'])->assertStatus(409)->assertJsonPath('error.code', 'EMAIL_IN_USE');
-        $this->api('POST', '/api/admin/customer-accounts', ['name' => 'Stil', 'email' => 'stil@example.test', 'sendInvite' => false])->assertCreated();
-        $this->assertSame(0, EmailLog::where('recipient', 'stil@example.test')->count());
+        // The password is shown to the admin (page and list), no e-mail goes out, and the customer signs in with it.
+        $this->api('GET', "/api/admin/customer-accounts/{$id}")->assertOk()->assertJsonPath('email', 'kees@example.test')->assertJsonPath('password', 'kees2026');
+        $this->api('GET', '/api/admin/customer-directory?q=kees')->assertJsonPath('items.0.password', 'kees2026');
+        $this->assertSame(0, EmailLog::where('recipient', 'kees@example.test')->count());
+        $this->assertNotSame('kees2026', CustomerProfile::find($id)->portal_password); // stored encrypted
+        $this->signOut();
+        $this->signIn($u, 'kees2026', 'customer')->assertOk();
+        $this->signOut();
+        // A new password from the admin replaces the old one.
+        $this->signIn($this->makeUser())->assertOk();
+        $this->api('PUT', "/api/admin/customer-accounts/{$id}", ['name' => 'Kees Bakker', 'password' => 'nieuw-2027'])->assertOk();
+        $this->api('GET', "/api/admin/customer-accounts/{$id}")->assertJsonPath('password', 'nieuw-2027');
+        $this->signOut();
+        $this->signIn($u, 'kees2026', 'customer')->assertStatus(401);
+        $this->signIn($u, 'nieuw-2027', 'customer')->assertOk();
+        // The customer changes it themselves: the admin's copy no longer works, so it is cleared.
+        $this->api('POST', '/api/auth/password', ['currentPassword' => 'nieuw-2027', 'newPassword' => 'Eigen-Wachtwoord-9!'])->assertOk();
+        $this->assertSame('', CustomerProfile::passwordOf($id));
+        $this->signOut();
+        $this->signIn($this->makeUser())->assertOk();
+        // The same address twice is refused.
+        $this->api('POST', '/api/admin/customer-accounts', ['name' => 'Kees', 'email' => 'kees@example.test', 'password' => 'kees2026'])->assertStatus(409)->assertJsonPath('error.code', 'EMAIL_IN_USE');
         // Address and contacts: saved on create and on update, shown in the list, searchable, and shown to the customer.
-        $loc = $this->api('POST', '/api/admin/customer-accounts', ['name' => 'Bijnkershoek', 'email' => 'loc@example.test', 'sendInvite' => false,
+        $loc = $this->api('POST', '/api/admin/customer-accounts', ['name' => 'Bijnkershoek', 'email' => 'loc@example.test', 'password' => 'locatie-1',
             'address' => 'Van Bijnkershoeklaan 250', 'postalCode' => '3527 XL', 'city' => 'Utrecht', 'contactPerson' => '', 'facilityManager' => 'Anne Dirkse'])->assertCreated()->json('id');
         $this->api('GET', "/api/admin/customer-accounts/{$loc}")->assertJsonPath('address', 'Van Bijnkershoeklaan 250')->assertJsonPath('postalCode', '3527 XL')
             ->assertJsonPath('city', 'Utrecht')->assertJsonPath('contactPerson', '')->assertJsonPath('facilityManager', 'Anne Dirkse');
-        $this->api('PUT', "/api/admin/customer-accounts/{$loc}", ['name' => 'Bijnkershoek', 'canSignIn' => true, 'contactPerson' => 'Mervin TD', 'city' => 'IJsselstein'])->assertOk();
+        $this->api('PUT', "/api/admin/customer-accounts/{$loc}", ['name' => 'Bijnkershoek', 'contactPerson' => 'Mervin TD', 'city' => 'IJsselstein'])->assertOk();
         $this->api('GET', "/api/admin/customer-accounts/{$loc}")->assertJsonPath('contactPerson', 'Mervin TD')->assertJsonPath('city', 'IJsselstein')->assertJsonPath('address', 'Van Bijnkershoeklaan 250');
         $this->api('GET', '/api/admin/customer-directory?q=ijsselstein')->assertJsonPath('total', 1)->assertJsonPath('items.0.city', 'IJsselstein');
         $this->assertSame('Bijnkershoek', $this->api('GET', '/api/admin/customer-accounts?q=Mervin')->json('items.0.name'));
@@ -236,7 +253,7 @@ class CustomerPortalTest extends TestCase
         $this->signOut();
         $this->requestAccess(['email' => 'wacht@example.test'])->assertCreated();
         $this->signIn($this->makeUser())->assertOk();
-        $this->api('POST', '/api/admin/customer-accounts', ['name' => 'Wacht', 'email' => 'wacht@example.test'])->assertStatus(409)->assertJsonPath('error.code', 'REQUEST_PENDING');
+        $this->api('POST', '/api/admin/customer-accounts', ['name' => 'Wacht', 'email' => 'wacht@example.test', 'password' => 'wacht-123'])->assertStatus(409)->assertJsonPath('error.code', 'REQUEST_PENDING');
     }
 
     public function test_personal_accounts_see_only_their_own_repairs(): void
@@ -269,10 +286,9 @@ class CustomerPortalTest extends TestCase
         $this->api('PUT', "/api/admin/customer-jobs/{$jobId}", array_merge($job, ['status' => 'DELIVERED', 'workOrderFileId' => $pdf]))->assertOk();
         $this->assertSame('1001', CustomerRepairJob::find($jobId)->order_number);
         $this->api('GET', "/api/admin/customer-accounts/{$anne->id}")->assertJsonPath('jobs', 1)->assertJsonPath('repairs.0.status', 'DELIVERED');
-        // Name, phone, sign-in; the password e-mail again.
-        $this->api('PUT', "/api/admin/customer-accounts/{$anne->id}", ['name' => 'Anne de Vries', 'phone' => '0612345678', 'canSignIn' => true])->assertOk();
-        $this->api('POST', "/api/admin/customer-accounts/{$anne->id}/invite")->assertOk();
-        $this->assertSame(1, EmailLog::where('recipient', 'anne@personal.test')->where('template_key', 'customer.access_approved')->count());
+        // Name and phone; the password e-mail no longer exists.
+        $this->api('PUT', "/api/admin/customer-accounts/{$anne->id}", ['name' => 'Anne de Vries', 'phone' => '0612345678'])->assertOk();
+        $this->api('POST', "/api/admin/customer-accounts/{$anne->id}/invite")->assertNotFound();
         $this->signOut();
 
         // Anne signs in and sees only her own job and file; no branches, nothing of the customer or of Bob.
@@ -303,12 +319,12 @@ class CustomerPortalTest extends TestCase
         $this->api('GET', "/api/customer/jobs/{$jobId}")->assertNotFound();
         $this->signOut();
 
-        // Blocking Anne signs her out and stops sign-in.
+        // A new password from the admin signs Anne out and the old one stops working.
         $this->signIn($this->makeUser())->assertOk();
-        $this->api('PUT', "/api/admin/customer-accounts/{$anne->id}", ['name' => 'Anne de Vries', 'canSignIn' => false])->assertOk();
-        $this->api('POST', "/api/admin/customer-accounts/{$anne->id}/invite")->assertStatus(409);
+        $this->api('PUT', "/api/admin/customer-accounts/{$anne->id}", ['name' => 'Anne de Vries', 'password' => 'anne-nieuw'])->assertOk();
         $this->signOut();
         $this->signIn($anne, area: 'customer')->assertStatus(401);
+        $this->signIn($anne, 'anne-nieuw', 'customer')->assertOk();
     }
 
     public function test_customers_list_merges_requests_accounts_and_organisations_and_jobs_list_all_repairs(): void

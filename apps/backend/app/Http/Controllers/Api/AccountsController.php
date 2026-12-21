@@ -169,6 +169,7 @@ class AccountsController extends Controller
             // Following the link proves control of the mailbox, so it also verifies the address.
             User::whereKey($id)->first()->forceFill(['password_hash' => $hash, 'failed_login_count' => 0, 'locked_until' => null, 'email_verified_at' => now()])->save();
             Session::where('user_id', $id)->delete(); // sign out everywhere
+            \App\Models\CustomerProfile::forgetPassword($id); // a customer chose their own password: the admin's copy no longer works
 
             return $id;
         });
