@@ -284,6 +284,9 @@ class CustomerPortalTest extends TestCase
         $this->api('GET', "/api/admin/customer-directory?company={$axion}")->assertJsonPath('total', 1)->assertJsonPath('items.0.company', 'Axion Continu')->assertJsonPath('items.0.companyLogo', null);
         $this->api('GET', '/api/admin/customer-directory?q=axion')->assertJsonPath('total', 1)->assertJsonPath('items.0.name', 'Domstate');
         $this->api('GET', '/api/admin/customer-accounts?q=axion')->assertJsonCount(1, 'items');
+        // New repair job: customers carry their company, so the admin picks the company first.
+        $choices = collect($this->api('GET', '/api/admin/repair-job-customers')->assertOk()->json('items'))->keyBy('id');
+        $this->assertSame([$axion, ''], [$choices[$dom]['companyId'], $choices[$solo]['companyId']]);
         // Moving to another company and back to none.
         $this->api('PUT', "/api/admin/customer-accounts/{$dom}", ['name' => 'Domstate', 'companyId' => $other])->assertOk();
         $this->api('GET', "/api/admin/customer-accounts/{$dom}")->assertJsonPath('company', 'Zorggroep Zuid');

@@ -3,11 +3,11 @@
 // pick with the mouse or with the arrow keys and Enter. Escape closes the list. Follows the WAI-ARIA combobox pattern.
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 
-export interface CustomerChoice { kind: "person" | "organization"; id: string; name: string; email: string; active: boolean }
+export interface CustomerChoice { kind: "person" | "organization"; id: string; name: string; email: string; active: boolean; companyId?: string }
 
 const keyOf = (c: CustomerChoice) => `${c.kind}:${c.id}`;
 
-export function CustomerPicker({ choices, value, onChange, autoFocus }: { choices: CustomerChoice[]; value: string; onChange: (v: string) => void; autoFocus?: boolean }) {
+export function CustomerPicker({ choices, value, onChange, autoFocus, disabled, placeholder }: { choices: CustomerChoice[]; value: string; onChange: (v: string) => void; autoFocus?: boolean; disabled?: boolean; placeholder?: string }) {
   const id = useId();
   const selected = choices.find((c) => keyOf(c) === value) ?? null;
   const [q, setQ] = useState("");
@@ -45,9 +45,9 @@ export function CustomerPicker({ choices, value, onChange, autoFocus }: { choice
         <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" strokeWidth="2" /><path d="m20 20-3.5-3.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
         <input id={`${id}-in`} type="text" role="combobox" aria-expanded={open} aria-controls={`${id}-list`} aria-autocomplete="list"
           aria-activedescendant={open && shown[active] ? `${id}-o${active}` : undefined} autoComplete="off" autoFocus={autoFocus}
-          placeholder={selected ? selected.name : "Search by name or e-mail…"} value={open ? q : selected?.name ?? q}
+          disabled={disabled} placeholder={selected ? selected.name : placeholder ?? "Search by name or e-mail…"} value={open ? q : selected?.name ?? q}
           onFocus={() => setOpen(true)} onClick={() => setOpen(true)} onChange={(e) => { setQ(e.target.value); setOpen(true); }} onKeyDown={onKey} aria-label="Customer" />
-        {selected && !open ? (
+        {selected && !open && !disabled ? (
           <button type="button" className="combo-clear" aria-label="Clear the customer" onClick={() => { onChange(""); setQ(""); setOpen(true); }}>×</button>
         ) : null}
       </div>

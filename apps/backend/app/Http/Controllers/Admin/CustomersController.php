@@ -432,11 +432,13 @@ class CustomersController extends Controller
         return response()->json(array_merge(Http::paged($rows->forPage($p['page'], $p['pageSize'])->values()->all(), $rows->count(), $p['page'], $p['pageSize']), ['counts' => $counts]));
     }
 
-    /** Customers a repair job can be added to: every customer account, by name. */
+    /** Customers a repair job can be added to: every customer account, by name, with its company id ('' = none). */
     public function jobCustomers(): JsonResponse
     {
-        $people = User::where('type', 'CUSTOMER')->whereNull('deleted_at')->whereNotIn('id', CustomerUser::select('user_id'))->orderBy('name')->get()
-            ->map(fn (User $u) => ['kind' => 'person', 'id' => $u->id, 'name' => $u->name, 'email' => $u->email, 'active' => (bool) $u->is_active]);
+        $people = User::where('type', 'CUSTOMER')->whereNull('deleted_at')->whereNotIn('id', CustomerUser::select('user_id'))->orderBy('name')->get();
+        $companyOf = CustomerProfile::whereIn('user_id', $people->pluck('id'))->whereNotNull('company_id')->pluck('company_id', 'user_id');
+        $people = $people->map(fn (User $u) => ['kind' => 'person', 'id' => $u->id, 'name' => $u->name, 'email' => $u->email, 'active' => (bool) $u->is_active,
+            'companyId' => (string) ($companyOf[$u->id] ?? '')]);
 
         return response()->json(['items' => $people->values()->all()]);
     }
