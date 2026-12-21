@@ -1,12 +1,12 @@
 "use client";
 // Customer portal (admin) → a repair job: branch, dates, contact, status, invoice, work order and invoice files,
-// the repaired devices (with photo and work performed) and loan equipment. The order number is given by the server
+// the repaired devices (with work performed; a photo already attached is kept) and loan equipment. The order number is given by the server
 // when the job is first saved and cannot be changed. Used for new and existing jobs, of a
 // customer (customerId, with a branch) or of a personal account (accountId, without branch).
 import { useEffect, useId, useState } from "react";
 import { api, errorText } from "@/lib/admin-api";
 import { Alert, Checkbox, SelectField, SkeletonRows, TextField, useToast } from "./ui";
-import { fieldErrorsOf, FilePicker, INVOICE_STATUSES, JOB_STATUSES, type FileRef } from "./CustomerPortalAdmin";
+import { fieldErrorsOf, INVOICE_STATUSES, JOB_STATUSES, type FileRef } from "./CustomerPortalAdmin";
 
 interface Loc { id: string; name: string; contactName: string; phone: string }
 interface Item { brand: string; model: string; serialNumber: string; runningHours: string; workPerformed: string; photo: FileRef | null }
@@ -129,43 +129,25 @@ export function CustomerJobEditor({ customerId = "", accountId, jobId, onChangeC
         </div>
       </div>
 
-      <div>
-        <section className="card">
+      {/* Compact on purpose (one screen, little scrolling): details in one row, status and remarks at the end.
+          No Documents box: a work order or invoice already attached to a job stays attached (sent back unchanged on save). */}
+      <section className="card job-compact">
+        <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", alignItems: "start" }}>
           {personal ? null : (
-            <div className="form-group">
-              <h3>Branch</h3>
+            <div>
               <SelectField label="Branch *" keepOrder value={f.locationId} onChange={pickLocation}
                 options={[{ value: "", label: "Choose a branch…" }, ...customer.locations.map((l) => ({ value: l.id, label: l.name }))]} />
               {errs.locationId ? <p className="small" style={{ color: "var(--color-danger)", margin: 0 }}>{errs.locationId}</p> : null}
             </div>
           )}
-          <div className="form-group">
-            <h3>Dates</h3>
-            <div className="grid grid-2">
-              <TextField label="Pickup date" type="date" value={f.pickupDate} onChange={(pickupDate) => set({ pickupDate })} error={errs.pickupDate} />
-              <TextField label="Delivery date" type="date" value={f.deliveryDate} onChange={(deliveryDate) => set({ deliveryDate })} error={errs.deliveryDate} />
-            </div>
-          </div>
-          <div className="form-group">
-            <h3>Contact</h3>
-            <div className="grid grid-2">
-              <TextField label="Contact person" value={f.contactName} onChange={(contactName) => set({ contactName })} error={errs.contactName} />
-              <TextField label="Contact phone" type="tel" value={f.contactPhone} onChange={(contactPhone) => set({ contactPhone })} error={errs.contactPhone} />
-            </div>
-          </div>
-          <div className="form-group">
-            <h3>Status</h3>
-            <div className="grid grid-2">
-              <SelectField label="Repair status" keepOrder value={f.status} onChange={(status) => set({ status })} options={JOB_STATUSES} />
-              <SelectField label="Invoice" keepOrder value={f.invoiceStatus} onChange={(invoiceStatus) => set({ invoiceStatus })} options={INVOICE_STATUSES} />
-            </div>
-            <TextField label="Remarks (shown to the customer)" multiline rows={3} value={f.notes} onChange={(notes) => set({ notes })} />
-          </div>
-        </section>
-        {/* No Documents box: a work order or invoice already attached to a job stays attached (sent back unchanged on save). */}
-      </div>
+          <TextField label="Pickup date" type="date" value={f.pickupDate} onChange={(pickupDate) => set({ pickupDate })} error={errs.pickupDate} />
+          <TextField label="Delivery date" type="date" value={f.deliveryDate} onChange={(deliveryDate) => set({ deliveryDate })} error={errs.deliveryDate} />
+          <TextField label="Contact person" value={f.contactName} onChange={(contactName) => set({ contactName })} error={errs.contactName} />
+          <TextField label="Contact phone" type="tel" value={f.contactPhone} onChange={(contactPhone) => set({ contactPhone })} error={errs.contactPhone} />
+        </div>
+      </section>
 
-      <section className="card" style={{ marginTop: 16 }}>
+      <section className="card job-compact" style={{ marginTop: 12 }}>
         <div className="page-header" style={{ marginBottom: 8 }}>
           <h2 style={{ margin: 0 }}>Repaired devices ({f.items.length})</h2>
           <button className="btn btn-secondary btn-sm" onClick={() => set({ items: [...f.items, { ...EMPTY_ITEM }] })}>Add device</button>
@@ -180,32 +162,29 @@ export function CustomerJobEditor({ customerId = "", accountId, jobId, onChangeC
                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => set({ items: f.items.filter((_, n) => n !== i) })}>Remove</button>
               </div>
             </header>
-            <div className="grid grid-4">
+            <div className="grid grid-4" style={{ alignItems: "start" }}>
               <BrandField value={it.brand} onChange={(brand) => setItem(i, { brand })} error={errs[`items.${i}.brand`]} />
               <TextField label="Model" value={it.model} onChange={(model) => setItem(i, { model })} />
               <TextField label="Serial number" value={it.serialNumber} onChange={(serialNumber) => setItem(i, { serialNumber })} />
               <TextField label="Running hours" value={it.runningHours} onChange={(runningHours) => setItem(i, { runningHours })} />
             </div>
-            <div className="grid" style={{ gridTemplateColumns: "minmax(0, 1fr) 220px", alignItems: "start", marginTop: 12 }}>
-              <TextField label="Work performed" multiline rows={3} value={it.workPerformed} onChange={(workPerformed) => setItem(i, { workPerformed })} />
-              <FilePicker customerId={customerId} accountId={accountId} label="Photo" image accept="image/jpeg,image/png,image/webp" value={it.photo} onChange={(photo) => setItem(i, { photo })} />
-            </div>
+            <TextField label="Work performed" multiline rows={1} value={it.workPerformed} onChange={(workPerformed) => setItem(i, { workPerformed })} />
           </div>
         ))}
       </section>
 
-      <section className="card" style={{ marginTop: 16 }}>
-        <div className="page-header" style={{ marginBottom: 8 }}>
+      <section className="card job-compact" style={{ marginTop: 12 }}>
+        <div className="page-header" style={{ marginBottom: f.loans.length ? 8 : 0 }}>
           <h2 style={{ margin: 0 }}>Loan equipment ({f.loans.length})</h2>
           <button className="btn btn-secondary btn-sm" onClick={() => set({ loans: [...f.loans, { ...EMPTY_LOAN }] })}>Add loan device</button>
         </div>
-        {!f.loans.length ? <p className="muted">No loan equipment for this repair (the customer sees “no loan equipment supplied”).</p> : f.loans.map((l, i) => (
+        {!f.loans.length ? null : f.loans.map((l, i) => (
           <div key={i} className="device-card" role="group" aria-label={`Loan device ${i + 1}`}>
             <header>
               <strong>Loan device {i + 1}{l.brand ? ` · ${[l.brand, l.model].filter(Boolean).join(" ")}` : ""}</strong>
               <button type="button" className="btn btn-ghost btn-sm" onClick={() => set({ loans: f.loans.filter((_, n) => n !== i) })}>Remove</button>
             </header>
-            <div className="grid grid-3">
+            <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", alignItems: "start" }}>
               <BrandField value={l.brand} onChange={(brand) => setLoan(i, { brand })} error={errs[`loans.${i}.brand`]} />
               <TextField label="Model" value={l.model} onChange={(model) => setLoan(i, { model })} />
               <TextField label="Serial number" value={l.serialNumber} onChange={(serialNumber) => setLoan(i, { serialNumber })} />
@@ -217,15 +196,20 @@ export function CustomerJobEditor({ customerId = "", accountId, jobId, onChangeC
         ))}
       </section>
 
-      <section className="card" style={{ marginTop: 16 }}>
-        <Checkbox label="E-mail the customer when saving" checked={f.notify} onChange={(notify) => set({ notify })}
-          hint={personal ? "Sent to this person, with the status and a link to the portal." : "Sent to the customer's accounts that see this branch, with the status and a link to the portal."} />
+      <section className="card job-compact" style={{ marginTop: 12 }}>
+        <div className="grid" style={{ gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr)", alignItems: "start" }}>
+          <SelectField label="Repair status" keepOrder value={f.status} onChange={(status) => set({ status })} options={JOB_STATUSES} />
+          <SelectField label="Invoice" keepOrder value={f.invoiceStatus} onChange={(invoiceStatus) => set({ invoiceStatus })} options={INVOICE_STATUSES} />
+          <TextField label="Remarks (shown to the customer)" multiline rows={1} value={f.notes} onChange={(notes) => set({ notes })} />
+        </div>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16, flexWrap: "wrap", marginTop: 4 }}>
+          <Checkbox label="E-mail the customer when saving" checked={f.notify} onChange={(notify) => set({ notify })} />
+          <div className="btn-row">
+            <a className="btn btn-secondary" href={back}>Cancel</a>
+            <button className="btn btn-primary" disabled={busy || (!personal && !f.locationId)} onClick={save}>{busy ? "Saving…" : "Save"}</button>
+          </div>
+        </div>
       </section>
-
-      <div className="btn-row" style={{ marginTop: 16, justifyContent: "flex-end" }}>
-        <a className="btn btn-secondary" href={back}>Cancel</a>
-        <button className="btn btn-primary" disabled={busy || (!personal && !f.locationId)} onClick={save}>{busy ? "Saving…" : "Save"}</button>
-      </div>
     </>
   );
 }

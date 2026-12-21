@@ -120,6 +120,17 @@ input[type="date"]::-webkit-calendar-picker-indicator { cursor: pointer; opacity
 .device-card > header { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); margin-bottom: var(--space-3); }
 .device-card > header strong { color: var(--color-navy); }
 .device-card .grid + .grid, .device-card .grid + .field, .device-card .field + .grid { margin-top: var(--space-3); }
+/* Repair job form: compact, so a job fits on one screen with little scrolling. */
+.job-compact { padding: var(--space-3) var(--space-4); }
+.job-compact textarea { field-sizing: content; max-height: 240px; }
+.job-compact .field { margin-bottom: var(--space-2); gap: 4px; }
+.job-compact textarea { min-height: 42px; }
+.job-compact h2 { font-size: 1.0625rem; }
+.job-compact > .page-header { margin-bottom: var(--space-2) !important; }
+.job-compact .device-card { padding: var(--space-3); margin-bottom: var(--space-2); }
+.job-compact .device-card > header { margin-bottom: var(--space-2); }
+.job-compact .device-card .grid + .field { margin-top: 0; }
+.job-compact .checkbox, .job-compact .check { margin: 0; }
 input:focus, select:focus, textarea:focus { outline: none; border-color: var(--color-primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 18%, transparent); }
 input[aria-invalid="true"], textarea[aria-invalid="true"] { border-color: var(--color-danger); }
 .check { display: flex; align-items: center; gap: var(--space-2); min-height: 36px; cursor: pointer; font-weight: 500; }
