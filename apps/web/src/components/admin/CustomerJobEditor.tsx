@@ -129,7 +129,7 @@ export function CustomerJobEditor({ customerId = "", accountId, jobId, onChangeC
         </div>
       </div>
 
-      <div className={jobId ? "split" : undefined}>
+      <div>
         <section className="card">
           {personal ? null : (
             <div className="form-group">
@@ -162,14 +162,7 @@ export function CustomerJobEditor({ customerId = "", accountId, jobId, onChangeC
             <TextField label="Remarks (shown to the customer)" multiline rows={3} value={f.notes} onChange={(notes) => set({ notes })} />
           </div>
         </section>
-        {/* Work order and invoice are added once the job exists (not in the New repair job form). */}
-        {jobId ? (
-          <aside className="card">
-            <h2 style={{ marginTop: 0 }}>Documents</h2>
-            <FilePicker customerId={customerId} accountId={accountId} label="Work order (werkbon, PDF)" value={f.workOrder} onChange={(workOrder) => set({ workOrder })} />
-            <FilePicker customerId={customerId} accountId={accountId} label="Invoice (factuur, PDF)" value={f.invoice} onChange={(invoice) => set({ invoice })} />
-          </aside>
-        ) : null}
+        {/* No Documents box: a work order or invoice already attached to a job stays attached (sent back unchanged on save). */}
       </div>
 
       <section className="card" style={{ marginTop: 16 }}>
