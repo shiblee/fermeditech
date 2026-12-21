@@ -490,5 +490,7 @@ th[style*="right"] .th-sort, th.num .th-sort { justify-content: flex-end; }
 .th-sort:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; border-radius: 4px; }
 .th-sort-icon { flex: none; }
 .th-sort-icon path { fill: currentColor; opacity: .25; }
+/* A wide table (many columns) that must fit a 1366 px screen: narrower cell padding. */
+table.data.tight td, table.data.tight th:not([aria-sort]), table.data.tight .th-sort { padding-left: var(--space-3); padding-right: var(--space-3); }
 .th-sort:hover .th-sort-icon path { opacity: .45; }
 .th-sort-icon path.on { opacity: 1; fill: var(--color-primary); }

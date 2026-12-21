@@ -419,7 +419,7 @@ class CustomersController extends Controller
             ->sortBy([fn ($a, $b) => ($b['status'] === 'PENDING') <=> ($a['status'] === 'PENDING'), fn ($a, $b) => strcmp((string) $b['since'], (string) $a['since'])])->values();
         // A click on a column header (?sort=name, -name, …) sorts the whole list; empty values go last.
         $key = ltrim((string) $p['sort'], '-');
-        if (in_array($key, ['name', 'email', 'phone', 'city', 'company', 'status', 'since'], true)) {
+        if (in_array($key, ['name', 'email', 'phone', 'city', 'company', 'status', 'since', 'jobs'], true)) {
             $sign = str_starts_with((string) $p['sort'], '-') ? -1 : 1;
             $rows = $rows->sort(function ($a, $b) use ($key, $sign) {
                 $x = (string) ($a[$key] ?? '');

@@ -83,16 +83,16 @@ export function CustomersDirectory() {
       ) : (
         <>
           <div className="table-wrap">
-            <table className="data">
-              <thead><tr><SortTh s={s} k="company">Logo</SortTh><SortTh s={s} k="name">Name / company</SortTh><SortTh s={s} k="email">E-mail</SortTh><SortTh s={s} k="phone">Phone</SortTh><SortTh s={s} k="city">City</SortTh><th>Password</th><SortTh s={s} k="status">Status</SortTh><th><span className="visually-hidden">Actions</span></th></tr></thead>
+            <table className="data tight">
+              <thead><tr><SortTh s={s} k="company">Logo</SortTh><SortTh s={s} k="name">Name / company</SortTh><SortTh s={s} k="email">E-mail</SortTh><SortTh s={s} k="phone">Phone</SortTh><SortTh s={s} k="city">City</SortTh><th>Password</th><SortTh s={s} k="jobs">Jobs</SortTh><SortTh s={s} k="status">Status</SortTh><th><span className="visually-hidden">Actions</span></th></tr></thead>
               <tbody>
                 {data.items.map((r) => {
                   const link = href(r);
                   return (
                     <tr key={`${r.kind}-${r.id}`} style={r.status === "PENDING" ? { boxShadow: "inset 3px 0 0 var(--color-warning)" } : undefined}>
                       <td>
-                        <span style={{ display: "grid", placeItems: "center", width: 96, height: 40, background: "#fff", border: "1px solid var(--color-border)", borderRadius: 8 }}>
-                          {r.companyLogo ? <img src={r.companyLogo} alt={r.company ?? ""} title={r.company} style={{ maxWidth: 84, maxHeight: 32 }} /> : <span className="muted small">—</span>}
+                        <span style={{ display: "grid", placeItems: "center", width: 80, height: 36, background: "#fff", border: "1px solid var(--color-border)", borderRadius: 8 }}>
+                          {r.companyLogo ? <img src={r.companyLogo} alt={r.company ?? ""} title={r.company} style={{ maxWidth: 70, maxHeight: 28 }} /> : <span className="muted small">—</span>}
                         </span>
                       </td>
                       <td>
@@ -103,6 +103,9 @@ export function CustomersDirectory() {
                       <td className="small" style={{ whiteSpace: "nowrap" }}>{r.phone || <span className="muted">—</span>}</td>
                       <td className="small">{r.city || <span className="muted">—</span>}</td>
                       <td className="small mono" style={{ whiteSpace: "nowrap" }}>{r.kind === "person" ? (r.password || <span className="muted">not set</span>) : <span className="muted">—</span>}</td>
+                      <td className="small">{r.kind === "person"
+                        ? (r.jobs ? <a href={`/admin/jobs?customer=person:${r.id}`} title={`Show the jobs of ${r.name}`}>{r.jobs}</a> : "0")
+                        : <span className="muted">—</span>}</td>
                       <td><span className={`badge badge-${STATUS[r.status]?.tone ?? "neutral"}`}>{STATUS[r.status]?.label ?? r.status}</span></td>
                       <td style={{ whiteSpace: "nowrap" }}>
                         {r.request ? (
