@@ -16,7 +16,8 @@ export interface CustomerMe {
   organization: { id: string; name: string; email: string; phone: string; logo: FileRef | null; loanTerms: FileRef | null } | null;
   location: { id: string; name: string } | null;
   user: { name: string; email: string; locale: string; phone?: string };
-  profile?: { address: string; postalCode: string; city: string; contactPerson: string; facilityManager: string };
+  company?: { name: string; logo: string | null } | null;
+  profile?: { companyId?: string; address: string; postalCode: string; city: string; contactPerson: string; facilityManager: string };
 }
 export interface Portal { me: CustomerMe; lang: PortalLang; t: (k: PortalKey, v?: Record<string, string | number>) => string }
 

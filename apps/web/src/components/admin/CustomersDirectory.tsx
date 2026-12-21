@@ -5,12 +5,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, ApiError, errorText } from "@/lib/admin-api";
 import { Alert, Dialog, Empty, fmtDate, Pagination, Select, SkeletonRows, TextField, useToast } from "@/components/admin/ui";
-import { makePassword, PASSWORD_MIN, PasswordField } from "@/components/admin/CustomerPortalAdmin";
+import { CompanyField, makePassword, PASSWORD_MIN, PasswordField, useCompanies } from "@/components/admin/CustomerPortalAdmin";
 import { SortTh, useSort } from "@/components/admin/sort";
 import { RequestDetails, type AccessRequest } from "./CustomerAccessRequests";
 
 interface Row {
-  kind: "request" | "person" | "organization"; id: string; name: string; email: string; phone: string; city?: string; password?: string;
+  kind: "request" | "person" | "organization"; id: string; name: string; email: string; phone: string; city?: string; company?: string; password?: string;
   status: "PENDING" | "ACTIVE" | "BLOCKED" | "REJECTED"; jobs: number; since: string | null; request: AccessRequest | null;
 }
 interface Page { items: Row[]; total: number; pageCount: number; counts: Record<string, number> }
@@ -25,8 +25,9 @@ const KIND: Record<Row["kind"], string> = { request: "Request", person: "Person"
 const href = (r: Row) => (r.kind === "person" ? `/admin/customer-accounts/${r.id}` : r.kind === "organization" ? `/admin/customers/${r.id}` : null);
 
 export function CustomersDirectory() {
-  const initialStatus = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("status") ?? "" : "";
-  const [f, setF] = useState({ q: "", status: initialStatus });
+  const params = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
+  const [f, setF] = useState({ q: "", status: params?.get("status") ?? "", company: params?.get("company") ?? "" });
+  const companies = useCompanies();
   const [page, setPage] = useState(1);
   const s = useSort(null, () => setPage(1));
   const [data, setData] = useState<Page | null>(null);
@@ -38,6 +39,7 @@ export function CustomersDirectory() {
     if (s.param) qs.set("sort", s.param);
     if (f.q) qs.set("q", f.q);
     if (f.status) qs.set("status", f.status);
+    if (f.company) qs.set("company", f.company);
     api<Page>(`/admin/customer-directory?${qs}`).then((d) => { setData(d); setError(""); }).catch((e) => setError(errorText(e)));
   }, [f, page, s.param]);
   useEffect(() => { const h = setTimeout(load, 200); return () => clearTimeout(h); }, [load]);
@@ -65,19 +67,25 @@ export function CustomersDirectory() {
         </Alert>
       ) : null}
       <div className="inquiry-toolbar toolbar-search-first">
-        <input type="search" aria-label="Search customers" placeholder="Name, e-mail, phone or city…" value={f.q} onChange={(e) => setFilter({ q: e.target.value })} />
+        <input type="search" aria-label="Search customers" placeholder="Name, e-mail, phone, city or company…" value={f.q} onChange={(e) => setFilter({ q: e.target.value })} />
         <Select keepOrder aria-label="Filter by status" value={f.status} onChange={(e) => setFilter({ status: e.target.value })}>
           <option value="">All customers{data ? ` (${all})` : ""}</option>
           {Object.entries(STATUS).map(([k, s]) => <option key={k} value={k}>{s.label}{data ? ` (${data.counts[k] ?? 0})` : ""}</option>)}
         </Select>
+        {companies?.length ? (
+          <Select keepOrder aria-label="Filter by company" value={f.company} onChange={(e) => setFilter({ company: e.target.value })}>
+            <option value="">All companies</option>
+            {companies.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </Select>
+        ) : null}
       </div>
       {!data ? <SkeletonRows /> : data.items.length === 0 ? (
-        <div className="card"><Empty icon="users" title="Nothing here">{f.status || f.q ? "No customers match these filters." : "No customers yet. People ask for access on the website at /en/customer/request-access."}</Empty></div>
+        <div className="card"><Empty icon="users" title="Nothing here">{f.status || f.q || f.company ? "No customers match these filters." : "No customers yet. People ask for access on the website at /en/customer/request-access."}</Empty></div>
       ) : (
         <>
           <div className="table-wrap">
             <table className="data">
-              <thead><tr><SortTh s={s} k="name">Name</SortTh><SortTh s={s} k="email">E-mail</SortTh><SortTh s={s} k="phone">Phone</SortTh><SortTh s={s} k="city">City</SortTh><th>Password</th><SortTh s={s} k="status">Status</SortTh><SortTh s={s} k="since">Since</SortTh><th><span className="visually-hidden">Actions</span></th></tr></thead>
+              <thead><tr><SortTh s={s} k="name">Name / company</SortTh><SortTh s={s} k="email">E-mail</SortTh><SortTh s={s} k="phone">Phone</SortTh><SortTh s={s} k="city">City</SortTh><th>Password</th><SortTh s={s} k="status">Status</SortTh><SortTh s={s} k="since">Since</SortTh><th><span className="visually-hidden">Actions</span></th></tr></thead>
               <tbody>
                 {data.items.map((r) => {
                   const link = href(r);
@@ -85,7 +93,7 @@ export function CustomersDirectory() {
                     <tr key={`${r.kind}-${r.id}`} style={r.status === "PENDING" ? { boxShadow: "inset 3px 0 0 var(--color-warning)" } : undefined}>
                       <td>
                         <strong>{r.name}</strong>
-                        <div className="small muted">{KIND[r.kind]}</div>
+                        <div className="small muted">{r.company || KIND[r.kind]}</div>
                       </td>
                       <td className="small" style={{ whiteSpace: "nowrap" }}>{r.email || <span className="muted">—</span>}</td>
                       <td className="small" style={{ whiteSpace: "nowrap" }}>{r.phone || <span className="muted">—</span>}</td>
@@ -118,7 +126,8 @@ export function CustomersDirectory() {
 /** The admin adds a customer directly (a personal account, like an approved request), then opens their page. */
 function NewCustomer({ onClose }: { onClose: () => void }) {
   const toast = useToast();
-  const [v, setV] = useState({ name: "", email: "", phone: "", address: "", postalCode: "", city: "", contactPerson: "", facilityManager: "", password: makePassword() });
+  const companies = useCompanies();
+  const [v, setV] = useState({ name: "", email: "", phone: "", companyId: "", address: "", postalCode: "", city: "", contactPerson: "", facilityManager: "", password: makePassword() });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const set = (p: Partial<typeof v>) => { setV({ ...v, ...p }); setErrors({}); };
@@ -146,6 +155,7 @@ function NewCustomer({ onClose }: { onClose: () => void }) {
     </>}>
       <form onSubmit={(e) => { e.preventDefault(); save(); }} noValidate>
         <TextField label="Name" required max={200} value={v.name} onChange={(name) => set({ name })} error={errors.name} />
+        <CompanyField value={v.companyId} onChange={(companyId) => set({ companyId })} companies={companies} />
         <TextField label="E-mail" type="email" required max={200} value={v.email} onChange={(email) => set({ email })} error={errors.email} hint="The customer signs in to the customer portal with this address." />
         <TextField label="Phone" type="tel" max={60} value={v.phone} onChange={(phone) => set({ phone })} error={errors.phone} />
         <TextField label="Address" max={200} value={v.address} onChange={(address) => set({ address })} error={errors.address} />

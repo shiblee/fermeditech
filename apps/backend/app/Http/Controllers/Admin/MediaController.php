@@ -62,14 +62,15 @@ class MediaController extends Controller
         return response()->json(MediaFiles::present($media));
     }
 
-    /** Where is this file used? Page sections, settings, document versions, product images, manufacturer logos. */
+    /** Where is this file used? Page sections, settings, document versions, product images, manufacturer and company logos. */
     private static function usage(string $storageKey, string $id): int
     {
         $needle = '%'.explode('.', $storageKey)[0].'%';
 
         return (int) DB::selectOne('SELECT count(*) AS n FROM page_sections WHERE CAST(data AS CHAR) LIKE ?', [$needle])->n
             + (int) DB::selectOne('SELECT count(*) AS n FROM settings WHERE CAST(value AS CHAR) LIKE ?', [$needle])->n
-            + DocumentVersion::where('media_id', $id)->count() + ProductImage::where('media_id', $id)->count() + Manufacturer::where('logo_id', $id)->count();
+            + DocumentVersion::where('media_id', $id)->count() + ProductImage::where('media_id', $id)->count() + Manufacturer::where('logo_id', $id)->count()
+            + \App\Models\Company::where('logo_id', $id)->count();
     }
 
     public function destroy(Request $request, string $id): Response

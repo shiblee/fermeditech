@@ -4,7 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Relations;
 
-/** Address and contacts of a CUSTOMER account: address, postal code, city, contact person, facility manager. */
+/** Company, address and contacts of a CUSTOMER account: company, postal code, city, contact person, facility manager. */
 class CustomerProfile extends Model
 {
     protected $table = 'customer_profiles';
@@ -18,11 +18,16 @@ class CustomerProfile extends Model
     protected $guarded = [];
 
     /** The fields, as column => JSON name. */
-    public const FIELDS = ['address' => 'address', 'postal_code' => 'postalCode', 'city' => 'city', 'contact_person' => 'contactPerson', 'facility_manager' => 'facilityManager'];
+    public const FIELDS = ['company_id' => 'companyId', 'address' => 'address', 'postal_code' => 'postalCode', 'city' => 'city', 'contact_person' => 'contactPerson', 'facility_manager' => 'facilityManager'];
 
     public function uniqueIds(): array
     {
         return [];
+    }
+
+    public function company(): Relations\BelongsTo
+    {
+        return $this->belongsTo(Company::class, 'company_id', 'id');
     }
 
     public function user(): Relations\BelongsTo

@@ -34,6 +34,7 @@ function Account({ me, t }: Portal) {
           <h2>{t("yourDetails")}</h2>
           <dl className="inquiry-facts">
             <div><dt>{t("name")}</dt><dd>{me.user.name}</dd></div>
+            {me.company ? <div><dt>{t("company")}</dt><dd>{me.company.logo ? <img src={me.company.logo} alt="" style={{ display: "block", maxWidth: 160, maxHeight: 56, marginBottom: 4 }} /> : null}{me.company.name}</dd></div> : null}
             {me.organization ? <div><dt>{t("organization")}</dt><dd>{me.organization.name}</dd></div> : null}
             {me.location ? <div><dt>{t("branch")}</dt><dd>{me.location.name}</dd></div> : null}
             <div><dt>{t("signInEmail")}</dt><dd>{me.user.email}</dd></div>

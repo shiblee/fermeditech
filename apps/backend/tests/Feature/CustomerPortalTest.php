@@ -256,6 +256,48 @@ class CustomerPortalTest extends TestCase
         $this->api('POST', '/api/admin/customer-accounts', ['name' => 'Wacht', 'email' => 'wacht@example.test', 'password' => 'wacht-123'])->assertStatus(409)->assertJsonPath('error.code', 'REQUEST_PENDING');
     }
 
+    public function test_companies_and_the_customers_linked_to_them(): void
+    {
+        $this->signIn($this->makeUser())->assertOk();
+        $this->api('POST', '/api/admin/companies', ['name' => 'A'])->assertStatus(400)->assertJsonPath('error.details.0.path', 'name');
+        // A logo must be an uploaded image.
+        $this->api('POST', '/api/admin/companies', ['name' => 'Axion Continu', 'logoId' => '0192d4f0-0000-7000-8000-000000000000'])->assertStatus(400);
+        $axion = $this->api('POST', '/api/admin/companies', ['name' => ' Axion Continu '])->assertCreated()->json('id');
+        $this->api('POST', '/api/admin/companies', ['name' => 'Axion Continu'])->assertStatus(409)->assertJsonPath('error.details.0.path', 'name');
+        $other = $this->api('POST', '/api/admin/companies', ['name' => 'Other Care'])->assertCreated()->json('id');
+        $this->api('PUT', "/api/admin/companies/{$other}", ['name' => 'Axion Continu'])->assertStatus(409);
+        $this->api('PUT', "/api/admin/companies/{$other}", ['name' => 'Zorggroep Zuid'])->assertOk();
+        // A customer is linked to a company when created or edited; an unknown company is refused.
+        $this->api('POST', '/api/admin/customer-accounts', ['name' => 'Domstate', 'email' => 'dom@example.test', 'password' => 'domstate-1', 'companyId' => '0192d4f0-0000-7000-8000-000000000000'])
+            ->assertStatus(400)->assertJsonPath('error.details.0.path', 'companyId');
+        $dom = $this->api('POST', '/api/admin/customer-accounts', ['name' => 'Domstate', 'email' => 'dom@example.test', 'password' => 'domstate-1', 'companyId' => $axion])->assertCreated()->json('id');
+        $solo = $this->api('POST', '/api/admin/customer-accounts', ['name' => 'Jan Solo', 'email' => 'jan@example.test', 'password' => 'jansolo-1'])->assertCreated()->json('id');
+        $this->api('GET', "/api/admin/customer-accounts/{$dom}")->assertJsonPath('companyId', $axion)->assertJsonPath('company', 'Axion Continu');
+        $this->api('GET', "/api/admin/customer-accounts/{$solo}")->assertJsonPath('companyId', '')->assertJsonPath('company', '');
+        $this->api('GET', '/api/admin/companies')->assertJsonPath('items.0.name', 'Axion Continu')->assertJsonPath('items.0.customers', 1)->assertJsonPath('items.1.customers', 0);
+        // The Customers list shows the company, filters by it and finds customers by its name.
+        $this->api('GET', "/api/admin/customer-directory?company={$axion}")->assertJsonPath('total', 1)->assertJsonPath('items.0.company', 'Axion Continu');
+        $this->api('GET', '/api/admin/customer-directory?q=axion')->assertJsonPath('total', 1)->assertJsonPath('items.0.name', 'Domstate');
+        $this->api('GET', '/api/admin/customer-accounts?q=axion')->assertJsonCount(1, 'items');
+        // Moving to another company and back to none.
+        $this->api('PUT', "/api/admin/customer-accounts/{$dom}", ['name' => 'Domstate', 'companyId' => $other])->assertOk();
+        $this->api('GET', "/api/admin/customer-accounts/{$dom}")->assertJsonPath('company', 'Zorggroep Zuid');
+        $this->api('PUT', "/api/admin/customer-accounts/{$dom}", ['name' => 'Domstate', 'companyId' => $axion])->assertOk();
+        // The customer sees the company on the Account page.
+        $this->signOut();
+        $this->signIn(User::findOrFail($dom), 'domstate-1', 'customer')->assertOk();
+        $this->api('GET', '/api/customer/me')->assertOk()->assertJsonPath('company.name', 'Axion Continu')->assertJsonPath('company.logo', null);
+        $this->signOut();
+        $this->signIn(User::findOrFail($solo), 'jansolo-1', 'customer')->assertOk();
+        $this->api('GET', '/api/customer/me')->assertOk()->assertJsonPath('company', null);
+        $this->signOut();
+        $this->signIn($this->makeUser())->assertOk();
+        $this->api('PUT', "/api/admin/customer-accounts/{$dom}", ['name' => 'Domstate', 'companyId' => ''])->assertOk();
+        $this->api('GET', "/api/admin/customer-accounts/{$dom}")->assertJsonPath('companyId', '');
+        // Companies cannot be deleted.
+        $this->api('DELETE', "/api/admin/companies/{$axion}")->assertStatus(404);
+    }
+
     public function test_personal_accounts_see_only_their_own_repairs(): void
     {
         $c = $this->customer();

@@ -4,22 +4,23 @@
 import { use, useEffect, useState } from "react";
 import { api, errorText } from "@/lib/admin-api";
 import { Alert, fmtDate, SkeletonRows, TextField, useToast } from "@/components/admin/ui";
-import { fieldErrorsOf, PASSWORD_MIN, PasswordField } from "@/components/admin/CustomerPortalAdmin";
+import { CompanyField, fieldErrorsOf, PASSWORD_MIN, PasswordField, useCompanies } from "@/components/admin/CustomerPortalAdmin";
 
 interface Job { id: string; orderNumber: string; status: string; invoiceStatus: string; pickupDate: string | null; deliveryDate: string | null; contactName: string; itemCount: number; hasWorkOrder: boolean; hasInvoice: boolean }
-interface Profile { address: string; postalCode: string; city: string; contactPerson: string; facilityManager: string }
+interface Profile { companyId: string; address: string; postalCode: string; city: string; contactPerson: string; facilityManager: string }
 interface Account extends Profile { id: string; name: string; email: string; phone: string; password: string; jobs: number; createdAt: string; repairs: Job[] }
 
 export default function PersonalAccountPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const toast = useToast();
   const [a, setA] = useState<Account | null>(null);
-  const [form, setForm] = useState({ name: "", phone: "", password: "", address: "", postalCode: "", city: "", contactPerson: "", facilityManager: "" });
+  const companies = useCompanies();
+  const [form, setForm] = useState({ name: "", phone: "", companyId: "", password: "", address: "", postalCode: "", city: "", contactPerson: "", facilityManager: "" });
   const [errs, setErrs] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const load = () => api<Account>(`/admin/customer-accounts/${id}`)
-    .then((r) => { setA(r); setForm({ name: r.name, phone: r.phone, password: r.password, address: r.address, postalCode: r.postalCode, city: r.city, contactPerson: r.contactPerson, facilityManager: r.facilityManager }); })
+    .then((r) => { setA(r); setForm({ name: r.name, phone: r.phone, companyId: r.companyId, password: r.password, address: r.address, postalCode: r.postalCode, city: r.city, contactPerson: r.contactPerson, facilityManager: r.facilityManager }); })
     .catch((e) => setError(errorText(e)));
   useEffect(() => { load(); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -58,6 +59,7 @@ export default function PersonalAccountPage({ params }: { params: Promise<{ id: 
           <TextField label="Name" required value={form.name} onChange={(name) => setForm({ ...form, name })} error={errs.name} />
           <TextField label="Phone" type="tel" value={form.phone} onChange={(phone) => setForm({ ...form, phone })} error={errs.phone} />
         </div>
+        <CompanyField value={form.companyId} onChange={(companyId) => setForm({ ...form, companyId })} companies={companies} />
         <div className="field" style={{ marginTop: 16 }}>
           <span className="label">E-mail (signs in with)</span>
           <span style={{ overflowWrap: "anywhere" }}>{a.email}</span>

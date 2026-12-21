@@ -37,13 +37,17 @@ class CustomerAreaController extends Controller
     {
         $m = self::m($request);
         $user = AuthContext::of($request)->user;
+        $profile = \App\Models\CustomerProfile::with('company')->find($user->id);
+        $company = $profile?->company;
+        $logo = $company ? (\App\Http\Controllers\Admin\CompaniesController::logos([$company])[$company->id]['small'] ?? null) : null;
 
         return response()->json([
             'personal' => CustomerPortal::isPersonal($m),
             'organization' => CustomerPortal::isPersonal($m) ? null : CustomerPortal::organization($m->organization, self::FILES),
             'location' => $m->location_id ? ['id' => $m->location_id, 'name' => CustomerLocation::find($m->location_id)?->name ?? ''] : null,
             'user' => ['name' => $user->name, 'email' => $user->email, 'locale' => $user->locale, 'phone' => $user->phone ?? ''],
-            'profile' => \App\Models\CustomerProfile::fieldsOf(\App\Models\CustomerProfile::find($user->id)),
+            'profile' => \App\Models\CustomerProfile::fieldsOf($profile),
+            'company' => $company ? ['name' => $company->name, 'logo' => $logo] : null,
         ]);
     }
 

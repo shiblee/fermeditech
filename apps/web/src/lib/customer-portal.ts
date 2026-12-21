@@ -65,6 +65,7 @@ const T = {
   facilityManager: ["Facilitair manager", "Facility manager"],
   address: ["Adres", "Address"],
   postalCity: ["Postcode en plaats", "Postal code and city"],
+  company: ["Bedrijf", "Company"],
   tabRepairs: ["Reparaties", "Repairs"],
   tabLoans: ["Bruikleen product(en)", "Loan equipment"],
   serialNumber: ["Serienummer", "Serial number"],

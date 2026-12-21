@@ -376,12 +376,14 @@ class CustomersController extends Controller
 
     /**
      * Customers: one list of everyone the portal knows. A request that is new or rejected is listed as such; an
-     * approved request is the person's account (with the request date). ?q (name, e-mail, phone), ?status (PENDING, ACTIVE, BLOCKED, REJECTED), ?page.
+     * approved request is the person's account (with the request date). ?q (name, e-mail, phone, city, company), ?company (id), ?status (PENDING, ACTIVE, BLOCKED, REJECTED), ?page.
      */
     public function customerDirectory(Request $request): JsonResponse
     {
         $p = Http::pagination($request);
-        $status = $request->validate(['status' => ['sometimes', 'nullable', Rule::in(['PENDING', 'ACTIVE', 'BLOCKED', 'REJECTED'])]])['status'] ?? null;
+        $f = $request->validate(['status' => ['sometimes', 'nullable', Rule::in(['PENDING', 'ACTIVE', 'BLOCKED', 'REJECTED'])], 'company' => ['sometimes', 'nullable', 'uuid']]);
+        $status = $f['status'] ?? null;
+        $companyId = $f['company'] ?? null;
         $people = User::where('type', 'CUSTOMER')->whereNull('deleted_at')->whereNotIn('id', CustomerUser::select('user_id'))->get();
         $jobsByOwner = CustomerRepairJob::whereNull('organization_id')->whereNotNull('owner_user_id')->selectRaw('owner_user_id, COUNT(*) AS n')->groupBy('owner_user_id')->pluck('n', 'owner_user_id');
         $requests = CustomerAccessRequest::all();
@@ -390,7 +392,8 @@ class CustomersController extends Controller
         $names = Actor::names($requests->pluck('handled_by')->filter());
         $accounts = $people->pluck('id', 'id');
         $orgNames = CustomerOrganization::pluck('name', 'id');
-        $places = CustomerProfile::whereIn('user_id', $people->pluck('id'))->pluck('city', 'user_id');
+        $profiles = CustomerProfile::whereIn('user_id', $people->pluck('id'))->get(['user_id', 'city', 'company_id'])->keyBy('user_id');
+        $companyNames = \App\Models\Company::pluck('name', 'id');
 
         $rows = collect();
         foreach ($requests as $r) {
@@ -399,20 +402,21 @@ class CustomersController extends Controller
                 continue;
             }
             $rows->push(['kind' => 'request', 'id' => $r->id, 'name' => $r->name, 'email' => $r->email, 'phone' => $r->phone ?? '', 'status' => $r->status === 'APPROVED' ? 'ACTIVE' : $r->status,
-                'city' => '', 'jobs' => 0, 'since' => Model::iso($r->created_at), 'request' => self::requestItem($r, $orgNames, $names, $accounts)]);
+                'city' => '', 'company' => '', 'jobs' => 0, 'since' => Model::iso($r->created_at), 'request' => self::requestItem($r, $orgNames, $names, $accounts)]);
         }
         foreach ($people as $u) {
             $rows->push(['kind' => 'person', 'id' => $u->id, 'name' => $u->name, 'email' => $u->email, 'phone' => $u->phone ?? '', 'status' => $u->is_active ? 'ACTIVE' : 'BLOCKED',
-                'city' => (string) ($places[$u->id] ?? ''), 'password' => CustomerProfile::passwordOf($u->id), 'jobs' => (int) ($jobsByOwner[$u->id] ?? 0), 'since' => Model::iso($requestedAt[$u->id] ?? $u->created_at), 'request' => null]);
+                'city' => (string) ($profiles[$u->id]->city ?? ''), 'company' => (string) ($companyNames[$profiles[$u->id]->company_id ?? ''] ?? ''), 'companyId' => (string) ($profiles[$u->id]->company_id ?? ''), 'password' => CustomerProfile::passwordOf($u->id), 'jobs' => (int) ($jobsByOwner[$u->id] ?? 0), 'since' => Model::iso($requestedAt[$u->id] ?? $u->created_at), 'request' => null]);
         }
         $counts = $rows->countBy('status');
         $needle = mb_strtolower($p['q'] ?? '');
         $rows = $rows->filter(fn ($r) => (! $status || $r['status'] === $status)
-            && ($needle === '' || str_contains(mb_strtolower($r['name'].' '.$r['email'].' '.$r['phone'].' '.$r['city']), $needle)))
+            && ($needle === '' || str_contains(mb_strtolower($r['name'].' '.$r['email'].' '.$r['phone'].' '.$r['city'].' '.$r['company']), $needle))
+            && (! $companyId || ($r['companyId'] ?? '') === $companyId))
             ->sortBy([fn ($a, $b) => ($b['status'] === 'PENDING') <=> ($a['status'] === 'PENDING'), fn ($a, $b) => strcmp((string) $b['since'], (string) $a['since'])])->values();
         // A click on a column header (?sort=name, -name, …) sorts the whole list; empty values go last.
         $key = ltrim((string) $p['sort'], '-');
-        if (in_array($key, ['name', 'email', 'phone', 'city', 'status', 'since'], true)) {
+        if (in_array($key, ['name', 'email', 'phone', 'city', 'company', 'status', 'since'], true)) {
             $sign = str_starts_with((string) $p['sort'], '-') ? -1 : 1;
             $rows = $rows->sort(function ($a, $b) use ($key, $sign) {
                 $x = (string) ($a[$key] ?? '');
@@ -701,7 +705,8 @@ class CustomersController extends Controller
     private static function personalRow(User $u, int $jobs): array
     {
         return ['id' => $u->id, 'name' => $u->name, 'email' => $u->email, 'phone' => $u->phone ?? '', 'canSignIn' => (bool) $u->is_active,
-            'jobs' => $jobs, 'createdAt' => Model::iso($u->created_at), 'password' => CustomerProfile::passwordOf($u->id)] + CustomerProfile::fieldsOf(CustomerProfile::find($u->id));
+            'jobs' => $jobs, 'createdAt' => Model::iso($u->created_at), 'password' => CustomerProfile::passwordOf($u->id)]
+            + CustomerProfile::fieldsOf($p = CustomerProfile::with('company')->find($u->id)) + ['company' => (string) ($p?->company?->name ?? '')];
     }
 
     /** Personal accounts, newest first: ?q (name, e-mail, phone). */
@@ -711,7 +716,8 @@ class CustomersController extends Controller
         $rows = User::where('type', 'CUSTOMER')->whereNull('deleted_at')->whereNotIn('id', CustomerUser::select('user_id'))
             ->when($q !== '', fn ($w) => $w->where(fn ($x) => $x->where('name', 'like', "%{$q}%")->orWhere('email', 'like', "%{$q}%")->orWhere('phone', 'like', "%{$q}%")
                 ->orWhereIn('id', CustomerProfile::where('city', 'like', "%{$q}%")->orWhere('address', 'like', "%{$q}%")->orWhere('postal_code', 'like', "%{$q}%")
-                    ->orWhere('contact_person', 'like', "%{$q}%")->orWhere('facility_manager', 'like', "%{$q}%")->select('user_id'))))
+                    ->orWhere('contact_person', 'like', "%{$q}%")->orWhere('facility_manager', 'like', "%{$q}%")
+                    ->orWhereIn('company_id', \App\Models\Company::where('name', 'like', "%{$q}%")->select('id'))->select('user_id'))))
             ->orderByDesc('created_at')->limit(500)->get();
         $jobs = CustomerRepairJob::whereNull('organization_id')->whereIn('owner_user_id', $rows->pluck('id'))->selectRaw('owner_user_id, COUNT(*) AS n')->groupBy('owner_user_id')->pluck('n', 'owner_user_id');
 
@@ -739,12 +745,13 @@ class CustomersController extends Controller
             'email' => ['required', 'email', 'max:200'],
             'phone' => ['sometimes', 'nullable', 'string', 'max:60'],
             'address' => ['sometimes', 'nullable', 'string', 'max:200'],
+            'companyId' => ['sometimes', 'nullable', 'uuid', 'exists:companies,id'],
             'postalCode' => ['sometimes', 'nullable', 'string', 'max:20'],
             'city' => ['sometimes', 'nullable', 'string', 'max:100'],
             'contactPerson' => ['sometimes', 'nullable', 'string', 'max:200'],
             'facilityManager' => ['sometimes', 'nullable', 'string', 'max:200'],
             'password' => ['required', 'nullable', 'string', 'min:'.CustomerProfile::PASSWORD_MIN, 'max:100'],
-        ], ['name.*' => 'Enter the name (at least 2 characters)', 'email.*' => 'Enter a valid e-mail address',
+        ], ['name.*' => 'Enter the name (at least 2 characters)', 'email.*' => 'Enter a valid e-mail address', 'companyId.*' => 'Choose a company from the list',
             'password.*' => 'Enter a password of at least '.CustomerProfile::PASSWORD_MIN.' characters']);
         $email = mb_strtolower(trim($b['email']));
         if (User::where('email', $email)->exists()) {
@@ -770,12 +777,13 @@ class CustomersController extends Controller
             'name' => ['required', 'string', 'min:2', 'max:200'],
             'phone' => ['sometimes', 'nullable', 'string', 'max:60'],
             'address' => ['sometimes', 'nullable', 'string', 'max:200'],
+            'companyId' => ['sometimes', 'nullable', 'uuid', 'exists:companies,id'],
             'postalCode' => ['sometimes', 'nullable', 'string', 'max:20'],
             'city' => ['sometimes', 'nullable', 'string', 'max:100'],
             'contactPerson' => ['sometimes', 'nullable', 'string', 'max:200'],
             'facilityManager' => ['sometimes', 'nullable', 'string', 'max:200'],
             'password' => ['sometimes', 'nullable', 'string', 'min:'.CustomerProfile::PASSWORD_MIN, 'max:100'],
-        ], ['name.*' => 'Enter the name (at least 2 characters)', 'password.*' => 'Enter a password of at least '.CustomerProfile::PASSWORD_MIN.' characters']);
+        ], ['name.*' => 'Enter the name (at least 2 characters)', 'companyId.*' => 'Choose a company from the list', 'password.*' => 'Enter a password of at least '.CustomerProfile::PASSWORD_MIN.' characters']);
         $u->forceFill(['name' => trim($b['name']), 'phone' => self::nullable($b['phone'] ?? null)])->save();
         CustomerProfile::saveFor($u->id, $b);
         $newPassword = (string) ($b['password'] ?? '');

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\CompaniesController;
 use App\Http\Controllers\Admin\CustomersController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\DocumentsController;
@@ -245,6 +246,11 @@ Route::prefix('admin')->middleware('admin')->group(function () {
         Route::put('/customer-accounts/{userId}', 'updateAccount');
         Route::post('/customer-accounts/{userId}/files', 'uploadAccountFile');
         Route::post('/customer-accounts/{userId}/jobs', 'storeAccountJob');
+    });
+    Route::controller(CompaniesController::class)->group(function () {
+        Route::get('/companies', 'index');
+        Route::post('/companies', 'store');
+        Route::put('/companies/{id}', 'update');
     });
     Route::controller(HolidayController::class)->group(function () {
         Route::get('/holiday', 'index')->middleware('permission:holiday.view');

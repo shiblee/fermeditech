@@ -1,8 +1,8 @@
 "use client";
 // Shared parts of the admin screens for the customer portal: file upload/picker and small helpers.
-import { useRef, useState, useId } from "react";
+import { useEffect, useRef, useState, useId } from "react";
 import { api, ApiError, errorText } from "@/lib/admin-api";
-import { useToast } from "./ui";
+import { SelectField, useToast } from "./ui";
 
 export interface FileRef { id: string; name: string; mimeType: string; url: string }
 
@@ -97,5 +97,24 @@ export function FilePicker({ customerId, accountId, value, onChange, accept = "a
         {value ? <button type="button" className="btn btn-ghost btn-sm" onClick={() => onChange(null)}>Remove</button> : null}
       </div>
     </div>
+  );
+}
+
+/** A company that customers belong to (admin → Companies). */
+export interface Company { id: string; name: string; logoId: string | null; logo: { small: string } | null; customers: number }
+
+/** The companies, by name (null while loading). */
+export function useCompanies(): Company[] | null {
+  const [items, setItems] = useState<Company[] | null>(null);
+  useEffect(() => { api<{ items: Company[] }>("/admin/companies").then((r) => setItems(r.items)).catch(() => setItems([])); }, []);
+  return items;
+}
+
+/** Picks the customer's company ("" = none). */
+export function CompanyField({ value, onChange, companies }: { value: string; onChange: (v: string) => void; companies: Company[] | null }) {
+  return (
+    <SelectField label="Company" keepOrder value={value} onChange={onChange} disabled={!companies}
+      options={[{ value: "", label: companies ? "No company" : "Loading…" }, ...(companies ?? []).map((c) => ({ value: c.id, label: c.name }))]}
+      hint={companies && !companies.length ? "No companies yet: add one under Companies." : undefined} />
   );
 }
