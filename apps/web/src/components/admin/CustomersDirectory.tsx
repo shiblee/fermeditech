@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, ApiError, errorText } from "@/lib/admin-api";
 import { Alert, Dialog, Empty, fmtDate, Pagination, Select, SkeletonRows, TextField, useToast } from "@/components/admin/ui";
-import { makePassword, PASSWORD_MIN } from "@/components/admin/CustomerPortalAdmin";
+import { makePassword, PASSWORD_MIN, PasswordField } from "@/components/admin/CustomerPortalAdmin";
 import { SortTh, useSort } from "@/components/admin/sort";
 import { RequestDetails, type AccessRequest } from "./CustomerAccessRequests";
 
@@ -155,13 +155,8 @@ function NewCustomer({ onClose }: { onClose: () => void }) {
           <TextField label="Contact person" max={200} value={v.contactPerson} onChange={(contactPerson) => set({ contactPerson })} error={errors.contactPerson} />
           <TextField label="Facility manager" max={200} value={v.facilityManager} onChange={(facilityManager) => set({ facilityManager })} error={errors.facilityManager} />
         </div>
-        <div style={{ display: "flex", gap: 8, alignItems: "flex-end" }}>
-          <div style={{ flex: 1 }}>
-            <TextField label="Password" required max={100} value={v.password} onChange={(password) => set({ password })} error={errors.password}
-              hint="The customer signs in to the customer portal with the e-mail address and this password. No e-mail is sent." />
-          </div>
-          <button type="button" className="btn btn-secondary" style={{ marginBottom: 22 }} onClick={() => set({ password: makePassword() })}>Generate</button>
-        </div>
+        <PasswordField required value={v.password} onChange={(password) => set({ password })} error={errors.password}
+          hint="The customer signs in to the customer portal with the e-mail address and this password. No e-mail is sent." />
         <button type="submit" hidden />
       </form>
     </Dialog>

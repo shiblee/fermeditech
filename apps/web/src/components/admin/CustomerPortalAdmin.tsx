@@ -1,6 +1,6 @@
 "use client";
 // Shared parts of the admin screens for the customer portal: file upload/picker and small helpers.
-import { useRef, useState } from "react";
+import { useRef, useState, useId } from "react";
 import { api, ApiError, errorText } from "@/lib/admin-api";
 import { useToast } from "./ui";
 
@@ -26,6 +26,24 @@ export function makePassword(): string {
   const chars = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   const bytes = crypto.getRandomValues(new Uint8Array(10));
   return Array.from(bytes, (b) => chars[b % chars.length]).join("");
+}
+
+/** Password box with a Generate button on the same line; hint and error below both. */
+export function PasswordField({ value, onChange, hint, error, required }: { value: string; onChange: (v: string) => void; hint?: string; error?: string; required?: boolean }) {
+  const id = useId();
+  return (
+    <div className="field">
+      <label htmlFor={id}>Password{required ? <span className="req-star" aria-hidden="true"> *</span> : null}</label>
+      <div style={{ display: "flex", gap: 8, alignItems: "stretch" }}>
+        <input id={id} type="text" value={value} required={required} maxLength={100} autoComplete="off" spellCheck={false} style={{ flex: 1, minWidth: 0 }}
+          aria-invalid={error ? true : undefined} aria-describedby={[hint ? `${id}-h` : "", error ? `${id}-e` : ""].filter(Boolean).join(" ") || undefined}
+          onChange={(e) => onChange(e.target.value)} />
+        <button type="button" className="btn btn-secondary" onClick={() => onChange(makePassword())}>Generate</button>
+      </div>
+      {hint ? <span className="hint" id={`${id}-h`}>{hint}</span> : null}
+      {error ? <span className="error" id={`${id}-e`}>{error}</span> : null}
+    </div>
+  );
 }
 
 export function fieldErrorsOf(e: unknown): Record<string, string> | null {

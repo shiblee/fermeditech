@@ -4,7 +4,7 @@
 import { use, useEffect, useState } from "react";
 import { api, errorText } from "@/lib/admin-api";
 import { Alert, fmtDate, SkeletonRows, TextField, useToast } from "@/components/admin/ui";
-import { fieldErrorsOf, makePassword, PASSWORD_MIN } from "@/components/admin/CustomerPortalAdmin";
+import { fieldErrorsOf, PASSWORD_MIN, PasswordField } from "@/components/admin/CustomerPortalAdmin";
 
 interface Job { id: string; orderNumber: string; status: string; invoiceStatus: string; pickupDate: string | null; deliveryDate: string | null; contactName: string; itemCount: number; hasWorkOrder: boolean; hasInvoice: boolean }
 interface Profile { address: string; postalCode: string; city: string; contactPerson: string; facilityManager: string }
@@ -72,13 +72,8 @@ export default function PersonalAccountPage({ params }: { params: Promise<{ id: 
           <TextField label="Facility manager" max={200} value={form.facilityManager} onChange={(facilityManager) => setForm({ ...form, facilityManager })} error={errs.facilityManager} />
         </div>
         <h3 style={{ fontSize: "1rem", margin: "20px 0 8px" }}>Customer portal sign-in</h3>
-        <div style={{ display: "flex", gap: 8, alignItems: "flex-end" }}>
-          <div style={{ flex: 1 }}>
-            <TextField label="Password" value={form.password} onChange={(password) => setForm({ ...form, password })} error={errs.password}
-              hint={a.password ? `The customer signs in with ${a.email} and this password.` : `No password set yet. Enter one (at least ${PASSWORD_MIN} characters) and save.`} />
-          </div>
-          <button type="button" className="btn btn-secondary" style={{ marginBottom: 22 }} onClick={() => setForm({ ...form, password: makePassword() })}>Generate</button>
-        </div>
+        <PasswordField value={form.password} onChange={(password) => setForm({ ...form, password })} error={errs.password}
+          hint={a.password ? `The customer signs in with ${a.email} and this password.` : `No password set yet. Enter one (at least ${PASSWORD_MIN} characters) and save.`} />
         <div className="btn-row" style={{ marginTop: 16, justifyContent: "flex-end" }}>
           <button className="btn btn-primary" disabled={busy} onClick={save}>{busy ? "Saving…" : "Save changes"}</button>
         </div>
