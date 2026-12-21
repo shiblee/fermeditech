@@ -676,10 +676,11 @@ class CustomersController extends Controller
 
             return $j;
         });
+        $invoiced = self::invoiceIfBilled($j, $request);
         $notified = $i['notify'] ? self::notify($j) : 0;
         Audit::log($request, 'customer.job_create', 'customer_repair_job', $j->id, ['orderNumber' => $j->order_number, 'devices' => count($i['items']), 'notified' => $notified]);
 
-        return response()->json(['id' => $j->id, 'orderNumber' => $j->order_number, 'notified' => $notified], 201);
+        return response()->json(['id' => $j->id, 'orderNumber' => $j->order_number, 'notified' => $notified, 'invoiced' => $invoiced], 201);
     }
 
     private static function job(string $jobId): CustomerRepairJob
@@ -707,10 +708,27 @@ class CustomersController extends Controller
             $j->forceFill($i['job'])->save();
             self::saveChildren($j, $i);
         });
+        $invoiced = self::invoiceIfBilled($j, $request);
         $notified = $i['notify'] ? self::notify($j) : 0;
         Audit::log($request, 'customer.job_update', 'customer_repair_job', $j->id, ['orderNumber' => $j->order_number, 'status' => $j->status, 'devices' => count($i['items']), 'notified' => $notified]);
 
-        return response()->json(['ok' => true, 'notified' => $notified]);
+        return response()->json(['ok' => true, 'notified' => $notified, 'invoiced' => $invoiced]);
+    }
+
+    /**
+     * A job whose invoice status is Open or Paid is billed: every save (re)makes its invoices from what was saved,
+     * so the PDFs always match the job. Returns whether invoices were made.
+     */
+    private static function invoiceIfBilled(CustomerRepairJob $j, Request $request): bool
+    {
+        $j = self::job($j->id);
+        if (! in_array($j->invoice_status, ['OPEN', 'PAID'], true) || ! $j->items->count()) {
+            return false;
+        }
+        \App\Services\JobInvoices::create($j, Actor::id($request));
+        Audit::log($request, 'customer.job_invoices', 'customer_repair_job', $j->id, ['orderNumber' => $j->order_number, 'loanInvoice' => (bool) $j->loan_invoice_file_id]);
+
+        return true;
     }
 
     /** Makes the job's invoices from what is saved: repair (always) and loan equipment (when the job has loan devices). */
@@ -856,9 +874,10 @@ class CustomersController extends Controller
 
             return $j;
         });
+        $invoiced = self::invoiceIfBilled($j, $request);
         $notified = $i['notify'] ? self::notify($j) : 0;
         Audit::log($request, 'customer.job_create', 'customer_repair_job', $j->id, ['orderNumber' => $j->order_number, 'owner' => $u->email, 'devices' => count($i['items']), 'notified' => $notified]);
 
-        return response()->json(['id' => $j->id, 'orderNumber' => $j->order_number, 'notified' => $notified], 201);
+        return response()->json(['id' => $j->id, 'orderNumber' => $j->order_number, 'notified' => $notified, 'invoiced' => $invoiced], 201);
     }
 }

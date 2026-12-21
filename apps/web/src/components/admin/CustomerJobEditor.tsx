@@ -99,8 +99,8 @@ export function CustomerJobEditor({ customerId = "", accountId, jobId, onChangeC
     set({ locationId, contactName: f.contactName || l?.contactName || "", contactPhone: f.contactPhone || l?.phone || "" });
   };
 
-  /** Saves the job; with invoices, then makes the repair (and loan) invoice from what was saved and stays on the page. */
-  const save = async (invoices = false) => {
+  /** Saves the job. With the invoice status Open or Paid the server (re)makes the invoices from what was saved. */
+  const save = async () => {
     setBusy(true); setErrs({});
     const body = {
       locationId: f.locationId, status: f.status, pickupDate: f.pickupDate || null, deliveryDate: f.deliveryDate || null,
@@ -110,16 +110,12 @@ export function CustomerJobEditor({ customerId = "", accountId, jobId, onChangeC
       loans: f.loans.filter((l) => l.brand.trim() || l.model.trim() || l.serialNumber.trim()).map((l) => ({ ...l, deliveredOn: l.deliveredOn || null, returnedOn: l.returnedOn || null })),
     };
     try {
-      const r = jobId ? await api<{ notified: number }>(`/admin/customer-jobs/${jobId}`, { method: "PUT", body })
-        : await api<{ notified: number }>(personal ? `/admin/customer-accounts/${accountId}/jobs` : `/admin/customers/${customerId}/jobs`, { body });
-      if (invoices && jobId) {
-        const j = await api<any>(`/admin/customer-jobs/${jobId}/invoices`, { method: "POST" });
-        setF((cur) => cur && { ...cur, notify: false, invoiceStatus: j.invoiceStatus, repairInvoice: j.repairInvoice, loanInvoice: j.loanInvoice, invoicesCreatedAt: j.invoicesCreatedAt });
-        toast(j.loanInvoice ? "Saved; repair and loan equipment invoices created" : "Saved; repair invoice created");
-        setBusy(false);
-        return;
-      }
-      toast(r.notified ? (personal ? `Repair job saved; ${customer?.name ?? "the customer"} has been e-mailed` : `Repair job saved; ${r.notified} account(s) e-mailed`) : "Repair job saved");
+      const r = jobId ? await api<{ notified: number; invoiced?: boolean }>(`/admin/customer-jobs/${jobId}`, { method: "PUT", body })
+        : await api<{ notified: number; invoiced?: boolean }>(personal ? `/admin/customer-accounts/${accountId}/jobs` : `/admin/customers/${customerId}/jobs`, { body });
+      const parts = ["Repair job saved"];
+      if (r.invoiced) parts.push(f.loans.length ? "repair and loan equipment invoices made" : "repair invoice made");
+      if (r.notified) parts.push(personal ? `${customer?.name ?? "the customer"} has been e-mailed` : `${r.notified} account(s) e-mailed`);
+      toast(parts.join("; "));
       location.href = back;
     } catch (e) {
       const fe = fieldErrorsOf(e);
@@ -217,7 +213,7 @@ export function CustomerJobEditor({ customerId = "", accountId, jobId, onChangeC
       <section className="card job-compact" style={{ marginTop: 12 }}>
         <div className="grid" style={{ gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr)", alignItems: "start" }}>
           <SelectField label="Repair status" keepOrder value={f.status} onChange={(status) => set({ status })} options={JOB_STATUSES} />
-          <SelectField label="Invoice" keepOrder value={f.invoiceStatus} onChange={(invoiceStatus) => set({ invoiceStatus })} options={INVOICE_STATUSES} />
+          <SelectField label="Invoice (Open/Paid makes the PDF)" keepOrder value={f.invoiceStatus} onChange={(invoiceStatus) => set({ invoiceStatus })} options={INVOICE_STATUSES} />
           <TextField label="Remarks (shown to the customer)" multiline rows={1} value={f.notes} onChange={(notes) => set({ notes })} />
         </div>
         {f.repairInvoice ? (
@@ -225,20 +221,14 @@ export function CustomerJobEditor({ customerId = "", accountId, jobId, onChangeC
             <strong>Invoices (PDF):</strong>{" "}
             <a href={f.repairInvoice.url} target="_blank" rel="noopener">Repair</a>
             {f.loanInvoice ? <> · <a href={f.loanInvoice.url} target="_blank" rel="noopener">Loan equipment</a></> : null}
-            {f.invoicesCreatedAt ? <span className="muted"> · created {new Date(f.invoicesCreatedAt).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}; shown to the customer in the portal</span> : null}
+            {f.invoicesCreatedAt ? <span className="muted"> · invoice date {new Date(f.invoicesCreatedAt).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}; shown to the customer in the portal</span> : null}
           </p>
         ) : null}
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16, flexWrap: "wrap", marginTop: 4 }}>
           <Checkbox label="E-mail the customer when saving" checked={f.notify} onChange={(notify) => set({ notify })} />
           <div className="btn-row">
             <a className="btn btn-secondary" href={back}>Cancel</a>
-            {jobId ? (
-              <button className="btn btn-secondary" disabled={busy || (!personal && !f.locationId) || !f.items.length} onClick={() => save(true)}
-                title="Saves the job, then makes the repair invoice (and the loan equipment invoice when there are loan devices) as PDF">
-                {f.repairInvoice ? "Save and update invoices" : "Save and create invoices"}
-              </button>
-            ) : null}
-            <button className="btn btn-primary" disabled={busy || (!personal && !f.locationId)} onClick={() => save()}>{busy ? "Saving…" : "Save"}</button>
+            <button className="btn btn-primary" disabled={busy || (!personal && !f.locationId)} onClick={save}>{busy ? "Saving…" : "Save"}</button>
           </div>
         </div>
       </section>

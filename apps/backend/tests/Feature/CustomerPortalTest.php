@@ -341,6 +341,15 @@ class CustomerPortalTest extends TestCase
         }
 
         // With a loan device: a second invoice for the loan equipment; the earlier repair invoice file is replaced.
+        // A job whose invoice is Open or Paid gets its invoices (re)made on every save, with the first invoice date kept.
+        $this->api('PUT', "/api/admin/customer-jobs/{$id}", $job + ['invoiceStatus' => 'OPEN', 'loans' => [['brand' => 'Philips', 'model' => 'SimplyGo', 'deliveredOn' => '2026-12-02', 'cost' => '45,00']]])
+            ->assertOk()->assertJsonPath('invoiced', true);
+        $saved = $this->api('GET', "/api/admin/customer-jobs/{$id}")->assertOk();
+        $this->assertNotNull($saved->json('loanInvoice.id'));
+        $this->assertNotSame($repairId, $saved->json('repairInvoice.id'));
+        // Saving with "No invoice yet" makes none; a new job saved as Open gets its invoice straight away.
+        $this->api('PUT', "/api/admin/customer-jobs/{$id}", $job + ['invoiceStatus' => 'NONE'])->assertOk()->assertJsonPath('invoiced', false);
+        $this->api('POST', "/api/admin/customer-accounts/{$anne->id}/jobs", $job + ['invoiceStatus' => 'OPEN'])->assertCreated()->assertJsonPath('invoiced', true);
         $this->api('PUT', "/api/admin/customer-jobs/{$id}", $job + ['invoiceStatus' => 'OPEN', 'loans' => [['brand' => 'Philips', 'model' => 'SimplyGo', 'deliveredOn' => '2026-12-02', 'cost' => '45,00']]])->assertOk();
         $r = $this->api('POST', "/api/admin/customer-jobs/{$id}/invoices")->assertOk();
         $this->assertNotSame($repairId, $r->json('repairInvoice.id'));

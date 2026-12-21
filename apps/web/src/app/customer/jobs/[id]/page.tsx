@@ -1,10 +1,10 @@
 "use client";
-// Customer portal → one repair round: branch details, the repaired devices with the work performed, the loan
-// equipment, and the work order, invoice and loan terms to download.
+// Customer portal → one repair round, everything on one page: the details, the costs with the invoices to download,
+// the repaired devices (with cost and work performed) and the loan equipment (with cost), and the loan terms.
 import { use, useEffect, useState } from "react";
 import { api, ApiError, errorText } from "@/lib/admin-api";
 import { fmtDay, INVOICE_TONE, STATUS_TONE } from "@/lib/customer-portal";
-import { Alert, Empty, SkeletonRows, Tabs } from "@/components/admin/ui";
+import { Alert, Empty, SkeletonRows } from "@/components/admin/ui";
 import { SortTh, sortRows, useSort } from "@/components/admin/sort";
 import { CustomerShell, FileButton, type FileRef, type Portal } from "@/components/customer/CustomerShell";
 
@@ -15,9 +15,13 @@ interface Job {
   id: string; orderNumber: string; status: string; invoiceStatus: string; pickupDate: string | null; deliveryDate: string | null;
   contactName: string; contactPhone: string; itemCount: number; notes: string; location: Location | null;
   workOrder: FileRef | null; invoice: FileRef | null; loanTerms: FileRef | null; repairInvoice?: FileRef | null; loanInvoice?: FileRef | null;
-  items: { id: string; brand: string; model: string; serialNumber: string; runningHours: string; workPerformed: string; photo: FileRef | null }[];
-  loans: { id: string; brand: string; model: string; serialNumber: string; deliveredOn: string | null; returnedOn: string | null; notes: string }[];
+  items: { id: string; brand: string; model: string; serialNumber: string; runningHours: string; workPerformed: string; photo: FileRef | null; cost?: string }[];
+  loans: { id: string; brand: string; model: string; serialNumber: string; deliveredOn: string | null; returnedOn: string | null; notes: string; cost?: string }[];
 }
+
+const VAT = 0.21;
+const num = (v?: string) => (v ? Number(v) || 0 : 0);
+const euro = (n: number) => `€ ${n.toLocaleString("nl-NL", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 function Detail({ id, t }: Portal & { id: string }) {
   const [job, setJob] = useState<Job | null>(null);
@@ -25,7 +29,6 @@ function Detail({ id, t }: Portal & { id: string }) {
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
   const s = useSort();
-  const [tab, setTab] = useState("repairs");
   useEffect(() => {
     api<Job>(`/customer/jobs/${id}`).then(setJob).catch((e) => setError(e instanceof ApiError && e.status === 404 ? t("notFound") : errorText(e)));
   }, [id, t]);
@@ -44,6 +47,14 @@ function Detail({ id, t }: Portal & { id: string }) {
     } finally { setSaving(false); }
   };
   const fact = (label: string, value: React.ReactNode) => <div><dt>{label}</dt><dd>{value || "—"}</dd></div>;
+  const repairTotal = job.items.reduce((t, x) => t + num(x.cost), 0);
+  const loanTotal = job.loans.reduce((t, x) => t + num(x.cost), 0);
+  const hasCosts = job.items.some((x) => x.cost) || job.loans.some((x) => x.cost);
+  const subtotal = repairTotal + loanTotal;
+  const vat = Math.round(subtotal * VAT * 100) / 100;
+  const row = (label: string, value: string, strong = false) => (
+    <div style={{ display: "flex", justifyContent: "space-between", gap: 12, fontWeight: strong ? 700 : 400, fontSize: strong ? "1.0625rem" : undefined }}><span>{label}</span><span style={{ whiteSpace: "nowrap" }}>{value}</span></div>
+  );
 
   return (
     <>
@@ -86,9 +97,20 @@ function Detail({ id, t }: Portal & { id: string }) {
               <FileButton file={job.workOrder} label={t("downloadWorkOrder")} empty={t("notAvailable")} />
             </section>
           ) : null}
-          {/* The invoices made by Fermeditech: repair, and loan equipment when loan devices were supplied. */}
+          {/* Costs (excl. VAT, as on the invoices) and the invoices made by Fermeditech: repair, and loan equipment when loan devices were supplied. */}
           <section className="card" style={{ display: "grid", gap: 10 }}>
-            <h2 style={{ fontSize: "1.0625rem", margin: 0 }}>{t("invoices")}</h2>
+            <h2 style={{ fontSize: "1.0625rem", margin: 0 }}>{t("costsTitle")}</h2>
+            {hasCosts ? (
+              <div style={{ display: "grid", gap: 6 }}>
+                {row(`${t("tabRepairs")} (${job.items.length})`, euro(repairTotal))}
+                {job.loans.length ? row(`${t("tabLoans")} (${job.loans.length})`, euro(loanTotal)) : null}
+                <div style={{ borderTop: "1px solid var(--color-border)", margin: "4px 0" }} />
+                {row(t("subtotal"), euro(subtotal))}
+                {row(t("vat"), euro(vat))}
+                {row(t("total"), euro(subtotal + vat), true)}
+              </div>
+            ) : <p className="muted" style={{ margin: 0 }}>{t("noCosts")}</p>}
+            <h3 style={{ fontSize: "1rem", margin: "8px 0 0" }}>{t("invoices")}</h3>
             {job.repairInvoice || job.loanInvoice || job.invoice ? <>
               {job.repairInvoice ? <FileButton file={job.repairInvoice} label={t("repairInvoice")} empty="" /> : null}
               {job.loanInvoice ? <FileButton file={job.loanInvoice} label={t("loanInvoice")} empty="" /> : null}
@@ -98,47 +120,47 @@ function Detail({ id, t }: Portal & { id: string }) {
         </aside>
       </div>
 
-      <Tabs label={t("tabRepairs")} active={tab} onChange={setTab} tabs={[{ id: "repairs", label: `${t("tabRepairs")} (${job.items.length})` }, { id: "loans", label: `${t("tabLoans")} (${job.loans.length})` }]} />
-      {tab === "repairs" ? (
-        !job.items.length ? <Empty icon="wrench" title={t("noDevices")} /> : (
-          <div className="grid grid-3">
-            {job.items.map((it) => (
-              <article key={it.id} className="card" style={{ display: "grid", gap: 8, alignContent: "start" }}>
-                {it.photo ? <img src={it.photo.url} alt={`${it.brand} ${it.model}`} loading="lazy" style={{ width: "100%", height: 180, objectFit: "contain", background: "#fff", borderRadius: 8, border: "1px solid var(--color-border)" }} /> : null}
-                <h3 style={{ margin: 0, fontSize: "1.0625rem" }}>{[it.brand, it.model].filter(Boolean).join(" ")}</h3>
-                <dl className="inquiry-facts" style={{ margin: 0 }}>
-                  {fact(t("serialNumber"), it.serialNumber)}
-                  {fact(t("runningHours"), it.runningHours)}
-                </dl>
-                {it.workPerformed ? <div><strong className="small">{t("workPerformed")}</strong><p className="small" style={{ whiteSpace: "pre-line", margin: "4px 0 0" }}>{it.workPerformed}</p></div> : null}
-              </article>
-            ))}
-          </div>
-        )
-      ) : (
-        <section className="card">
-          {!job.loans.length ? <p>{t("noLoans")}</p> : (
-            <div className="table-wrap" role="region" aria-label={t("tabLoans")} tabIndex={0}>
-              <table className="data">
-                <thead><tr><SortTh s={s} k="product">{t("product")}</SortTh><SortTh s={s} k="serial">{t("serialNumber")}</SortTh><SortTh s={s} k="delivered">{t("deliveredOn")}</SortTh><SortTh s={s} k="returned">{t("returnedOn")}</SortTh><SortTh s={s} k="notes">{t("notes")}</SortTh></tr></thead>
-                <tbody>
-                  {sortRows(job.loans, s.sort, { product: (x) => [x.brand, x.model].filter(Boolean).join(" "), serial: (x) => x.serialNumber, delivered: (x) => x.deliveredOn, returned: (x) => x.returnedOn, notes: (x) => x.notes }).map((x) => (
-                    <tr key={x.id}>
-                      <td><strong>{[x.brand, x.model].filter(Boolean).join(" ")}</strong></td>
-                      <td>{x.serialNumber || "—"}</td>
-                      <td>{fmtDay(x.deliveredOn)}</td>
-                      <td>{x.returnedOn ? fmtDay(x.returnedOn) : <span className="badge badge-warning">{t("notReturned")}</span>}</td>
-                      <td className="small">{x.notes || "—"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-          <h3 style={{ fontSize: "1rem" }}>{t("loanTerms")}</h3>
-          <FileButton file={job.loanTerms} label={t("downloadLoanTerms")} empty={t("notAvailable")} />
-        </section>
+      <h2 style={{ fontSize: "1.25rem", margin: "24px 0 12px" }}>{t("tabRepairs")} ({job.items.length})</h2>
+      {!job.items.length ? <Empty icon="wrench" title={t("noDevices")} /> : (
+        <div className="grid grid-3">
+          {job.items.map((it) => (
+            <article key={it.id} className="card" style={{ display: "grid", gap: 8, alignContent: "start" }}>
+              {it.photo ? <img src={it.photo.url} alt={`${it.brand} ${it.model}`} loading="lazy" style={{ width: "100%", height: 180, objectFit: "contain", background: "#fff", borderRadius: 8, border: "1px solid var(--color-border)" }} /> : null}
+              <h3 style={{ margin: 0, fontSize: "1.0625rem" }}>{[it.brand, it.model].filter(Boolean).join(" ")}</h3>
+              <dl className="inquiry-facts" style={{ margin: 0 }}>
+                {fact(t("serialNumber"), it.serialNumber)}
+                {fact(t("runningHours"), it.runningHours)}
+                {fact(t("cost"), it.cost ? euro(num(it.cost)) : "")}
+              </dl>
+              {it.workPerformed ? <div><strong className="small">{t("workPerformed")}</strong><p className="small" style={{ whiteSpace: "pre-line", margin: "4px 0 0" }}>{it.workPerformed}</p></div> : null}
+            </article>
+          ))}
+        </div>
       )}
+
+      <h2 style={{ fontSize: "1.25rem", margin: "24px 0 12px" }}>{t("tabLoans")} ({job.loans.length})</h2>
+      <section className="card">
+        {!job.loans.length ? <p style={{ margin: 0 }}>{t("noLoans")}</p> : (
+          <div className="table-wrap" role="region" aria-label={t("tabLoans")} tabIndex={0}>
+            <table className="data">
+              <thead><tr><SortTh s={s} k="product">{t("product")}</SortTh><SortTh s={s} k="serial">{t("serialNumber")}</SortTh><SortTh s={s} k="delivered">{t("deliveredOn")}</SortTh><SortTh s={s} k="returned">{t("returnedOn")}</SortTh><SortTh s={s} k="notes">{t("notes")}</SortTh><SortTh s={s} k="cost">{t("cost")}</SortTh></tr></thead>
+              <tbody>
+                {sortRows(job.loans, s.sort, { product: (x) => [x.brand, x.model].filter(Boolean).join(" "), serial: (x) => x.serialNumber, delivered: (x) => x.deliveredOn, returned: (x) => x.returnedOn, notes: (x) => x.notes, cost: (x) => num(x.cost) }).map((x) => (
+                  <tr key={x.id}>
+                    <td><strong>{[x.brand, x.model].filter(Boolean).join(" ")}</strong></td>
+                    <td>{x.serialNumber || "—"}</td>
+                    <td>{fmtDay(x.deliveredOn)}</td>
+                    <td>{x.returnedOn ? fmtDay(x.returnedOn) : <span className="badge badge-warning">{t("notReturned")}</span>}</td>
+                    <td className="small">{x.notes || "—"}</td>
+                    <td style={{ whiteSpace: "nowrap" }}>{x.cost ? euro(num(x.cost)) : "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {job.loanTerms ? <><h3 style={{ fontSize: "1rem" }}>{t("loanTerms")}</h3><FileButton file={job.loanTerms} label={t("downloadLoanTerms")} empty={t("notAvailable")} /></> : null}
+      </section>
     </>
   );
 }

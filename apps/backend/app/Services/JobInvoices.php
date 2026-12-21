@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * The two invoices of a repair job, as PDF files the customer can download in the portal: one for the repaired
  * devices (always) and one for the loan equipment (only when the job has loan devices). Costs are entered
- * without VAT; the invoice adds 21% VAT. Making them again replaces the earlier files.
+ * without VAT; the invoice adds 21% VAT. Making them again replaces the earlier files (same invoice date).
  */
 final class JobInvoices
 {
@@ -38,7 +38,8 @@ final class JobInvoices
     /** Makes (or remakes) the invoices of a job (loaded with items, loans, owner, organization, location). */
     public static function create(CustomerRepairJob $j, ?string $actorId): CustomerRepairJob
     {
-        $today = now('Europe/Amsterdam');
+        // The invoice date is the day the invoices were first made; remaking them (after a change) keeps it.
+        $today = $j->invoices_created_at ? $j->invoices_created_at->copy()->setTimezone('Europe/Amsterdam') : now('Europe/Amsterdam');
         $repair = self::pdf($j, 'repair', $today);
         $loan = $j->loans->count() ? self::pdf($j, 'loan', $today) : null;
         $old = array_filter([$j->repair_invoice_file_id, $j->loan_invoice_file_id]);
@@ -48,7 +49,7 @@ final class JobInvoices
             $repairFile = self::store($j, $repair, "Invoice {$num}-R repair.pdf", $actorId);
             $loanFile = $loan ? self::store($j, $loan, "Invoice {$num}-L loan equipment.pdf", $actorId) : null;
             $j->forceFill([
-                'repair_invoice_file_id' => $repairFile->id, 'loan_invoice_file_id' => $loanFile?->id, 'invoices_created_at' => now(),
+                'repair_invoice_file_id' => $repairFile->id, 'loan_invoice_file_id' => $loanFile?->id, 'invoices_created_at' => $j->invoices_created_at ?? now(),
                 'invoice_status' => $j->invoice_status === 'NONE' ? 'OPEN' : $j->invoice_status,
             ])->save();
         });
