@@ -123,10 +123,6 @@ export function CustomerJobEditor({ customerId = "", accountId, jobId, onChangeC
             {onChangeCustomer ? <> · <button type="button" onClick={onChangeCustomer} style={{ background: "none", border: 0, padding: 0, font: "inherit", color: "var(--color-primary)", textDecoration: "underline", cursor: "pointer" }}>Change customer</button></> : null}
           </p>
         </div>
-        <div className="btn-row">
-          <a className="btn btn-secondary" href={back}>Cancel</a>
-          <button className="btn btn-primary" disabled={busy || (!personal && !f.locationId)} onClick={save}>{busy ? "Saving…" : "Save"}</button>
-        </div>
       </div>
 
       {/* Compact on purpose (one screen, little scrolling): details in one row, status and remarks at the end.
