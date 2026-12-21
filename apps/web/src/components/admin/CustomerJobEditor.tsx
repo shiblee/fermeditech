@@ -129,7 +129,7 @@ export function CustomerJobEditor({ customerId = "", accountId, jobId, onChangeC
         </div>
       </div>
 
-      <div className="split">
+      <div className={jobId ? "split" : undefined}>
         <section className="card">
           {personal ? null : (
             <div className="form-group">
@@ -162,15 +162,14 @@ export function CustomerJobEditor({ customerId = "", accountId, jobId, onChangeC
             <TextField label="Remarks (shown to the customer)" multiline rows={3} value={f.notes} onChange={(notes) => set({ notes })} />
           </div>
         </section>
-        <aside className="card">
-          <h2 style={{ marginTop: 0 }}>Documents</h2>
-          <FilePicker customerId={customerId} accountId={accountId} label="Work order (werkbon, PDF)" value={f.workOrder} onChange={(workOrder) => set({ workOrder })} />
-          <FilePicker customerId={customerId} accountId={accountId} label="Invoice (factuur, PDF)" value={f.invoice} onChange={(invoice) => set({ invoice })} />
-          <div style={{ marginTop: 16, paddingTop: 16, borderTop: "1px solid var(--color-border)" }}>
-            <Checkbox label="E-mail the customer when saving" checked={f.notify} onChange={(notify) => set({ notify })}
-              hint={personal ? "Sent to this person, with the status and a link to the portal." : "Sent to the customer's accounts that see this branch, with the status and a link to the portal."} />
-          </div>
-        </aside>
+        {/* Work order and invoice are added once the job exists (not in the New repair job form). */}
+        {jobId ? (
+          <aside className="card">
+            <h2 style={{ marginTop: 0 }}>Documents</h2>
+            <FilePicker customerId={customerId} accountId={accountId} label="Work order (werkbon, PDF)" value={f.workOrder} onChange={(workOrder) => set({ workOrder })} />
+            <FilePicker customerId={customerId} accountId={accountId} label="Invoice (factuur, PDF)" value={f.invoice} onChange={(invoice) => set({ invoice })} />
+          </aside>
+        ) : null}
       </div>
 
       <section className="card" style={{ marginTop: 16 }}>
@@ -223,6 +222,11 @@ export function CustomerJobEditor({ customerId = "", accountId, jobId, onChangeC
             </div>
           </div>
         ))}
+      </section>
+
+      <section className="card" style={{ marginTop: 16 }}>
+        <Checkbox label="E-mail the customer when saving" checked={f.notify} onChange={(notify) => set({ notify })}
+          hint={personal ? "Sent to this person, with the status and a link to the portal." : "Sent to the customer's accounts that see this branch, with the status and a link to the portal."} />
       </section>
 
       <div className="btn-row" style={{ marginTop: 16, justifyContent: "flex-end" }}>
