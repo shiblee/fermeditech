@@ -4,13 +4,13 @@
 // imported from the old portal. A new request opens to approve or reject it; a customer opens to their page.
 import { useCallback, useEffect, useState } from "react";
 import { api, ApiError, errorText } from "@/lib/admin-api";
-import { Alert, Dialog, Empty, fmtDate, Pagination, Select, SkeletonRows, TextField, useToast } from "@/components/admin/ui";
+import { Alert, Dialog, Empty, Pagination, Select, SkeletonRows, TextField, useToast } from "@/components/admin/ui";
 import { CompanyField, makePassword, PASSWORD_MIN, PasswordField, useCompanies } from "@/components/admin/CustomerPortalAdmin";
 import { SortTh, useSort } from "@/components/admin/sort";
 import { RequestDetails, type AccessRequest } from "./CustomerAccessRequests";
 
 interface Row {
-  kind: "request" | "person" | "organization"; id: string; name: string; email: string; phone: string; city?: string; company?: string; password?: string;
+  kind: "request" | "person" | "organization"; id: string; name: string; email: string; phone: string; city?: string; company?: string; companyLogo?: string | null; password?: string;
   status: "PENDING" | "ACTIVE" | "BLOCKED" | "REJECTED"; jobs: number; since: string | null; request: AccessRequest | null;
 }
 interface Page { items: Row[]; total: number; pageCount: number; counts: Record<string, number> }
@@ -68,16 +68,16 @@ export function CustomersDirectory() {
       ) : null}
       <div className="inquiry-toolbar toolbar-search-first">
         <input type="search" aria-label="Search customers" placeholder="Name, e-mail, phone, city or company…" value={f.q} onChange={(e) => setFilter({ q: e.target.value })} />
-        <Select keepOrder aria-label="Filter by status" value={f.status} onChange={(e) => setFilter({ status: e.target.value })}>
-          <option value="">All customers{data ? ` (${all})` : ""}</option>
-          {Object.entries(STATUS).map(([k, s]) => <option key={k} value={k}>{s.label}{data ? ` (${data.counts[k] ?? 0})` : ""}</option>)}
-        </Select>
         {companies?.length ? (
           <Select keepOrder aria-label="Filter by company" value={f.company} onChange={(e) => setFilter({ company: e.target.value })}>
             <option value="">All companies</option>
             {companies.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </Select>
         ) : null}
+        <Select keepOrder aria-label="Filter by status" value={f.status} onChange={(e) => setFilter({ status: e.target.value })}>
+          <option value="">All customers{data ? ` (${all})` : ""}</option>
+          {Object.entries(STATUS).map(([k, s]) => <option key={k} value={k}>{s.label}{data ? ` (${data.counts[k] ?? 0})` : ""}</option>)}
+        </Select>
       </div>
       {!data ? <SkeletonRows /> : data.items.length === 0 ? (
         <div className="card"><Empty icon="users" title="Nothing here">{f.status || f.q || f.company ? "No customers match these filters." : "No customers yet. People ask for access on the website at /en/customer/request-access."}</Empty></div>
@@ -85,22 +85,26 @@ export function CustomersDirectory() {
         <>
           <div className="table-wrap">
             <table className="data">
-              <thead><tr><SortTh s={s} k="name">Name / company</SortTh><SortTh s={s} k="email">E-mail</SortTh><SortTh s={s} k="phone">Phone</SortTh><SortTh s={s} k="city">City</SortTh><th>Password</th><SortTh s={s} k="status">Status</SortTh><SortTh s={s} k="since">Since</SortTh><th><span className="visually-hidden">Actions</span></th></tr></thead>
+              <thead><tr><SortTh s={s} k="company">Logo</SortTh><SortTh s={s} k="name">Name / company</SortTh><SortTh s={s} k="email">E-mail</SortTh><SortTh s={s} k="phone">Phone</SortTh><SortTh s={s} k="city">City</SortTh><th>Password</th><SortTh s={s} k="status">Status</SortTh><th><span className="visually-hidden">Actions</span></th></tr></thead>
               <tbody>
                 {data.items.map((r) => {
                   const link = href(r);
                   return (
                     <tr key={`${r.kind}-${r.id}`} style={r.status === "PENDING" ? { boxShadow: "inset 3px 0 0 var(--color-warning)" } : undefined}>
                       <td>
+                        <span style={{ display: "grid", placeItems: "center", width: 96, height: 40, background: "#fff", border: "1px solid var(--color-border)", borderRadius: 8 }}>
+                          {r.companyLogo ? <img src={r.companyLogo} alt={r.company ?? ""} title={r.company} style={{ maxWidth: 84, maxHeight: 32 }} /> : <span className="muted small">—</span>}
+                        </span>
+                      </td>
+                      <td>
                         <strong>{r.name}</strong>
                         <div className="small muted">{r.company || KIND[r.kind]}</div>
                       </td>
-                      <td className="small" style={{ whiteSpace: "nowrap" }}>{r.email || <span className="muted">—</span>}</td>
+                      <td className="small" style={{ overflowWrap: "anywhere", minWidth: 140 }}>{r.email ? <>{r.email.split("@")[0]}@<wbr />{r.email.split("@").slice(1).join("@")}</> : <span className="muted">—</span>}</td>
                       <td className="small" style={{ whiteSpace: "nowrap" }}>{r.phone || <span className="muted">—</span>}</td>
                       <td className="small">{r.city || <span className="muted">—</span>}</td>
                       <td className="small mono" style={{ whiteSpace: "nowrap" }}>{r.kind === "person" ? (r.password || <span className="muted">not set</span>) : <span className="muted">—</span>}</td>
                       <td><span className={`badge badge-${STATUS[r.status]?.tone ?? "neutral"}`}>{STATUS[r.status]?.label ?? r.status}</span></td>
-                      <td className="small muted" style={{ whiteSpace: "nowrap" }}>{fmtDate(r.since)}</td>
                       <td style={{ whiteSpace: "nowrap" }}>
                         {r.request ? (
                           <button className={`btn btn-sm ${r.status === "PENDING" ? "btn-primary" : "btn-secondary"}`} onClick={() => setOpen(r.request)} aria-label={`${r.status === "PENDING" ? "Review" : "View"} the request from ${r.name}`}>

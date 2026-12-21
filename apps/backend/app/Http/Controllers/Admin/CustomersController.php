@@ -393,7 +393,9 @@ class CustomersController extends Controller
         $accounts = $people->pluck('id', 'id');
         $orgNames = CustomerOrganization::pluck('name', 'id');
         $profiles = CustomerProfile::whereIn('user_id', $people->pluck('id'))->get(['user_id', 'city', 'company_id'])->keyBy('user_id');
-        $companyNames = \App\Models\Company::pluck('name', 'id');
+        $companies = \App\Models\Company::all();
+        $companyNames = $companies->pluck('name', 'id');
+        $companyLogos = \App\Http\Controllers\Admin\CompaniesController::logos($companies);
 
         $rows = collect();
         foreach ($requests as $r) {
@@ -406,7 +408,8 @@ class CustomersController extends Controller
         }
         foreach ($people as $u) {
             $rows->push(['kind' => 'person', 'id' => $u->id, 'name' => $u->name, 'email' => $u->email, 'phone' => $u->phone ?? '', 'status' => $u->is_active ? 'ACTIVE' : 'BLOCKED',
-                'city' => (string) ($profiles[$u->id]->city ?? ''), 'company' => (string) ($companyNames[$profiles[$u->id]->company_id ?? ''] ?? ''), 'companyId' => (string) ($profiles[$u->id]->company_id ?? ''), 'password' => CustomerProfile::passwordOf($u->id), 'jobs' => (int) ($jobsByOwner[$u->id] ?? 0), 'since' => Model::iso($requestedAt[$u->id] ?? $u->created_at), 'request' => null]);
+                'city' => (string) ($profiles[$u->id]->city ?? ''), 'company' => (string) ($companyNames[$profiles[$u->id]->company_id ?? ''] ?? ''), 'companyId' => (string) ($profiles[$u->id]->company_id ?? ''),
+                'companyLogo' => $companyLogos[$profiles[$u->id]->company_id ?? '']['small'] ?? null, 'password' => CustomerProfile::passwordOf($u->id), 'jobs' => (int) ($jobsByOwner[$u->id] ?? 0), 'since' => Model::iso($requestedAt[$u->id] ?? $u->created_at), 'request' => null]);
         }
         $counts = $rows->countBy('status');
         $needle = mb_strtolower($p['q'] ?? '');

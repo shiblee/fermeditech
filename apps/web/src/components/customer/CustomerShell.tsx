@@ -1,6 +1,6 @@
 "use client";
 // Frame of the customer portal (/customer): top bar with the organisation's name and logo (or, for a personal account,
-// the person's name), the portal menu, the language switch and sign out. The signed-in customer is loaded once and
+// the company logo and the person's name), the portal menu, the language switch and sign out. The signed-in customer is loaded once and
 // handed to the page with the texts. Personal accounts have no branches, so that menu item is hidden for them.
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
@@ -51,7 +51,13 @@ export function CustomerShell({ children }: { children: (p: Portal) => ReactNode
         </a>
         {me?.organization?.logo ? (
           <img src={me.organization.logo.url} alt={me.organization.name} style={{ maxHeight: 40, maxWidth: 140, objectFit: "contain" }} />
-        ) : <span className="badge badge-info">{me?.organization?.name ?? me?.user.name ?? t("portal")}</span>}
+        ) : (
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
+            {/* The company's logo (admin → Companies), then the customer's own name: locations of one company share the logo. */}
+            {me?.company?.logo ? <img src={me.company.logo} alt={me.company.name} title={me.company.name} style={{ maxHeight: 48, maxWidth: 160, objectFit: "contain", paddingLeft: 12, borderLeft: "1px solid var(--color-border)" }} /> : null}
+            <span className="badge badge-info">{me?.organization?.name ?? me?.user.name ?? t("portal")}</span>
+          </span>
+        )}
         <nav aria-label={t("portal")} className="btn-row" style={{ marginLeft: 16, flexWrap: "wrap" }}>
           {LINKS.filter((l) => !(me?.personal && l.href === "/customer/locations")).map((l) => (
             <a key={l.href} href={l.href} className={`btn btn-sm ${l.active(pathname) ? "btn-secondary" : "btn-ghost"}`} aria-current={l.active(pathname) ? "page" : undefined}>{t(l.key)}</a>

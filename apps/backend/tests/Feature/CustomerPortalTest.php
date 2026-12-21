@@ -276,7 +276,7 @@ class CustomerPortalTest extends TestCase
         $this->api('GET', "/api/admin/customer-accounts/{$solo}")->assertJsonPath('companyId', '')->assertJsonPath('company', '');
         $this->api('GET', '/api/admin/companies')->assertJsonPath('items.0.name', 'Axion Continu')->assertJsonPath('items.0.customers', 1)->assertJsonPath('items.1.customers', 0);
         // The Customers list shows the company, filters by it and finds customers by its name.
-        $this->api('GET', "/api/admin/customer-directory?company={$axion}")->assertJsonPath('total', 1)->assertJsonPath('items.0.company', 'Axion Continu');
+        $this->api('GET', "/api/admin/customer-directory?company={$axion}")->assertJsonPath('total', 1)->assertJsonPath('items.0.company', 'Axion Continu')->assertJsonPath('items.0.companyLogo', null);
         $this->api('GET', '/api/admin/customer-directory?q=axion')->assertJsonPath('total', 1)->assertJsonPath('items.0.name', 'Domstate');
         $this->api('GET', '/api/admin/customer-accounts?q=axion')->assertJsonCount(1, 'items');
         // Moving to another company and back to none.
