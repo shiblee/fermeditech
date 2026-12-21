@@ -240,6 +240,11 @@ class CustomerPortalTest extends TestCase
         $this->signIn($this->makeUser())->assertOk();
         // The same address twice is refused.
         $this->api('POST', '/api/admin/customer-accounts', ['name' => 'Kees', 'email' => 'kees@example.test', 'password' => 'kees2026'])->assertStatus(409)->assertJsonPath('error.code', 'EMAIL_IN_USE');
+        // Also with other capitals or spaces: the address is the customer's sign-in name, so it must be unique.
+        $this->api('POST', '/api/admin/customer-accounts', ['name' => 'Kees', 'email' => ' KEES@Example.TEST ', 'password' => 'kees2026'])->assertStatus(409)
+            ->assertJsonPath('error.details.0.path', 'email')->assertJsonPath('error.details.0.message', 'This e-mail address already has an account');
+        // Not even when another type of account (an admin or a manufacturer) uses it.
+        $this->api('POST', '/api/admin/customer-accounts', ['name' => 'Kees', 'email' => $this->makeUser(['email' => 'staff@example.test'])->email, 'password' => 'kees2026'])->assertStatus(409);
         // Address and contacts: saved on create and on update, shown in the list, searchable, and shown to the customer.
         $loc = $this->api('POST', '/api/admin/customer-accounts', ['name' => 'Bijnkershoek', 'email' => 'loc@example.test', 'password' => 'locatie-1',
             'address' => 'Van Bijnkershoeklaan 250', 'postalCode' => '3527 XL', 'city' => 'Utrecht', 'contactPerson' => '', 'facilityManager' => 'Anne Dirkse'])->assertCreated()->json('id');

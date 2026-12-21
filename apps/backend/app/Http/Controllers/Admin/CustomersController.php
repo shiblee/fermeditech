@@ -743,6 +743,8 @@ class CustomersController extends Controller
      */
     public function storeAccount(Request $request): JsonResponse
     {
+        // The e-mail address is the customer's sign-in name: compared without spaces and capitals.
+        $request->merge(['email' => mb_strtolower(trim((string) $request->input('email', '')))]);
         $b = $request->validate([
             'name' => ['required', 'string', 'min:2', 'max:200'],
             'email' => ['required', 'email', 'max:200'],
